@@ -1,0 +1,74 @@
+[
+  {
+    "file": "PASADHI-0.2.12-android-termux.zip",
+    "platform": "android",
+    "version": "0.2.12",
+    "label": "Termux",
+    "alias": "PASADHI-android-termux.zip",
+    "bytes": 190823,
+    "sha256": "9f68ce8fb24399317661331d88cd28ed1e8aff67651e51281de1301b33085f11"
+  },
+  {
+    "file": "PASADHI-0.2.12-windows-x64.zip",
+    "platform": "windows",
+    "version": "0.2.12",
+    "label": "ZIP",
+    "alias": "PASADHI-windows.zip",
+    "bytes": 21643441,
+    "sha256": "89da5f4110d8b835e3372494a1d75ce79dc3cd293bb370038ce12077eb696d98"
+  },
+  {
+    "file": "PASADHI-Desktop-0.2.12-linux-source.tar.gz",
+    "platform": "linux",
+    "version": "0.2.12",
+    "label": "Source",
+    "alias": "PASADHI-linux.tar.gz",
+    "bytes": 180397,
+    "sha256": "8f9047afa3a3063b8b227e90f6f97b6aa464c4d679c9d3a52025abe6e18e5525"
+  },
+  {
+    "file": "PASADHI-Desktop-0.2.12-macos-source.tar.gz",
+    "platform": "macos",
+    "version": "0.2.12",
+    "label": "Source",
+    "alias": "PASADHI-macos.tar.gz",
+    "bytes": 180397,
+    "sha256": "a266cb26ea24f041604837e3992a764638096ccaab777428721a0c5facc7a1ce"
+  },
+  {
+    "file": "PASADHI-Worker-0.2.12-android-termux.zip",
+    "platform": "android",
+    "version": "0.2.12",
+    "label": "Worker Termux",
+    "alias": "PASADHI-android-termux.zip",
+    "bytes": 183545,
+    "sha256": "68390476fc384a1d7761d9b0e3431065a359db5dc1354f3b9899b7406dd0d04a"
+  },
+  {
+    "file": "PASADHI-Worker-0.2.12-linux.zip",
+    "platform": "linux",
+    "version": "0.2.12",
+    "label": "Worker ZIP",
+    "alias": "PASADHI-linux.zip",
+    "bytes": 183520,
+    "sha256": "a89e696e36a04c2ca3bde0608a68669fdfbae72f8c8d9a1ae11f7c18a1e006e5"
+  },
+  {
+    "file": "PASADHI-Worker-0.2.12-macos.zip",
+    "platform": "macos",
+    "version": "0.2.12",
+    "label": "Worker ZIP",
+    "alias": "PASADHI-macos.zip",
+    "bytes": 183498,
+    "sha256": "8b13483f2c91785c60c9e9a0029c92fe61d52ab0029d65d5cf1a58c791107528"
+  },
+  {
+    "file": "PASADHI-Worker-0.2.12-windows-x64.zip",
+    "platform": "windows",
+    "version": "0.2.12",
+    "label": "Worker ZIP",
+    "alias": "PASADHI-windows.zip",
+    "bytes": 183916,
+    "sha256": "ead3a0bfc275469b495a55933a27c76a26dfc5c5d0d95572ccb85e78963829c2"
+  }
+]

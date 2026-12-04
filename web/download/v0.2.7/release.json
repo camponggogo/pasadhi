@@ -1,0 +1,38 @@
+[
+  {
+    "file": "PASADHI-Worker-0.2.7-android-termux.zip",
+    "platform": "android",
+    "version": "0.2.7",
+    "label": "Worker Termux",
+    "alias": "PASADHI-android-termux.zip",
+    "bytes": 155181,
+    "sha256": "b86837b453a58a1cf0379438ccb49429dc668a5cda9fc5801418b0fe0c61778b"
+  },
+  {
+    "file": "PASADHI-Worker-0.2.7-linux.zip",
+    "platform": "linux",
+    "version": "0.2.7",
+    "label": "Worker ZIP",
+    "alias": "PASADHI-linux.zip",
+    "bytes": 155157,
+    "sha256": "ca55f01329c6d35847348a48b87c81d72e594d3c29af02fa6815da8cd6941b2e"
+  },
+  {
+    "file": "PASADHI-Worker-0.2.7-macos.zip",
+    "platform": "macos",
+    "version": "0.2.7",
+    "label": "Worker ZIP",
+    "alias": "PASADHI-macos.zip",
+    "bytes": 155132,
+    "sha256": "aa0f4f4335f61ea3f42400b00cfaff4d64d9b0d01a000842057b4ebb49c5d871"
+  },
+  {
+    "file": "PASADHI-Worker-0.2.7-windows-x64.zip",
+    "platform": "windows",
+    "version": "0.2.7",
+    "label": "Worker ZIP",
+    "alias": "PASADHI-windows.zip",
+    "bytes": 155207,
+    "sha256": "39e7f5417dcb3446fa83f7663ded1647aec44724de993ab23865db952b1b42cf"
+  }
+]

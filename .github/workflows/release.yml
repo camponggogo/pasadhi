@@ -121,6 +121,33 @@ jobs:
           path: PASADHI-Work-Android-debug.apk
           if-no-files-found: error
 
+  download-site:
+    needs: [desktop, portable, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: PASADHI-*
+          path: release-input
+          merge-multiple: true
+      - name: Generate versioned downloads and latest table
+        shell: bash
+        run: |
+          version="$(python -c 'from app import DESKTOP_VERSION; print(DESKTOP_VERSION)')"
+          python scripts/prepare_website_release.py --artifacts release-input --version "$version" --verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: download-website
+          path: |
+            README.md
+            web/index.html
+            web/download/
+          if-no-files-found: error
+
   release:
     needs: [desktop, portable, android, pqc]
     runs-on: ubuntu-latest
@@ -130,6 +157,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
+          pattern: PASADHI-*
           path: release
           merge-multiple: true
       - uses: softprops/action-gh-release@v2

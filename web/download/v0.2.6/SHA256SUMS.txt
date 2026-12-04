@@ -1,0 +1,4 @@
+5a38d90fc6066b9adac38efbbf996c299264af5f6d7aee0ad12a7249cc438c1b  PASADHI-Worker-0.2.6-android-termux.zip
+95745d37f8e4fca20a485feea7d286bd6176aaf7f006dcfb19e9561cde2b5fa4  PASADHI-Worker-0.2.6-linux.zip
+2e86058183c2c8160ef0a067b140f15ecf8a8e2d632b9b697c892cfdf450d959  PASADHI-Worker-0.2.6-macos.zip
+30a78a4d7fed8ff04c3e1adcdebce4326fabbc5a2652a688e71b3d85e69d06b7  PASADHI-Worker-0.2.6-windows-x64.zip

@@ -1,0 +1,11 @@
+[
+  {
+    "file": "PASADHI-Worker-0.2.4-windows-x64.zip",
+    "platform": "windows",
+    "version": "0.2.4",
+    "label": "Worker ZIP",
+    "alias": "PASADHI-windows.zip",
+    "bytes": 131582,
+    "sha256": "a708ac0e301c19319c34391e7d43d8ae86fd960f4abdc26c71356f7623fe34b4"
+  }
+]

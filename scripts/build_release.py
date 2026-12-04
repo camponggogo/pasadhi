@@ -16,8 +16,12 @@ VERSION = '0.1.0'
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--windows-exe', type=Path)
+    parser.add_argument('--output', type=Path, default=ROOT / 'output' / 'legacy-download',
+                        help='staging destination for legacy v0.1.1 bundles')
     args = parser.parse_args()
-    output = ROOT / 'web/download'
+    output = args.output.resolve()
+    if output == (ROOT / 'web/download').resolve():
+        parser.error('web/download is managed by prepare_website_release.py')
     output.mkdir(parents=True, exist_ok=True)
     stage = ROOT / 'paper/_build/release'
     stage.mkdir(parents=True, exist_ok=True)
