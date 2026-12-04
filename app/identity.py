@@ -30,7 +30,7 @@ def _harden(path: Path) -> None:
         if sys.platform == 'win32':
             import subprocess
             subprocess.run(['icacls', str(path), '/inheritance:r', '/grant:r', f'{os.environ.get("USERNAME")}:F'],
-                           capture_output=True, timeout=10)
+                           capture_output=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
         else:
             os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
     except Exception:

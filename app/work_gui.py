@@ -1,0 +1,393 @@
+"""Launch the local PASADHI Work browser UI."""
+import argparse
+import base64
+from collections import deque
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+from urllib.parse import urlsplit
+import webbrowser
+
+from pasadhi.app import DESKTOP_VERSION, budget, identity, probe, shared_ai, work_agent, work_fleet, work_media, work_presets, work_vps
+
+
+ASSETS = Path(__file__).with_name('work_ui')
+LOGO_NAME = 'logo-light-transparent.png'
+LOGO = ASSETS / LOGO_NAME
+if not LOGO.is_file():
+    LOGO = ASSETS.parents[1] / 'brand' / LOGO_NAME
+UPLOADS = {'.png', '.jpg', '.jpeg', '.webp', '.wav', '.mp3', '.m4a', '.flac', '.ogg', '.webm', '.json'}
+MAX_BODY = 20 * 1024 * 1024
+
+
+class Workspace:
+    def __init__(self, storage):
+        self.storage = storage
+        self.config = identity.config_dir() / 'config.json'
+        self.lock = threading.Lock()
+        self.config_lock = threading.Lock()
+        self.events = deque()
+        self.review = None
+        self.thread = None
+
+    def emit(self, kind, value):
+        with self.lock:
+            self.events.append({'kind': kind, 'value': value})
+
+    def read_settings(self):
+        config = json.loads(self.config.read_text(encoding='utf-8')) if self.config.exists() else {}
+        share = budget.Share(**config.get('share', {})).clamp()
+        return config, share
+
+    def save_settings(self, payload):
+        with self.config_lock:
+            return self._save_settings(payload)
+
+    def _save_settings(self, payload):
+        config, share = self.read_settings()
+        for key in ('cpu_pct', 'ram_pct', 'paused'):
+            if type(payload.get(key)) is not type(getattr(share, key)):
+                raise ValueError(f'Invalid setting: {key}')
+            setattr(share, key, payload[key])
+        if 'gpu_pct' in payload:
+            if type(payload['gpu_pct']) is not int:
+                raise ValueError('Invalid setting: gpu_pct')
+            share.gpu_pct = payload['gpu_pct']
+        config['share'] = share.clamp().to_dict()
+        self.write_config(config)
+        return config['share']
+
+    def write_config(self, config):
+        self.config.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=self.config.parent, delete=False, mode='w', encoding='utf-8') as file:
+            temporary = Path(file.name)
+            json.dump(config, file)
+        try:
+            os.replace(temporary, self.config)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    def vps_models(self):
+        config, _ = self.read_settings()
+        state = config.get('work_vps_models', {})
+        installed = state.get('installed', [])
+        return {'models': [{'id': name, **details, 'installed': name in installed}
+                           for name, details in work_vps.CATALOG.items()],
+                'active': state.get('active') if state.get('active') in installed else None}
+
+    def worker_resources(self):
+        _, share = self.read_settings()
+        if share.night_only and 8 <= time.localtime().tm_hour < 18:
+            share.paused = True
+        info = probe.hardware_summary()
+        limits = budget.limits(share, info['threads'] or 1, info['ram_gib'], 0, 0, info['gpu_memory_gib'])
+        return {'offered': {'cpu_cores': limits['cpu_cores'], 'ram_gib': limits['ram_gb'],
+                            'gpu_vram_gib': limits['vram_gb']}}
+
+    def save_vps_model(self, tag, activate=False):
+        with self.config_lock:
+            config, _ = self.read_settings()
+            state = config.setdefault('work_vps_models', {})
+            installed = state.setdefault('installed', [])
+            if activate:
+                if tag not in installed:
+                    raise ValueError('ติดตั้งโมเดลลง VPS ก่อนเปิดใช้งาน')
+                state['active'] = tag
+            elif tag not in installed:
+                installed.append(tag)
+            self.write_config(config)
+
+    def file(self, suffix):
+        return self.storage / (secrets.token_hex(16) + suffix)
+
+    def lookup(self, name):
+        path = self.storage / Path(name).name
+        if path.name != name or not path.is_file():
+            raise ValueError('Attachment does not exist')
+        return path
+
+    def approve(self, path, diff):
+        decision = threading.Event()
+        with self.lock:
+            self.review = {'id': secrets.token_hex(12), 'event': decision, 'allow': False}
+            review = self.review
+            self.events.append({'kind': 'review', 'value': {'id': review['id'], 'path': path, 'diff': diff}})
+        decision.wait(180)
+        with self.lock:
+            self.review = None
+            return review['allow']
+
+    def resolve_review(self, payload):
+        with self.lock:
+            if not self.review or self.review['id'] != payload.get('id') or self.review['event'].is_set():
+                raise ValueError('This review is no longer active')
+            self.review['allow'] = payload.get('allow') is True
+            self.review['event'].set()
+
+    def start(self, data):
+        with self.lock:
+            if self.thread and self.thread.is_alive():
+                raise ValueError('A task is already running')
+            self.thread = threading.Thread(target=self.execute, args=(data,), daemon=False)
+            self.thread.start()
+
+    def execute(self, data):
+        try:
+            kind = data['kind']
+            status = lambda text: self.emit('status', text)
+            path = self.lookup(data['attachment']) if data.get('attachment') else None
+            if kind == 'chat':
+                history = [item for item in data.get('history', [])[-12:] if isinstance(item, dict)
+                           and item.get('role') in ('user', 'assistant') and isinstance(item.get('content'), str)]
+                def chat(**runtime):
+                    return work_agent.chat(data['prompt'], data['model'], Path(data['workspace']).expanduser(),
+                                           self.approve, (path,) if path else (), history, status=status, **runtime)
+                if data.get('runtime') == 'vps':
+                    if work_vps.published_model(data['model']) != self.vps_models()['active']:
+                        raise ValueError('เปิดใช้งานโมเดล VPS นี้ก่อนเริ่มแชต')
+                    with work_vps.runtime(self.config.parent, status) as request:
+                        result = chat(request=request)
+                else:
+                    result = shared_ai.run('ollama', lambda port: chat(port=port), status)
+                self.emit('answer', result)
+            elif kind in ('vps-install', 'vps-activate'):
+                tag = work_vps.published_model(data['model'])
+                if kind == 'vps-install':
+                    work_vps.install_model(self.config.parent, tag, status)
+                    self.save_vps_model(tag)
+                else:
+                    if not any(row['id'] == tag and row['installed'] for row in self.vps_models()['models']):
+                        raise ValueError('ติดตั้งโมเดลลง VPS ก่อนเปิดใช้งาน')
+                    with work_vps.runtime(self.config.parent, status) as request:
+                        work_vps.verify_local(request, tag)
+                    self.save_vps_model(tag, activate=True)
+                self.emit('vps-models', self.vps_models())
+            elif kind == 'generate':
+                preset = data['preset']
+                graph = work_presets.workflow(preset) if preset in work_presets.EXTENSIONS else self.lookup(data['workflow'])
+                suffix = work_presets.EXTENSIONS.get(preset) or data['extension']
+                if suffix not in work_agent.IMAGE_EXTENSIONS | work_media.VIDEO_EXTENSIONS:
+                    raise ValueError('Unsupported output format')
+                output = self.file(suffix)
+                shared_ai.run('comfy', lambda port: work_media.generation(
+                    data['prompt'], graph, output, port, status=status), status)
+                self.emit('output', output.name)
+            elif kind == 'check':
+                metadata = shared_ai.run('comfy', lambda port: json.loads(
+                    work_agent.local_request(port, '/object_info', timeout=15)), status)
+                rows = []
+                for preset in work_presets.EXTENSIONS:
+                    missing = work_presets.missing_requirements(work_presets.workflow(preset), metadata)
+                    rows.append(preset + ' · ' + (', '.join(missing) if missing else 'พร้อมใช้งาน'))
+                self.emit('answer', '\n'.join(rows))
+            elif kind == 'camera':
+                output = self.file('.jpg')
+                work_media.capture('camera', data['device'], output)
+                self.emit('attachment', output.name)
+            elif kind in ('record', 'transcribe'):
+                if kind == 'record':
+                    path = self.file('.wav')
+                    work_media.capture('mic', data['device'], path)
+                if not path or path.suffix not in UPLOADS - work_agent.IMAGE_EXTENSIONS - {'.json'}:
+                    raise ValueError('Select an audio file')
+                result = work_media.transcribe(path, Path(data['model']), data['program'], data['language'])
+                self.emit('transcript', result)
+            elif kind == 'clip':
+                if not path or path.suffix not in work_agent.IMAGE_EXTENSIONS:
+                    raise ValueError('Attach an image first')
+                output = self.file('.mp4')
+                work_media.clip(path, output, 8)
+                self.emit('output', output.name)
+            else:
+                raise ValueError('Unknown task')
+        except (OSError, ValueError, RuntimeError, KeyError, TypeError, subprocess.SubprocessError) as error:
+            self.emit('error', str(error))
+        finally:
+            self.emit('done', None)
+
+
+class WorkServer(ThreadingHTTPServer):
+    def __init__(self, state, port=0):
+        self.state = state
+        self.token = secrets.token_urlsafe(32)
+        super().__init__(('127.0.0.1', port), WorkRequest)
+        self.address = f'127.0.0.1:{self.server_port}'
+        self.origin = 'http://' + self.address
+
+    def get_request(self):
+        connection, address = super().get_request()
+        connection.settimeout(15)
+        return connection, address
+
+
+class WorkRequest(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def guard(self, api=False):
+        if (self.headers.get_all('Host') != [self.server.address]
+                or self.headers.get_all('Origin') not in (None, [], [self.server.origin])
+                or self.headers.get('Sec-Fetch-Site') in ('cross-site', 'same-site')
+                or api and not secrets.compare_digest(
+                    self.headers.get('X-Pasadhi-Session', '').encode(), self.server.token.encode())):
+            self.respond(403, {'error': 'Access denied'})
+            return False
+        return True
+
+    def headers_for(self, code, mime, length):
+        self.send_response(code)
+        self.send_header('Content-Type', mime)
+        self.send_header('Content-Length', str(length))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'")
+        self.end_headers()
+
+    def respond(self, code, value):
+        body = json.dumps(value, ensure_ascii=False).encode()
+        self.headers_for(code, 'application/json; charset=utf-8', len(body))
+        self.wfile.write(body)
+
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        worker_resources = self.path == '/api/node/resources' and os.environ.get('PASADHI_WORKER_TELEMETRY') == '1'
+        if not self.guard(path.startswith('/api/') and not worker_resources):
+            return
+        state = self.server.state
+        assets = {'/': (ASSETS / 'index.html', 'text/html; charset=utf-8'),
+                  '/work.css': (ASSETS / 'work.css', 'text/css; charset=utf-8'),
+                  '/work.js': (ASSETS / 'work.js', 'text/javascript; charset=utf-8'),
+                  '/pasadhi-logo.png': (LOGO, 'image/png')}
+        try:
+            if path in assets:
+                filename, mime = assets[path]
+                body = filename.read_bytes()
+                self.headers_for(200, mime, len(body))
+                self.wfile.write(body)
+            elif path == '/api/settings':
+                self.respond(200, {'share': state.read_settings()[1].to_dict(), 'version': DESKTOP_VERSION,
+                                   'presets': work_presets.EXTENSIONS})
+            elif path == '/api/ollama-models':
+                self.respond(200, {'models': shared_ai.installed_ollama_models()})
+            elif path == '/api/vps-models':
+                self.respond(200, state.vps_models())
+            elif path == '/api/fleet':
+                self.respond(200, work_fleet.query(state.config.parent))
+            elif path == '/api/hardware':
+                self.respond(200, probe.hardware_summary())
+            elif worker_resources:
+                self.respond(200, state.worker_resources())
+            elif path == '/api/events':
+                with state.lock:
+                    events = list(state.events)
+                    state.events.clear()
+                self.respond(200, events)
+            elif path.startswith('/api/file/'):
+                file = state.lookup(path.rsplit('/', 1)[-1])
+                with file.open('rb') as stream:
+                    self.headers_for(200, 'application/octet-stream', file.stat().st_size)
+                    shutil.copyfileobj(stream, self.wfile)
+            else:
+                self.respond(404, {'error': 'Not found'})
+        except (ValueError, OSError) as error:
+            self.respond(400, {'error': str(error)})
+
+    def do_POST(self):
+        if not self.guard(api=True):
+            return
+        state = self.server.state
+        try:
+            lengths = self.headers.get_all('Content-Length', [])
+            if (len(lengths) != 1 or self.headers.get('Transfer-Encoding')
+                    or self.headers.get_content_type() != 'application/json'
+                    or not 0 < int(lengths[0]) <= MAX_BODY):
+                raise ValueError('Invalid request body')
+            payload = json.loads(self.rfile.read(int(lengths[0])))
+            if not isinstance(payload, dict):
+                raise ValueError('Expected a JSON object')
+            if self.path == '/api/task':
+                state.start(payload)
+                self.respond(202, {'ok': True})
+            elif self.path == '/api/attach':
+                suffix = Path(payload['name']).suffix.lower()
+                if suffix not in UPLOADS:
+                    raise ValueError('Unsupported attachment')
+                file = state.file(suffix)
+                file.write_bytes(base64.b64decode(payload['data'], validate=True))
+                self.respond(200, {'file': file.name})
+            elif self.path == '/api/settings':
+                self.respond(200, state.save_settings(payload))
+            elif self.path == '/api/fleet-job':
+                if 'id' in payload and 'limit' not in payload:
+                    self.respond(200, work_fleet.query(state.config.parent, job_id=payload['id']))
+                elif 'limit' in payload and 'id' not in payload:
+                    self.respond(200, work_fleet.query(state.config.parent, limit=payload['limit']))
+                else:
+                    raise ValueError('ต้องระบุขอบเขตหรือรหัสงานอย่างใดอย่างหนึ่ง')
+            elif self.path == '/api/review':
+                state.resolve_review(payload)
+                self.respond(200, {'ok': True})
+            elif self.path == '/api/minimize' and hasattr(self.server, 'on_minimize'):
+                self.server.on_minimize()
+                self.respond(200, {'ok': True})
+            elif self.path == '/api/fullscreen' and hasattr(self.server, 'on_fullscreen'):
+                self.respond(200, self.server.on_fullscreen())
+            elif self.path == '/api/resize' and hasattr(self.server, 'on_resize'):
+                self.respond(200, self.server.on_resize(payload))
+            elif self.path == '/api/quit':
+                if state.thread and state.thread.is_alive():
+                    raise ValueError('Wait for the current task to finish')
+                self.respond(200, {'ok': True})
+                callback = getattr(self.server, 'on_quit', self.server.shutdown)
+                threading.Thread(target=callback, daemon=True).start()
+            else:
+                self.respond(404, {'error': 'Not found'})
+        except (ValueError, TypeError, OSError, KeyError) as error:
+            self.respond(400, {'error': str(error)})
+
+
+def main():
+    parser = argparse.ArgumentParser(description='PASADHI Work local application')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--no-browser', action='store_true', help='run only the loopback server')
+    modes.add_argument('--browser', action='store_true', help='use the system browser')
+    modes.add_argument('--android', action='store_true', help='open the installed Android WebView app')
+    parser.add_argument('--port', type=int, default=0)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix='pasadhi-work-') as directory:
+        with WorkServer(Workspace(Path(directory)), args.port) as server:
+            link = f'{server.origin}/#{server.token}'
+            if args.no_browser or args.browser or args.android:
+                if args.no_browser:
+                    print(link, flush=True)
+                elif args.android:
+                    result = subprocess.run(['/system/bin/am', 'start', '-n',
+                                             'online.campong.pasadhi.work/.MainActivity',
+                                             '-a', 'android.intent.action.VIEW', '-d', link],
+                                            check=True, capture_output=True, text=True)
+                    if 'Error' in result.stdout or 'Error' in result.stderr:
+                        raise RuntimeError('Install PASADHI Work APK before starting the Termux backend')
+                else:
+                    webbrowser.open(link)
+                try:
+                    server.serve_forever()
+                except KeyboardInterrupt:
+                    pass
+                return
+            from pasadhi.app.work_window import show
+
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                show(server, link, f'PASADHI Work {DESKTOP_VERSION}')
+            finally:
+                server.shutdown()
+                thread.join()

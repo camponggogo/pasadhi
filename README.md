@@ -6,7 +6,16 @@
 compute surface — matrix-first, process-layered, and honest about what each generation of CPU can actually do.
 
 > Status: **M0 prototype.** Kernel and pipeline benchmarks run on one host; the app
-> runs on Windows today and from source elsewhere. The distributed plane is specified, not yet implemented.
+> runs on Windows and from source elsewhere. The PQC coordinator can schedule the fixed CPU job across opted-in workers.
+
+## PASADHI Work v0.2.21
+
+- **Work และ CLI** รองรับแชตกับโมเดลในเครื่อง ตรวจ diff ก่อนแก้ไฟล์ รับภาพและถอดเสียง และเรียก workflow สร้างสื่อ เดสก์ท็อปมี UI responsive แบบไร้กรอบ พร้อมปรับขนาด เต็มจอ และย่อไปที่ system tray
+- **Share Resource** ปรับ CPU, RAM และสัดส่วน VRAM ที่เสนอแชร์ พร้อมแสดงสเปกที่ระบบตรวจพบ งาน AI ใน Work รุ่นนี้ใช้ CPU
+- **Pasadhi VPS** มีแค็ตตาล็อก Ollama ให้ Install โมเดลลง Docker volume บนเครื่อง แล้ว Activate สำหรับแชต คอนเทนเนอร์แชตทำงานแบบตัดเครือข่าย
+- **Worker List** แสดง Coordinator และทรัพยากรที่แต่ละ Worker เสนอแชร์ การเชื่อมต่อข้ามเครื่องเป็นแบบ opt-in ผ่าน TLS 1.3, X25519MLKEM768 และ mTLS พร้อม allowlist ตามบทบาท
+
+[คู่มือ PASADHI Desktop](docs/DESKTOP.th.md) · [คู่มือ Worker, Coordinator และ PQC](docs/PQC-TRANSPORT.th.md)
 
 ## From idle machines to evidence
 
@@ -68,12 +77,18 @@ research workspace for this documentation update.
 
 ### A day in the pool
 
-Consider the intended office workflow: a team arrives with noisy meeting notes,
-while its older PCs have spare capacity. A coordinator would divide eligible work,
-workers would contribute measured resources, and a gateway would enforce the
-team's data policy. When local capacity is insufficient, an approved cloud route
-could handle an eligible request. This is the product direction; end-to-end
-physical-fleet validation remains future work.
+In **v0.2.21**, the team can see which machines are online, how much CPU, RAM and
+VRAM each offers, and which Coordinator accepts work. The first background job
+sums prime numbers up to 100,000. The Coordinator divides the range in
+proportion to offered CPU, and a Worker can pause sharing from its own machine.
+On a Windows loopback test, two sharing Workers computed the correct result
+for 10,000 (5,736,396), while a third Worker with sharing paused was excluded.
+
+Local Ollama chat follows its own path. Work can install an allowlisted model
+in the machine's Docker VPS and select it for offline inference. The Install
+and Activate flow was tested with a simulated Docker backend. A live Docker
+download, distributed model inference and physical-fleet performance remain
+separate validation steps.
 
 The research brings that scenario down to testable questions. Does the compute
 kernel return the right result? Does adding workers improve completion time?
@@ -237,6 +252,7 @@ Newest first. Every entry names the number that came out of it; the full evidenc
 
 | Date | Milestone | The number |
 |---|---|---|
+| 2026-12-04 | Work v0.2.21 combines the desktop controls, local VPS model catalog and opt-in PQC work queue | 2 sharing Workers used on loopback, 1 paused Worker excluded |
 | 2026-10-23 | Academic solution paper v1.1 + full paper, all figures on white | 29 pages, 46 figures |
 | 2026-10-23 | Full-system isometric map with the measured shares in red | 30 / 88.7 / 96.5 / 98 / 42 % |
 | 2026-10-23 | Portable build + release workflow for four operating systems | v0.1.0 artifacts |
@@ -281,12 +297,13 @@ matrix-compute plane. The 2026-10-20 → 10-21 entries above are that evidence b
 
 Named after *ปัสสัทธิ* — calm, settled, at rest. The machine should be quiet and the numbers should be boring.
 
-## Download · release and latest
+## Build v0.2.21 and browse historical downloads
 
-**Release: v0.1.0 · Latest: v0.1.0.** Versioned links stay fixed; latest links follow the newest published build.
-Downloads below are included in this repository; the website provides the same release and latest download paths.
+Build **v0.2.21** from this branch using the [desktop build guide](docs/DESKTOP.th.md)
+and [GitHub build workflow](.github/workflows/release.yml). The checked-in download
+bundles below are the historical v0.1.0 baseline.
 
-| OS | Release v0.1.0 | Latest | How to run |
+| OS | Release v0.1.0 | Legacy download alias | How to run |
 |---|---|---|---|
 | Windows x64 | [Download ZIP](web/download/v0.1.0/PASADHI-0.1.0-windows.zip) | [Latest ZIP](web/download/latest/PASADHI-windows.zip) | Unzip and run `PASADHI.bat`; standalone EXE, Python included |
 | Linux | [Download tar.gz](web/download/v0.1.0/PASADHI-0.1.0-linux.tar.gz) | [Latest tar.gz](web/download/latest/PASADHI-linux.tar.gz) | Python 3.10+; `sh pasadhi.sh` |

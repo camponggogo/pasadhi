@@ -33,6 +33,7 @@ class Share:
 
     autostart: bool = True
     night_only: bool = False     # contribute only outside 08:00–18:00
+    paused: bool = False         # master switch: keep the console up, contribute nothing
 
     def clamp(self) -> 'Share':
         self.cpu_pct = max(0, min(90, int(self.cpu_pct)))
@@ -48,6 +49,11 @@ class Share:
 
 def limits(share: Share, cores: int, ram_gb: float, disk_free_gb: float, mbps: float,
            vram_gb: float = 0.0) -> dict:
+    if share.paused:
+        # The master switch is off: the machine keeps serving its console and API,
+        # but every enforced ceiling is zero, so the worker cannot claim any work.
+        return {'cpu_cores': 0.0, 'gpu_hours_share': 0.0, 'vram_gb': 0.0,
+                'ram_gb': 0.0, 'disk_gb': 0.0, 'mbps': 0.0}
     return {
         'cpu_cores': round(max(0.1, cores * share.cpu_pct / 100), 2) if share.cpu_pct else 0.0,
         'gpu_hours_share': round(share.gpu_pct / 100, 2),
@@ -61,6 +67,10 @@ def limits(share: Share, cores: int, ram_gb: float, disk_free_gb: float, mbps: f
 def hourly_earnings(share: Share, cores: int, ram_gb: float, disk_free_gb: float, mbps: float,
                     vram_gb: float = 0.0) -> dict:
     """Payout follows the measured impact of each resource (`app/impact.py`), not a flat rate."""
+    if share.paused:
+        return {'hourly_thb': 0.0, 'daily_thb': 0.0, 'monthly_thb': 0.0,
+                'breakdown': {key: 0.0 for key in ('cpu', 'ram', 'gpu', 'disk', 'net')},
+                'weights': {}, 'weighted_fraction': 0.0, 'paused': True}
     from pasadhi.app import impact
 
     result = impact.node_value(
