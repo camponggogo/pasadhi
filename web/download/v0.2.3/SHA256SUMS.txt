@@ -1,0 +1,5 @@
+6ff852809b84bbe4d32de0c53ab5699fefa90177d8b931b160078f3ffcefbda9  PASADHI-0.2.3-android-termux.zip
+aaf334fc7f4c46f017e5643ca1216feffeb93737bd69bd8b2581702383bcdf1c  PASADHI-0.2.3-windows-x64.zip
+2e8a0c82a19258bc9fc78c503bd72c7088d20a48c3705566d1245fe3d418ab31  PASADHI-Desktop-0.2.3-linux-source.tar.gz
+882572471c68eb1d6df4bf7bb95009e166d86ec1330c9ccda6fdbf0aefe3a651  PASADHI-Desktop-0.2.3-linux-x64.tar.gz
+7560d6110fbb43aa5bc5afb3006d8a213e845787441c0629c37daf25cf2e1c0d  PASADHI-Desktop-0.2.3-macos-source.tar.gz

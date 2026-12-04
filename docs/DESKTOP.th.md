@@ -1,0 +1,122 @@
+# PASADHI Work 0.2.21
+
+`pasadhi-work` เป็นหน้าต่างสำหรับคุยกับโมเดล ทำงานกับไฟล์ และสร้างสื่อ ส่วน `pasadhi-cli` เรียกใช้ความสามารถเดียวกันจาก command line เปิด **ตั้งค่าในเครื่อง** ใน GUI เพื่อจัดการโควตาทรัพยากรบนเครื่องนี้
+
+## เปิดและปิดแอป
+
+เปิด **pasadhi-work** เพื่อใช้หน้าต่างแอป WebView บนเครื่อง ตัวแอปฟังบน IPv4 loopback และสร้าง token ใหม่ทุกครั้ง **ปิดแอป** จะหยุดบริการบนเดสก์ท็อป
+Windows 11 ใช้ system acrylic เมื่อ DWM รองรับ โดยต้องมี WebView2 Runtime และ macOS ใช้ WKWebView กับ vibrancy
+Linux ใช้ GTK/WebKitGTK และความโปร่งใสขึ้นกับ compositor ส่วน Android ใช้ WebView และ window blur บน Android 12 ขึ้นไปเมื่อระบบเปิดไว้
+
+ในหน้า **ตั้งค่าในเครื่อง** เลือก **ชื่อโมเดล Ollama** จากโมเดลที่ติดตั้งไว้ในคลังของ Ollama (`OLLAMA_MODELS` หรือ `~/.ollama/models`) หากเพิ่งติดตั้งโมเดลให้กด **โหลดรายการใหม่** การอ่านรายการทำได้แม้พัก Share Resource
+
+ค่า **GPU (%)** ใน Share Resource กำหนดสัดส่วน VRAM ที่เสนอแชร์ โดยเริ่มที่ 0% ในการตั้งค่าใหม่ ตัวรันงาน AI ใน Work รุ่นนี้ใช้ CPU และยังไม่รองรับการบังคับโควตา GPU หรือ NPU
+ปรับเปอร์เซ็นต์ CPU, RAM และ GPU ด้วยแถบเลื่อนหรือช่องตัวเลข แล้วกด **บันทึกการตั้งค่า** รุ่นและสเปกย่อใต้แต่ละหัวข้อมาจากระบบปฏิบัติการและไดรเวอร์บนเครื่อง
+
+หน้าต่างมีปุ่ม **−** สำหรับย่อ **⛶** สำหรับเต็มจอ และ **×** สำหรับปิดที่มุมขวาบน บนเดสก์ท็อปใช้พื้นที่ Workspace ด้านบนเพื่อลากหน้าต่าง ลากขอบหรือมุมเพื่อปรับขนาดได้ และกด F11 เพื่อสลับเต็มจอหรือ Esc เพื่อออกจากเต็มจอ เปิดกลับหลังย่อจากไอคอน PASADHI ใน system tray หรือแถบเมนู หากระบบไม่มี tray backend ให้เปิดกลับจาก taskbar หรือ Dock ตามปกติ ส่วน Android เปิดกลับจากการแจ้งเตือนเมื่ออนุญาต หรือจากหน้ารวมแอปล่าสุด
+fallback ใช้โทนกระจกขาวเทาเดิมในพื้นที่ที่ระบบไม่รองรับ หากต้องการเปิดในเบราว์เซอร์โดยตรงให้ใช้ `--browser`
+
+ผลภาพและวิดีโอแสดงในแอปพร้อมปุ่มดาวน์โหลด ไฟล์ชั่วคราวจะถูกลบเมื่อปิดแอป ให้ดาวน์โหลดผลที่ต้องการเก็บก่อนปิด
+
+### โมเดลและ Worker บน Pasadhi VPS
+
+เปิด Docker Engine หรือ Docker Desktop โหมด Linux containers แล้วไปที่ **ตั้งค่าในเครื่อง → โมเดลสำหรับ Pasadhi VPS** เพื่อกด **Install** และ **Activate** แอปใช้ Docker บนเครื่องผ่าน Unix socket หรือ Windows named pipe จัดเก็บโมเดลใน volume ของ PASADHI และใช้ CPU/RAM ตาม Share Resource
+
+Install ดาวน์โหลดอิมเมจและโมเดลที่เลือกจากรายการที่เผยแพร่ ส่วนแชตใช้คอนเทนเนอร์แบบตัดเครือข่าย (`--network none`) และเรียก Ollama ผ่าน loopback ภายในคอนเทนเนอร์ โมเดลยังอยู่ใน volume หลังจบงาน
+
+หน้า **Worker List** อ่านรายชื่อและทรัพยากรผ่าน Coordinator ด้วย PQC เมื่อกำหนด `pqc-client.json` คิวงาน CPU เป็นส่วนแยกจากแชตและใช้ชนิดงานที่ระบบรองรับตาม [คู่มือ PQC](PQC-TRANSPORT.th.md)
+
+## ตั้งค่าโมเดลและอุปกรณ์
+
+ในหน้า **Assistant** เลือก **Local task** เพื่อสลับระหว่างแชต, Stable Diffusion 1.5 สำหรับภาพ PNG และ Wan 2.1 1.3B สำหรับวิดีโอ MP4 ประมาณ 3 วินาที พิมพ์ prompt แล้วกด **Send** กด **Check media models** เพื่อตรวจว่ามีไฟล์และโหนดครบใน ComfyUI บนเครื่อง
+
+| โมเดล | ไฟล์ที่ ComfyUI ต้องเห็น |
+| --- | --- |
+| Stable Diffusion 1.5 | `models/checkpoints/v1-5-pruned-emaonly.safetensors` |
+| Wan 2.1 1.3B | `models/diffusion_models/wan2.1_t2v_1.3B_fp16.safetensors`, `models/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors`, `models/vae/wan_2.1_vae.safetensors` |
+
+แพ็กเกจมี workflow และตัวเลือกโมเดล ติดตั้ง ComfyUI และไฟล์น้ำหนักแยกก่อนใช้งาน [ไฟล์ Stable Diffusion 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/blob/main/v1-5-pruned-emaonly.safetensors) · [ไฟล์ Wan 2.1](https://comfyanonymous.github.io/ComfyUI_examples/wan/)
+
+- **ข้อความและโค้ด** ติดตั้ง Ollama และดาวน์โหลดโมเดลไว้ก่อน ให้ ollama.exe อยู่ใน PATH ของแอป PASADHI จะเปิด Ollama instance ของงานเอง เลือก Workspace และกรอกชื่อโมเดลที่รองรับ tool calling ตัว agent อ่านไฟล์ข้อความที่รองรับภายใน workspace และเสนอ diff ให้ตรวจทีละไฟล์ก่อนเขียน [Ollama Chat API](https://docs.ollama.com/api/chat)
+- **ภาพและกล้อง** ใช้ **Attach image** หรือ **Camera** แล้วส่ง prompt ไปยังโมเดลที่รองรับภาพ การส่งภาพใช้โหมดวิเคราะห์ภาพ ส่วนการแก้ไฟล์ให้ส่งข้อความโดยถอดภาพออกด้วย **Clear chat**
+- **พิมพ์ด้วยเสียง** ติดตั้ง FFmpeg และ whisper-cli พร้อมโมเดล Whisper GGML ในเครื่อง ระบุพาธโมเดลใน **ตั้งค่าในเครื่อง** และเปิด Share Resource จากนั้นกด **พิมพ์ด้วยเสียง** อนุญาตให้เบราว์เซอร์ใช้ไมค์ และกดอีกครั้งเพื่อถอดเสียง รอบหนึ่งอัดได้สูงสุด 60 วินาที เสียงส่งผ่าน loopback ไปยัง Whisper ที่รันบนเครื่อง
+- **คำสั่งเสียง** พูดคำสั่งเดี่ยว ๆ เช่น “ขึ้นบรรทัดใหม่” “เว้นวรรค” “จุลภาค” “จุด” หรือ “เครื่องหมายคำถาม” ข้อความและเครื่องหมายจะแทรกที่เคอร์เซอร์เพื่อให้ตรวจแก้ก่อนส่ง ส่วน **ไฟล์เสียง** จะแทรกข้อความที่ถอดได้ตามเดิม [whisper.cpp](https://github.com/ggml-org/whisper.cpp)
+- **อุปกรณ์** หน้า Work เลือกกล้องและไมโครโฟนเริ่มต้นของเครื่องผ่านเบราว์เซอร์โดยอัตโนมัติ อนุญาตเมื่อกดใช้ครั้งแรกเพื่อดูรายชื่อและสลับอุปกรณ์ได้ใน **ตั้งค่าในเครื่อง** ส่วน CLI ใช้ชื่ออุปกรณ์ FFmpeg เช่น DirectShow บน Windows, AVFoundation บน macOS หรือ V4L2/PulseAudio บน Linux [FFmpeg Devices](https://ffmpeg.org/ffmpeg-devices.html)
+- **สร้างภาพหรือวิดีโอ** ติดตั้ง ComfyUI และกำหนดตำแหน่งโปรแกรมตามด้านล่าง ใช้ workflow ที่เชื่อถือได้และใช้โมเดล/โหนดภายในเครื่อง ตั้งค่า text input ที่ต้องการให้เป็น `{{PASADHI_PROMPT}}` แล้ว export เป็น API workflow JSON เลือก workflow ที่มี output node บันทึกชนิดไฟล์ตรงกับปลายทาง เช่น PNG หรือ MP4 ในแท็บ **Image & Video** [ComfyUI Server API](https://docs.comfy.org/development/comfyui-server/comms_routes)
+- **Short clip** ใช้ **Create short MP4 from image** แปลงภาพนิ่งเป็นวิดีโอ 8 วินาทีผ่าน FFmpeg หากต้องการสร้างภาพเคลื่อนไหวจาก prompt ให้เลือก workflow วิดีโอใน ComfyUI
+
+ตัวอย่างคำสั่ง เปลี่ยนชื่อโมเดลและ path ให้ตรงกับเครื่อง
+
+```sh
+pasadhi-cli --version
+pasadhi-cli chat "ปรับโค้ดใน README.md" --model PATH_TO_INSTALLED_MODEL_NAME --workspace .
+pasadhi-cli chat "อธิบายภาพนี้" --model PATH_TO_VISION_MODEL_NAME --image frame.jpg
+pasadhi-cli transcribe voice.wav --model ggml-small.bin --language th
+pasadhi-cli generate "ภาพสวนในตอนเช้า" --workflow image-api.json result.png
+pasadhi-cli generate "ภาพสวนตอนเช้าที่มีใบไม้ไหว" --workflow video-api.json result.mp4
+pasadhi-cli clip result.png short.mp4 --seconds 8
+```
+
+เมื่อใช้แพ็กเกจจากซอร์ส เรียก CLI ด้วย `python3 work_cli_launcher.py` บน Windows เรียก `./pasadhi-cli.exe` ใน PowerShell จากโฟลเดอร์ release และเปิด `pasadhi-work.exe` สำหรับ GUI
+
+| ระบบ | วิธีเปิด |
+| --- | --- |
+| Windows | เปิด `pasadhi-work.exe` หรือรัน `pasadhi-cli.exe` ใน Terminal |
+| Linux | แตกไฟล์ native แล้วเปิด `pasadhi-work` จาก desktop session หรือรัน `pasadhi-cli` |
+| macOS | เปิด `pasadhi-work.app` หรือรัน `pasadhi-cli` บิลด์สำหรับแจกภายในต้องผ่านขั้นตอนการลงนามและ notarization ตามที่เครื่องปลายทางกำหนด |
+| Linux / macOS จากซอร์ส | ติดตั้ง Python 3.10+ พร้อม Tkinter แตกไฟล์ source แล้วรัน `sh PASADHI.command` จากโฟลเดอร์ที่แตกไฟล์ |
+| Android | ติดตั้ง APK ของ PASADHI Work แล้วเปิด backend ผ่าน Termux |
+
+แอปเดสก์ท็อปมีปุ่ม **เปิดการแชร์** / **ปิดการแชร์** บันทึกสถานะและใช้โควตาเดิมเมื่อเปิดแชร์อีกครั้ง
+กด **เปิดแดชบอร์ด** เพื่อตั้งโควตา หากพอร์ต 8765 ถูกใช้โดย PASADHI รุ่นก่อน ให้ปิด instance เดิมก่อน
+
+## ใช้ Share Resource รัน AI
+
+เปิด **ตั้งค่าในเครื่อง** แล้วเปิดการแชร์ กำหนด CPU และ RAM ให้มากกว่า 0
+บน Windows งาน Chat, Vision, Generate และถอดเสียงเริ่มเป็นโปรเซสของ PASADHI ภายใต้ Windows Job Object
+เพดาน CPU เป็นเปอร์เซ็นต์ของ CPU ทั้งเครื่อง และเพดาน RAM เป็น committed memory รวมของโปรเซสงานและลูก
+มีงาน AI ได้ครั้งละหนึ่งงานต่อโฟลเดอร์การตั้งค่า เมื่อปิดแชร์หรือเปลี่ยนโควตา งานจะหยุดและเริ่มใหม่ได้ตามโควตาใหม่
+รุ่นนี้ใช้ CPU สำหรับ AI และยังเปิดโควตา GPU, ดิสก์ และแบนด์วิดท์ระดับงานไม่ได้
+มีตัวบังคับโควตา AI เฉพาะ Windows ส่วนการจับภาพและแปลงคลิปด้วย FFmpeg เป็นเครื่องมือ local แยกต่างหาก
+
+หากใช้ ComfyUI ให้ตั้ง **PASADHI_COMFY_MAIN** เป็น path ของ **main.py** และ
+**PASADHI_COMFY_PYTHON** เป็น Python executable ใน environment ของ ComfyUI ก่อนเปิดแอป
+PASADHI จะเปิดบริการเฉพาะบน loopback ของงานและตรวจ PID ของ listener
+ใช้ workflow ที่ประกอบด้วยโหนด built-in และ weights ในเครื่อง
+
+## โหมดแยกเครื่อง
+
+บริการฟังเฉพาะ `127.0.0.1` แดชบอร์ดแสดงเฉพาะทรัพยากรของเครื่องนี้ และเครื่องมือ Shell, SSH, Docker และ Kubernetes ถูกปิดจากหน้าแอป โหมดนี้ยุติการประมวลผลร่วมกันระหว่าง worker ผ่าน PASADHI
+
+**Worker Firewall** มีไว้ export กฎสำหรับ Linux gateway เลือกอินเทอร์เฟซ worker ตามเครื่องจริงและคง `rules: []` หากต้องการบล็อกทราฟฟิก IP ทุกทิศทางผ่านอินเทอร์เฟซ worker ที่จัดการ ตรวจไฟล์ด้วย `sudo nft --check -f pasadhi-worker.nft` ก่อนโหลดด้วย `sudo nft -f pasadhi-worker.nft` บน gateway ควบคุมทุกเส้นทางระหว่างเครื่องด้วย host firewall และแยก VLAN/โซนเครือข่ายหากเครื่องมีทางเชื่อมระดับ L2 โดยตรง รวม IPv4 และ IPv6 และยกเลิก proxy หรือ tunnel เดิมที่เผยแพร่พอร์ตของ PASADHI
+
+## แอป Android และ backend Termux
+
+ใน Termux ติดตั้ง Python และ unzip จากนั้นแตก ZIP ใน home ของ Termux แล้วเปิดบริการ เช่น เมื่อดาวน์โหลด ZIP ลงใน Downloads
+
+```sh
+pkg install python unzip
+termux-setup-storage
+mkdir -p "$HOME/pasadhi-0.2.21"
+cd "$HOME/pasadhi-0.2.21"
+unzip "$HOME/storage/downloads/PASADHI-0.2.21-android-termux.zip"
+sh pasadhi-work.sh
+```
+
+ติดตั้ง APK ของ PASADHI Work ก่อนเปิด backend เมื่อ Termux เปิดหน้าต่างแอป ให้ยืนยัน session และคง Termux ไว้ขณะใช้งาน กด Ctrl+C ใน Termux เพื่อหยุดบริการ ส่วนงาน AI ที่บังคับโควตายังรองรับเฉพาะ Windows
+APK แบบ debug สร้างได้จากโฟลเดอร์โปรเจกต์ด้วย `gradle -p android :app:assembleDebug` โดยใช้ JDK 17, Gradle 8.9 และ Android SDK 35
+
+## สร้างแพ็กเกจ
+
+บนเครื่องที่ตรงกับระบบปลายทาง ติดตั้ง Python 3.10+ พร้อม Tkinter จากนั้นรัน
+
+```sh
+python -m pip install pyinstaller psutil pywebview==6.2.1 pystray==0.19.5
+python scripts/build_desktop.py native
+python scripts/build_desktop.py source
+```
+
+ผลลัพธ์อยู่ใน `output/releases` คำสั่ง `source` สร้างแพ็กเกจสำหรับ Linux, macOS และ Android Termux จากระบบใดก็ได้
+GitHub Actions workflow ชื่อ **build** สร้างไฟล์ native บน runner ของแต่ละระบบ และเก็บแพ็กเกจจากการรัน workflow ไว้ใน Artifacts
+
+สำหรับ Linux ติดตั้ง GTK 3, WebKitGTK 4.1 และ Python bindings PyGObject/Pycairo ก่อนสร้าง native build การซ่อนลง tray ต้องใช้เดสก์ท็อปที่แสดง AppIndicator หรือไอคอน tray ได้ ดูรายการแพ็กเกจใน workflow build ของโปรเจกต์

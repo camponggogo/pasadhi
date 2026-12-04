@@ -1,0 +1,161 @@
+"""Build PASADHI desktop applications and portable source bundles."""
+import argparse
+from pathlib import Path
+import platform
+import plistlib
+import runpy
+import shutil
+import subprocess
+import sys
+import tarfile
+from tempfile import TemporaryDirectory
+import zipfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = runpy.run_path(str(ROOT / 'app' / '__init__.py'))['DESKTOP_VERSION']
+NAME = f'PASADHI-Desktop-{VERSION}'
+
+
+def stage_source(stage):
+    package = stage / 'pasadhi'
+    package.mkdir()
+    for directory in ('app', 'core'):
+        shutil.copytree(ROOT / directory, package / directory,
+                        ignore=shutil.ignore_patterns('__pycache__', 'test_*.py', '*.png'))
+    shutil.copy2(ROOT / 'brand' / 'logo-light-transparent.png', package / 'app' / 'work_ui')
+    shutil.copy2(ROOT / '__init__.py', package)
+    for filename in ('work_cli_launcher.py', 'work_gui_launcher.py', 'LICENSE', 'NOTICE'):
+        shutil.copy2(ROOT / filename, stage)
+    shutil.copy2(ROOT / 'docs' / 'DESKTOP.th.md', stage / 'README.th.md')
+
+
+def write_zip(stage, output):
+    with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(stage.rglob('*')):
+            if path.is_file():
+                relative = path.relative_to(stage)
+                if 'pqc-bin' in relative.parts:
+                    item = zipfile.ZipInfo.from_file(path, relative)
+                    item.create_system = 3
+                    item.external_attr = 0o100755 << 16
+                    archive.writestr(item, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+                else:
+                    archive.write(path, relative)
+
+
+def stage_pqc(stage, binaries, system):
+    folder = stage / 'pasadhi' / 'app' / 'pqc-bin'
+    if folder.exists():
+        shutil.rmtree(folder)
+    if binaries is not None:
+        files = sorted(binaries.glob(f'pasadhi-pqc-{system}-*'))
+        if not files:
+            raise FileNotFoundError(f'No PQC binaries for {system} in {binaries}')
+        folder.mkdir()
+        for binary in files:
+            shutil.copy2(binary, folder)
+    return folder
+
+
+def build_source(stage, output, pqc_binaries=None):
+    launch = stage / 'PASADHI.command'
+    launch.write_text('#!/bin/sh\nset -eu\ncd "$(dirname "$0")"\n'
+                      'exec python3 work_gui_launcher.py "$@"\n', encoding='utf-8', newline='\n')
+    for system in ('linux', 'macos'):
+        stage_pqc(stage, pqc_binaries, 'darwin' if system == 'macos' else system)
+        with tarfile.open(output / f'{NAME}-{system}-source.tar.gz', 'w:gz') as archive:
+            def set_mode(entry):
+                if entry.name.endswith('/PASADHI.command') or (entry.isfile() and '/pqc-bin/' in entry.name):
+                    entry.mode = 0o755
+                return entry
+
+            archive.add(stage, arcname=NAME, filter=set_mode)
+    launch.unlink()
+    stage_pqc(stage, pqc_binaries, 'android')
+    (stage / 'pasadhi-work.sh').write_text(
+        '#!/bin/sh\nset -eu\ncd "$(dirname "$0")"\n'
+        'exec python3 work_gui_launcher.py --android "$@"\n',
+        encoding='utf-8', newline='\n')
+    (stage / 'pasadhi/app/windows_app.py').unlink(missing_ok=True)
+    (stage / 'pasadhi/app/desktop_network.py').unlink(missing_ok=True)
+    (stage / 'pasadhi.sh').write_text(
+        '#!/bin/sh\nset -eu\ncd "$(dirname "$0")"\n'
+        'exec python3 work_gui_launcher.py --no-browser "$@"\n',
+        encoding='utf-8', newline='\n')
+    write_zip(stage, output / f'PASADHI-{VERSION}-android-termux.zip')
+
+
+def build_native(stage, build, output, pqc_binaries=None):
+    deps = ROOT / 'paper' / '_build' / 'build-deps'
+    if sys.platform == 'win32' and deps.exists():
+        sys.path.insert(0, str(deps))
+    webview_deps = ROOT / 'paper' / '_build' / 'webview-deps'
+    if sys.platform == 'win32' and webview_deps.exists():
+        sys.path.insert(0, str(webview_deps))
+    import webview  # verify the GUI dependency is available before packaging
+    from PyInstaller.__main__ import run
+
+    system = platform.system().lower()
+    pqc = stage_pqc(stage, pqc_binaries, system)
+    architecture = {'amd64': 'x64', 'x86_64': 'x64', 'aarch64': 'arm64'}.get(
+        platform.machine().lower(), platform.machine().lower())
+    product = output / f'PASADHI-{VERSION}-windows-{architecture}' if system == 'windows' else build / 'native'
+    options = ['--windowed']
+    if system == 'windows':
+        options += ['--onefile', '--icon', str(ROOT / 'brand' / 'logo-light-transparent.png')]
+    elif system == 'darwin':
+        options += ['--onedir', '--osx-bundle-identifier', 'online.campong.pasadhi']
+    else:
+        options += ['--onefile']
+    common = ['--noconfirm', '--paths', str(stage), '--distpath', str(product),
+              '--workpath', str(build / 'work'), '--specpath', str(build)]
+    assets = str(stage / 'pasadhi' / 'app' / 'work_ui') + ':pasadhi/app/work_ui'
+    if pqc.exists():
+        for binary in pqc.iterdir():
+            options.extend(('--add-binary', str(binary) + ':pasadhi/app/pqc-bin'))
+    run([*common, '--name', 'pasadhi-work', *options, '--add-data', assets, '--collect-data', 'webview',
+         str(stage / 'work_gui_launcher.py')])
+    run([*common, '--name', 'pasadhi-cli', '--onefile', str(stage / 'work_cli_launcher.py')])
+    if system == 'windows':
+        shutil.copy2(stage / 'README.th.md', product)
+    if system != 'windows':
+        label = 'macos' if system == 'darwin' else system
+        app = product / ('pasadhi-work.app' if system == 'darwin' else 'pasadhi-work')
+        if system == 'darwin':
+            path = app / 'Contents' / 'Info.plist'
+            info = plistlib.loads(path.read_bytes())
+            info['NSCameraUsageDescription'] = 'PASADHI uses the camera when you attach a photo.'
+            info['NSMicrophoneUsageDescription'] = 'PASADHI uses the microphone for local dictation.'
+            path.write_bytes(plistlib.dumps(info))
+            subprocess.run(['codesign', '--force', '--sign', '-', '--deep', str(app)], check=True)
+        with tarfile.open(output / f'{NAME}-{label}-{architecture}.tar.gz', 'w:gz') as archive:
+            archive.add(app, arcname=app.name)
+            archive.add(product / 'pasadhi-cli', arcname='pasadhi-cli')
+            for filename in ('LICENSE', 'NOTICE', 'README.th.md'):
+                archive.add(stage / filename, arcname=filename)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('kind', choices=('native', 'source'))
+    parser.add_argument('--output', type=Path, default=ROOT / 'output' / 'releases')
+    parser.add_argument('--pqc-binaries', type=Path, help='directory of built pasadhi-pqc platform executables')
+    args = parser.parse_args(argv)
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    work = ROOT / 'paper' / '_build'
+    work.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix='desktop-', dir=work) as temporary:
+        build = Path(temporary)
+        source = build / 'source'
+        source.mkdir()
+        stage_source(source)
+        if args.kind == 'native':
+            build_native(source, build, output, args.pqc_binaries)
+        else:
+            build_source(source, output, args.pqc_binaries)
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>PASADHI Work</title>
+  <link rel="icon" type="image/png" href="/pasadhi-logo.png">
+  <link rel="stylesheet" href="/work.css">
+  <script src="/work.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="rail">
+      <div class="brand"><span class="logo"><img src="/pasadhi-logo.png" alt=""></span><div><strong>PASADHI</strong><span>Work</span></div></div>
+      <nav aria-label="พื้นที่ทำงาน">
+        <button class="nav current" data-view="chat"><span aria-hidden="true">◉</span> แชต</button>
+        <button class="nav" data-view="media"><span aria-hidden="true">◇</span> ภาพและวิดีโอ</button>
+        <button class="nav" data-view="workers"><span aria-hidden="true">◈</span> Worker List</button>
+        <button class="nav" data-view="settings"><span aria-hidden="true">⚙</span> ตั้งค่าในเครื่อง</button>
+      </nav>
+      <div class="rail-bottom">
+        <div class="share-card">
+          <p><span class="dot"></span><strong>Share Resource</strong></p>
+          <small id="share-summary">กำลังอ่านโควตา…</small>
+          <button class="quiet" id="share-toggle" disabled>เปิด / ปิดแชร์</button>
+        </div>
+        <div class="rail-foot"><small id="version"></small></div>
+      </div>
+    </aside>
+    <main>
+      <canvas id="neural" aria-hidden="true"></canvas>
+      <header class="top"><div class="location pywebview-drag-region">Workspace <span>/</span> <strong id="location">แชต</strong></div>
+        <div class="local"><span class="dot"></span> บนเครื่องนี้</div>
+        <button type="button" class="quiet window-control" id="minimize" aria-label="ย่อแอป" title="ย่อแอป" hidden>
+          <span aria-hidden="true">−</span>
+        </button>
+        <button type="button" class="quiet window-control" id="fullscreen" aria-label="เต็มจอ" aria-pressed="false" title="เต็มจอ" hidden>
+          <span aria-hidden="true">⛶</span>
+        </button>
+        <button type="button" class="quiet window-control window-close" id="quit" aria-label="ปิดแอป" title="ปิดแอป">
+          <span aria-hidden="true">×</span>
+        </button>
+      </header>
+      <div class="workspace">
+        <section class="view" id="chat">
+          <div class="intro" id="intro">
+            <span class="intro-icon"><img src="/pasadhi-logo.png" alt=""></span>
+            <h1>วันนี้ให้ช่วยอะไรดี?</h1>
+            <p>คุยกับ AI ทำงานกับไฟล์ หรือเริ่มสร้างภาพและวิดีโอบนเครื่องของคุณ</p>
+            <div class="suggestions">
+              <button data-prompt="ช่วยวางแผนงานและสรุปสิ่งที่ต้องทำ">วางแผนงาน</button>
+              <button data-prompt="ช่วยอ่านไฟล์ใน workspace แล้วสรุปภาพรวมของโปรเจกต์">สำรวจโปรเจกต์</button>
+              <button id="media-link">สร้างสื่อจากข้อความ ↗</button>
+            </div>
+          </div>
+          <div id="chat-log" class="transcript" aria-live="polite"></div>
+          <form id="chat-form" class="composer">
+            <div class="composer-top"><label class="model-select">โหมด <select id="preset"><option value="">แชต · Ollama</option></select></label>
+              <button type="button" class="quiet" id="clear-chat">ล้างแชต</button></div>
+            <label for="prompt" class="sr-only">ข้อความ</label>
+            <textarea id="prompt" placeholder="พิมพ์ข้อความถึง PASADHI…" rows="3" maxlength="24000" required></textarea>
+            <div class="actions">
+              <label class="button subtle">แนบภาพ <input id="image-file" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp"></label>
+              <button type="button" class="subtle" id="camera">กล้อง</button>
+              <button type="button" class="voice" id="mic" aria-pressed="false">
+                <span class="mic-icon" aria-hidden="true"></span><span id="mic-label">พิมพ์ด้วยเสียง</span>
+              </button>
+              <label class="button subtle">ไฟล์เสียง <input id="audio-file" class="sr-only" type="file" accept="audio/*"></label>
+              <button type="submit" class="primary send">ส่งข้อความ <span aria-hidden="true">↑</span></button>
+            </div>
+            <details class="voice-help">
+              <summary>คำสั่งเสียง</summary>
+              <p>กดไมค์เพื่อเริ่มพูด กดอีกครั้งเพื่อถอดเสียง พูดคำสั่งเดี่ยว ๆ เช่น “ขึ้นบรรทัดใหม่” “เว้นวรรค” “จุลภาค” หรือ “เครื่องหมายคำถาม”</p>
+            </details>
+            <button type="button" id="remove-attachment" class="attachment" hidden></button>
+          </form>
+          <p class="hint">Ctrl + Enter เพื่อส่ง · ตรวจ diff ก่อนอนุมัติการแก้ไฟล์</p>
+        </section>
+
+        <section class="view stacked" id="media" hidden>
+          <div class="heading"><h1>ภาพและวิดีโอ</h1><p>สร้างสื่อจาก prompt ด้วย workflow และโมเดลที่ติดตั้งบนเครื่อง</p></div>
+          <form id="media-form" class="plate form-stack">
+            <label>โมเดล <select id="media-preset"></select></label>
+            <div id="custom" hidden><label>Workflow JSON <input type="file" id="workflow" accept=".json"></label>
+              <label>รูปแบบผลลัพธ์ <select id="extension"><option>.png</option><option>.mp4</option><option>.webm</option><option>.gif</option></select></label></div>
+            <label>Prompt <textarea id="media-prompt" rows="5" maxlength="24000" required></textarea></label>
+            <div class="actions"><button class="primary">สร้างสื่อ</button><button type="button" id="check" class="subtle">ตรวจโมเดล</button>
+              <label class="button subtle">ทำคลิปจากภาพนิ่ง <input id="clip-file" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp"></label></div>
+          </form>
+          <div id="media-log" class="transcript" aria-live="polite"></div>
+        </section>
+
+        <section class="view stacked" id="settings" hidden>
+          <div class="heading"><h1>ตั้งค่าในเครื่อง</h1><p>เลือก workspace และจัดสรร CPU กับ RAM ให้งาน AI</p></div>
+          <form id="settings-form" class="settings-grid">
+            <div class="plate form-stack"><h2>Workspace และโมเดล</h2>
+              <label>พาธโฟลเดอร์ Workspace <input id="workspace" placeholder="D:\Projects\MyProject"></label>
+              <label for="model">ชื่อโมเดล Ollama</label>
+              <div class="model-picker">
+                <select id="model" aria-describedby="model-status"><option value="">เลือกโมเดล</option></select>
+                <button type="button" class="subtle" id="refresh-models">โหลดรายการใหม่</button>
+              </div>
+              <p id="model-status" class="device-note" role="status"></p>
+              <details class="vps-catalog">
+                <summary>โมเดลสำหรับ Pasadhi VPS</summary>
+                <p class="device-note">Install ดาวน์โหลดลง VPS บนเครื่องนี้ · Activate เลือกใช้กับแชต</p>
+                <div id="vps-models"></div>
+                <p id="vps-model-status" class="device-note" role="status"></p>
+              </details>
+            </div>
+            <div class="plate form-stack"><h2>Share Resource · Hardware (%)</h2>
+              <div class="resource-row">
+                <label for="cpu">CPU (%) <small id="cpu-detail" class="hardware-detail"></small></label>
+                <div class="resource-controls">
+                  <input type="range" id="cpu-range" min="0" max="90" value="20" aria-label="ปรับการแชร์ CPU (%)">
+                  <input type="number" id="cpu" min="0" max="90" value="20" required>
+                </div>
+              </div>
+              <div class="resource-row">
+                <label for="ram">RAM (%) <small id="ram-detail" class="hardware-detail"></small></label>
+                <div class="resource-controls">
+                  <input type="range" id="ram-range" min="0" max="80" value="10" aria-label="ปรับการแชร์ RAM (%)">
+                  <input type="number" id="ram" min="0" max="80" value="10" required>
+                </div>
+              </div>
+              <div class="resource-row">
+                <label for="gpu">GPU (%) <small id="gpu-detail" class="hardware-detail"></small></label>
+                <div class="resource-controls">
+                  <input type="range" id="gpu-range" min="0" max="100" value="0" aria-label="ปรับการแชร์ GPU (%)" aria-describedby="gpu-share-note">
+                  <input type="number" id="gpu" min="0" max="100" value="0" required aria-describedby="gpu-share-note">
+                </div>
+              </div>
+              <p id="gpu-share-note" class="device-note">กำหนดสัดส่วน VRAM ที่เสนอแชร์ งาน AI ใน Work รุ่นนี้ใช้ CPU</p>
+              <div class="hardware-detail" id="accelerator-detail">NPU / TPU / ชิป AI · กำลังตรวจสอบ…</div>
+              <label class="check"><input type="checkbox" id="paused"> พักการแชร์</label>
+            </div>
+            <div class="plate form-stack wide"><h2>กล้องและเสียง</h2>
+              <label>กล้อง <select id="camera-device"><option value="">อัตโนมัติ · ค่าเริ่มต้นของเครื่อง</option></select></label>
+              <label>ไมโครโฟน <select id="mic-device"><option value="">อัตโนมัติ · ค่าเริ่มต้นของเครื่อง</option></select></label>
+              <p class="device-note">ชื่ออุปกรณ์จะแสดงเมื่ออนุญาตให้เบราว์เซอร์ใช้กล้องหรือไมค์</p>
+              <label>พาธโมเดล Whisper GGML <input id="whisper-model"></label>
+              <label>Whisper executable <input id="whisper" value="whisper-cli"></label>
+              <label>ภาษาสำหรับถอดเสียง <input id="language" value="auto"></label>
+            </div>
+            <button class="primary">บันทึกการตั้งค่า</button>
+          </form>
+        </section>
+        <section class="view stacked" id="workers" hidden>
+          <div class="heading"><h1>Worker List</h1><p id="fleet-coordinator">Coordinator · ยังไม่ได้เชื่อมต่อ</p></div>
+          <div class="actions"><button type="button" id="refresh-fleet" class="subtle">รีเฟรช</button></div>
+          <p id="fleet-status" class="device-note" role="status"></p>
+          <div id="fleet-workers" class="fleet-workers"></div>
+          <form id="fleet-job-form" class="plate form-stack" hidden>
+            <h2>คิวงาน Pasadhi VPS</h2>
+            <label>ผลรวมจำนวนเฉพาะตั้งแต่ 2 ถึง <input id="prime-limit" type="number" min="2" max="100000" value="10000" required></label>
+            <div class="actions"><button type="submit" id="submit-fleet-job" class="primary">ส่งงานเข้าคิว</button></div>
+            <p id="fleet-job-status" class="device-note" role="status"></p>
+          </form>
+        </section>
+        <footer id="status" role="status">พร้อมใช้งาน</footer>
+      </div>
+    </main>
+  </div>
+  <div class="resize-edges" aria-hidden="true">
+    <i data-resize="n"></i><i data-resize="e"></i><i data-resize="s"></i><i data-resize="w"></i>
+    <i data-resize="nw"></i><i data-resize="ne"></i><i data-resize="sw"></i><i data-resize="se"></i>
+  </div>
+  <dialog id="review"><header><h2>ตรวจการแก้ไฟล์</h2><p id="review-path"></p></header><pre id="diff"></pre>
+    <div class="actions"><button id="decline" class="subtle">ปฏิเสธ</button><button id="approve" class="primary">อนุมัติการแก้ไฟล์</button></div></dialog>
+</body>
+</html>

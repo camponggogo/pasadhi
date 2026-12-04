@@ -1,0 +1,23 @@
+plugins {
+    id 'com.android.application' version '8.7.3'
+}
+
+android {
+    namespace 'online.campong.pasadhi.work'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'online.campong.pasadhi.work'
+        minSdk 26
+        targetSdk 35
+        versionCode 21
+        versionName '0.2.21'
+    }
+    sourceSets.main.res.srcDir layout.buildDirectory.dir('generated/pasadhiBrand')
+}
+
+def brand = tasks.register('copyPasadhiLogo', Copy) {
+    from '../../brand/logo-light-transparent.png'
+    into layout.buildDirectory.dir('generated/pasadhiBrand/drawable')
+    rename { 'pasadhi_logo.png' }
+}
+tasks.named('preBuild').configure { dependsOn brand }

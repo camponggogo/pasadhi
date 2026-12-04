@@ -1,0 +1,790 @@
+'use strict';
+
+const $ = id => document.getElementById(id);
+if (new URLSearchParams(location.search).get('glass') === '1') {
+  document.documentElement.classList.add('native-glass');
+}
+let token = location.hash.slice(1) || sessionStorage.getItem('pasadhi-session') || '';
+if (location.hash) {
+  sessionStorage.setItem('pasadhi-session', token);
+  history.replaceState(null, '', location.pathname + location.search);
+}
+let share, presets = {}, attachment, activeReview, currentTask, stopped = false;
+let recording = null, requestingMicrophone = false, capturingCamera = false;
+let conversation = [], conversationKey = '';
+const names = {chat: 'แชต', media: 'ภาพและวิดีโอ', settings: 'ตั้งค่าในเครื่อง', workers: 'Worker List'};
+const settingIds = ['workspace', 'model', 'whisper-model', 'whisper', 'language'];
+const modelPicker = $('model');
+const refreshModelsButton = $('refresh-models');
+const vpsPrefix = '@vps/';
+let vpsCatalog = {models: [], active: null};
+for (const id of settingIds) {
+  const stored = sessionStorage.getItem('setting-' + id);
+  if (stored === null) continue;
+  if (id === 'model' && stored) modelPicker.add(new Option(stored, stored));
+  $(id).value = stored;
+}
+
+async function api(path, payload) {
+  const options = {headers: {'X-Pasadhi-Session': token}};
+  if (payload !== undefined) {
+    options.method = 'POST';
+    options.headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(payload);
+  }
+  const response = await fetch('/api/' + path, options);
+  if (!response.ok) {
+    const body = await response.json();
+    throw new Error(body.error || response.statusText);
+  }
+  return path.startsWith('file/') ? response.blob() : response.json();
+}
+
+function status(text) { $('status').textContent = text; }
+function handle(callback) {
+  return async event => {
+    try { await callback(event); } catch (error) { status(error.message); }
+  };
+}
+
+async function refreshModels() {
+  if (refreshModelsButton.disabled) return;
+  refreshModelsButton.disabled = true;
+  const note = $('model-status');
+  note.textContent = 'กำลังค้นหาโมเดลบนเครื่อง…';
+  try {
+    const {models} = await api('ollama-models');
+    const selected = modelPicker.value;
+    modelPicker.replaceChildren(new Option('เลือกโมเดล', ''),
+      ...models.map(model => new Option(model, model)));
+    if (selected && !selected.startsWith(vpsPrefix) && !models.includes(selected)) {
+      modelPicker.add(new Option(selected + ' · ชื่อที่บันทึกไว้', selected));
+    }
+    addActiveVps();
+    modelPicker.value = selected || (models.length === 1 ? models[0] : '');
+    if (!modelPicker.value && vpsCatalog.active) modelPicker.value = vpsPrefix + vpsCatalog.active;
+    note.textContent = models.length ? '' : 'ยังไม่พบโมเดล Ollama บนเครื่อง เมื่อติดตั้งแล้วให้โหลดรายการใหม่';
+  } catch {
+    note.textContent = 'อ่านรายการโมเดลไม่ได้ ลองโหลดรายการใหม่';
+  } finally {
+    refreshModelsButton.disabled = false;
+  }
+}
+refreshModelsButton.onclick = refreshModels;
+if (token) void refreshModels();
+
+function addActiveVps() {
+  for (const option of Array.from(modelPicker.options)) {
+    if (option.value.startsWith(vpsPrefix)) option.remove();
+  }
+  if (vpsCatalog.active) modelPicker.add(new Option(vpsCatalog.active + ' · Pasadhi VPS', vpsPrefix + vpsCatalog.active));
+}
+
+function renderCatalog(data, selectActive = false) {
+  vpsCatalog = data;
+  const previous = modelPicker.value;
+  addActiveVps();
+  modelPicker.value = data.active && (selectActive || !previous || previous.startsWith(vpsPrefix))
+    ? vpsPrefix + data.active : previous;
+  $('vps-models').replaceChildren(...data.models.map(model => {
+    const row = document.createElement('div');
+    row.className = 'vps-model';
+    const name = document.createElement('span');
+    name.textContent = model.id + ' · ' + model.size + (model.vision ? ' · รองรับภาพ' : '');
+    const install = document.createElement('button');
+    install.type = 'button';
+    install.className = 'subtle';
+    install.textContent = model.installed ? 'Install ใหม่' : 'Install';
+    install.onclick = handle(() => start({kind: 'vps-install', model: model.id}, 'vps-model-status'));
+    row.append(name, install);
+    if (model.installed) {
+      const activate = document.createElement('button');
+      activate.type = 'button';
+      activate.className = 'subtle';
+      activate.disabled = data.active === model.id;
+      activate.textContent = activate.disabled ? 'Active' : 'Activate';
+      activate.onclick = handle(() => start({kind: 'vps-activate', model: model.id}, 'vps-model-status'));
+      row.append(activate);
+    }
+    return row;
+  }));
+}
+if (token) api('vps-models').then(data => renderCatalog(data)).catch(error => {
+  $('vps-model-status').textContent = error.message;
+});
+
+let fleetRefresh = false;
+async function refreshFleet() {
+  if (fleetRefresh) return;
+  fleetRefresh = true;
+  try {
+    const data = await api('fleet');
+    $('fleet-coordinator').textContent = 'Coordinator · ' + (data.coordinator || 'ยังไม่ได้เชื่อมต่อ');
+    const online = data.workers.filter(worker => worker.online);
+    const totals = ['cpu_cores', 'ram_gib', 'gpu_vram_gib'].map(key =>
+      online.reduce((sum, worker) => sum + (Number(worker.resource?.offered?.[key]) || 0), 0));
+    $('fleet-status').textContent = data.configured
+      ? `${online.length}/${data.workers.length} ออนไลน์ · รวม CPU ${totals[0].toFixed(1)} คอร์ · RAM ${totals[1].toFixed(1)} GiB · VRAM ${totals[2].toFixed(1)} GiB`
+      : 'ตั้งค่า pqc-client.json เพื่อเชื่อม Coordinator';
+    $('fleet-job-form').hidden = !data.compute;
+    $('fleet-workers').replaceChildren(...data.workers.map(worker => {
+      const item = document.createElement('article');
+      item.className = 'plate';
+      const title = document.createElement('strong');
+      title.textContent = worker.id + (worker.online ? ' · ออนไลน์' : ' · ออฟไลน์');
+      item.append(title);
+      if (worker.online) {
+        const details = document.createElement('p');
+        details.className = 'hardware-detail';
+        const offered = worker.resource?.offered || {};
+        details.textContent = `แชร์ CPU ${offered.cpu_cores ?? 0} คอร์ · RAM ${offered.ram_gib ?? 0} GiB · VRAM ${offered.gpu_vram_gib ?? 0} GiB`;
+        item.append(details);
+      }
+      return item;
+    }));
+  } catch (error) {
+    $('fleet-status').textContent = error.message;
+    $('fleet-coordinator').textContent = 'Coordinator · ยังไม่ได้เชื่อมต่อ';
+    $('fleet-job-form').hidden = true;
+    $('fleet-workers').replaceChildren();
+  } finally {
+    fleetRefresh = false;
+  }
+}
+$('refresh-fleet').onclick = refreshFleet;
+let fleetJob = sessionStorage.getItem('pasadhi-fleet-job');
+let checkingJob = false;
+async function refreshFleetJob() {
+  if (!fleetJob || checkingJob) return;
+  checkingJob = true;
+  try {
+    const result = await api('fleet-job', {id: fleetJob});
+    const labels = {queued: 'รอคิว', running: 'กำลังกระจายงาน', done: 'เสร็จแล้ว', failed: 'งานไม่สำเร็จ'};
+    $('fleet-job-status').textContent = labels[result.state] + (result.state === 'done'
+      ? ` · ผลรวม ${result.sum.toLocaleString()} · ${result.workers.join(', ')}`
+      : result.error ? ' · ' + result.error : '');
+    if (['done', 'failed'].includes(result.state)) {
+      fleetJob = null;
+      sessionStorage.removeItem('pasadhi-fleet-job');
+    }
+  } catch (error) {
+    $('fleet-job-status').textContent = error.message;
+  } finally {
+    checkingJob = false;
+  }
+}
+$('fleet-job-form').onsubmit = handle(async event => {
+  event.preventDefault();
+  const button = $('submit-fleet-job');
+  button.disabled = true;
+  try {
+    const {id} = await api('fleet-job', {limit: $('prime-limit').valueAsNumber});
+    if (!id) throw new Error('ยังไม่ได้เชื่อม Coordinator');
+    fleetJob = id;
+    sessionStorage.setItem('pasadhi-fleet-job', id);
+    await refreshFleetJob();
+  } finally {
+    button.disabled = false;
+  }
+});
+setInterval(() => {
+  if (token && !stopped && !$('workers').hidden) void refreshFleetJob();
+}, 1800);
+setInterval(() => {
+  if (token && !stopped && !$('workers').hidden) void refreshFleet();
+}, 10000);
+
+async function loadHardware() {
+  try {
+    const info = await api('hardware');
+    const detected = 'ไม่มีข้อมูลจากระบบ';
+    $('cpu-detail').textContent = [
+      info.cpu === 'unknown' ? info.architecture : info.cpu,
+      info.cores && info.cores + ' คอร์',
+      info.threads && info.threads + ' เธรด'
+    ].filter(Boolean).join(' · ') || detected;
+    $('ram-detail').textContent = [
+      info.ram_gib && info.ram_gib + ' GiB', ...info.memory
+    ].filter(Boolean).join(' · ') || detected;
+    $('gpu-detail').textContent = info.gpus.length ? [
+      ...info.gpus, info.gpu_memory_gib && info.gpu_memory_gib + ' GiB ที่ไดรเวอร์รายงาน'
+    ].filter(Boolean).join(' · ') : detected;
+    $('accelerator-detail').textContent = 'NPU / TPU / ชิป AI · ' + (info.accelerators.join(' · ') || detected);
+  } catch {
+    $('accelerator-detail').textContent = 'อ่านข้อมูลฮาร์ดแวร์ไม่ได้';
+  }
+}
+if (token) void loadHardware();
+
+function view(name) {
+  for (const key of Object.keys(names)) $(key).hidden = key !== name;
+  for (const button of document.querySelectorAll('[data-view]')) {
+    const selected = button.dataset.view === name;
+    button.classList.toggle('current', selected);
+    if (selected) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+  $('location').textContent = names[name];
+  if (name === 'workers') {
+    void refreshFleet();
+    void refreshFleetJob();
+  }
+}
+for (const button of document.querySelectorAll('[data-view]')) button.onclick = () => view(button.dataset.view);
+$('media-link').onclick = () => view('media');
+for (const button of document.querySelectorAll('[data-prompt]')) {
+  button.onclick = () => { $('prompt').value = button.dataset.prompt; $('prompt').focus(); };
+}
+
+function bubble(target, sender, text = '') {
+  const node = document.createElement('article');
+  node.className = 'entry' + (sender === 'คุณ' ? ' user' : '');
+  const label = document.createElement('strong');
+  label.textContent = sender;
+  node.append(label, document.createTextNode(text));
+  $(target).append(node);
+  if (target === 'chat-log') $('intro').hidden = true;
+  $(target).scrollTop = $(target).scrollHeight;
+  return node;
+}
+const objectUrls = new Set();
+async function showOutput(target, file) {
+  const raw = await api('file/' + encodeURIComponent(file));
+  const extension = file.split('.').pop();
+  const mimes = {png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
+    gif: 'image/gif', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime'};
+  const mime = mimes[extension] || 'application/octet-stream';
+  const url = URL.createObjectURL(new Blob([raw], {type: mime}));
+  objectUrls.add(url);
+  const entry = bubble(target, 'PASADHI', 'สร้างไฟล์เสร็จแล้ว');
+  const preview = document.createElement(mime.startsWith('video/') ? 'video' : 'img');
+  preview.src = url;
+  if (preview instanceof HTMLVideoElement) preview.controls = true;
+  else preview.alt = 'ผลลัพธ์จากโมเดลบนเครื่อง';
+  const download = document.createElement('a');
+  download.textContent = 'ดาวน์โหลด .' + extension;
+  download.href = url;
+  download.download = 'pasadhi-output.' + extension;
+  entry.append(preview, download);
+}
+
+async function upload(file) {
+  if (!file || file.size > 12 * 1024 * 1024) throw new Error('เลือกไฟล์ขนาดไม่เกิน 12 MB');
+  const encoded = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(',')[1]);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+  return (await api('attach', {name: file.name, data: encoded})).file;
+}
+function attach(file, label) {
+  attachment = file;
+  const button = $('remove-attachment');
+  button.textContent = label + ' ×';
+  button.hidden = !file;
+}
+$('remove-attachment').onclick = () => attach(null, '');
+
+const resourceKeys = ['cpu', 'ram', 'gpu'];
+for (const key of resourceKeys) {
+  const number = $(key);
+  const range = $(key + '-range');
+  range.oninput = () => { number.value = range.value; };
+  number.oninput = () => {
+    if (Number.isFinite(number.valueAsNumber)) range.value = number.value;
+  };
+  number.onchange = () => { number.value = range.value; };
+}
+
+function setShare(data) {
+  share = data;
+  for (const key of resourceKeys) $(key).value = $(key + '-range').value = share[key + '_pct'];
+  $('paused').checked = share.paused;
+  const button = $('share-toggle');
+  button.disabled = false;
+  button.textContent = share.paused ? 'เปิดการแชร์' : 'พักการแชร์';
+  $('share-summary').textContent = (share.paused ? 'พักอยู่ · ' : '') +
+    'CPU ' + share.cpu_pct + '% · RAM ' + share.ram_pct + '% · GPU ' + share.gpu_pct + '%';
+  button.closest('.share-card').classList.toggle('off', share.paused);
+}
+$('settings-form').onsubmit = handle(async event => {
+  event.preventDefault();
+  const value = await api('settings', {cpu_pct: Number($('cpu').value), ram_pct: Number($('ram').value),
+    gpu_pct: Number($('gpu').value), paused: $('paused').checked});
+  for (const id of settingIds) sessionStorage.setItem('setting-' + id, $(id).value);
+  setShare(value);
+  status('บันทึกการตั้งค่าแล้ว');
+});
+$('share-toggle').onclick = handle(async () => {
+  setShare(await api('settings', {...share, paused: !share.paused}));
+  status(share.paused ? 'พักการแชร์แล้ว' : 'เปิดการแชร์แล้ว');
+});
+
+async function start(payload, target) {
+  if (currentTask) throw new Error('กำลังทำงาน โปรดรอให้งานเสร็จ');
+  if (recording || requestingMicrophone) throw new Error('หยุดการบันทึกเสียงก่อนเริ่มงานอื่น');
+  if (capturingCamera) throw new Error('กำลังจับภาพจากกล้อง');
+  currentTask = {target, kind: payload.kind, prompt: payload.prompt,
+    vision: Boolean(payload.attachment), voice: payload.voice === true};
+  document.querySelectorAll('.send, #media-form .primary').forEach(button => { button.disabled = true; });
+  status('กำลังเตรียมงานบนเครื่อง…');
+  try {
+    await api('task', payload);
+    if (payload.prompt) bubble(target, 'คุณ', payload.prompt);
+  } catch (error) {
+    finish();
+    throw error;
+  }
+}
+function finish() {
+  currentTask = null;
+  document.querySelectorAll('.send, #media-form .primary').forEach(button => { button.disabled = false; });
+}
+$('chat-form').onsubmit = handle(async event => {
+  event.preventDefault();
+  const prompt = $('prompt').value.trim();
+  if (!prompt) return;
+  const preset = $('preset').value;
+  if (preset) {
+    await start({kind: 'generate', prompt, preset}, 'chat-log');
+  } else {
+    const workspace = $('workspace').value.trim(), selected = modelPicker.value.trim();
+    const vps = selected.startsWith(vpsPrefix);
+    const model = vps ? selected.slice(vpsPrefix.length) : selected;
+    if (!workspace || !model) {
+      view('settings');
+      status('ระบุ Workspace และชื่อโมเดล Ollama ก่อนส่งข้อความ');
+      $(workspace ? 'model' : 'workspace').focus();
+      return;
+    }
+    const key = JSON.stringify([workspace, selected]);
+    if (key !== conversationKey) { conversation = []; conversationKey = key; }
+    await start({kind: 'chat', prompt, workspace, model, runtime: vps ? 'vps' : 'local',
+      attachment, history: conversation.slice(-12)}, 'chat-log');
+  }
+  $('prompt').value = '';
+});
+$('prompt').onkeydown = event => {
+  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    $('chat-form').requestSubmit();
+  }
+};
+$('clear-chat').onclick = () => {
+  if (currentTask) return status('รอให้งานเสร็จก่อนล้างแชต');
+  $('chat-log').replaceChildren();
+  $('intro').hidden = false;
+  conversation = [];
+  attach(null, '');
+};
+$('image-file').onchange = handle(async event => {
+  const file = event.target.files[0];
+  if (file) attach(await upload(file), file.name);
+  event.target.value = '';
+});
+async function refreshDevices() {
+  if (!navigator.mediaDevices?.enumerateDevices) return;
+  let devices;
+  try { devices = await navigator.mediaDevices.enumerateDevices(); }
+  catch { return; }
+  for (const [id, kind] of [['camera-device', 'videoinput'], ['mic-device', 'audioinput']]) {
+    const select = $(id), selected = select.value;
+    const options = [new Option('อัตโนมัติ · ค่าเริ่มต้นของเครื่อง', '')];
+    for (const device of devices) {
+      if (device.kind === kind && device.deviceId && device.label &&
+          device.deviceId !== 'default' && device.deviceId !== 'communications') {
+        options.push(new Option(device.label, device.deviceId));
+      }
+    }
+    select.replaceChildren(...options);
+    if (options.some(option => option.value === selected)) select.value = selected;
+  }
+}
+
+function deviceConstraint(id) {
+  const selected = $(id).value;
+  return selected ? {deviceId: {exact: selected}} : true;
+}
+
+async function captureCamera() {
+  if (currentTask || recording || requestingMicrophone || capturingCamera) {
+    throw new Error('รอให้งานปัจจุบันเสร็จก่อนเปิดกล้อง');
+  }
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('เบราว์เซอร์ไม่รองรับกล้องในหน้านี้');
+  capturingCamera = true;
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  let stream;
+  try {
+    status('กำลังเปิดกล้อง…');
+    stream = await navigator.mediaDevices.getUserMedia({video: deviceConstraint('camera-device')});
+    if (stopped) return;
+    void refreshDevices();
+    video.srcObject = stream;
+    await video.play();
+    if (!video.videoWidth || !video.videoHeight) throw new Error('กล้องยังไม่ส่งภาพ');
+    const scale = Math.min(1, 1920 / video.videoWidth, 1080 / video.videoHeight);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    stream.getTracks().forEach(track => track.stop());
+    const image = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .92));
+    if (!image) throw new Error('บันทึกภาพจากกล้องไม่สำเร็จ');
+    if (stopped) return;
+    attach(await upload(new File([image], 'camera.jpg', {type: 'image/jpeg'})), 'ภาพจากกล้อง');
+    status('แนบภาพจากกล้องแล้ว');
+  } finally {
+    video.srcObject = null;
+    stream?.getTracks().forEach(track => track.stop());
+    capturingCamera = false;
+  }
+}
+
+$('camera').onclick = handle(captureCamera);
+navigator.mediaDevices?.addEventListener('devicechange', refreshDevices);
+void refreshDevices();
+function speech(kind, path, voice = false) {
+  return start({kind, attachment: path, model: $('whisper-model').value,
+    program: $('whisper').value, language: $('language').value, voice}, 'chat-log');
+}
+
+function voiceState(active) {
+  $('mic').setAttribute('aria-pressed', String(active));
+  $('mic-label').textContent = active ? 'หยุดพูดและถอดเสียง' : 'พิมพ์ด้วยเสียง';
+}
+
+const recordingFormats = [
+  ['audio/webm;codecs=opus', 'webm'],
+  ['audio/ogg;codecs=opus', 'ogg'],
+  ['audio/mp4', 'm4a'],
+];
+
+async function toggleMicrophone() {
+  if (recording) {
+    if (recording.recorder.state !== 'inactive') recording.recorder.stop();
+    return;
+  }
+  if (requestingMicrophone || currentTask || capturingCamera) return;
+  if (!$('whisper-model').value.trim()) {
+    view('settings');
+    $('whisper-model').focus();
+    throw new Error('ระบุพาธโมเดล Whisper GGML ก่อนพิมพ์ด้วยเสียง');
+  }
+  if (share?.paused || share?.cpu_pct === 0 || share?.ram_pct === 0) {
+    throw new Error('เปิด Share Resource และตั้ง CPU/RAM ให้มากกว่า 0 ก่อนถอดเสียง');
+  }
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    throw new Error('เบราว์เซอร์ไม่รองรับการอัดเสียงในหน้านี้ ให้เลือกไฟล์เสียง');
+  }
+  const format = recordingFormats.find(([mime]) => MediaRecorder.isTypeSupported(mime));
+  if (!format) throw new Error('เบราว์เซอร์ไม่มีรูปแบบเสียงที่รองรับ');
+  requestingMicrophone = true;
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: deviceConstraint('mic-device')});
+    if (stopped) return;
+    void refreshDevices();
+    const [mime, extension] = format;
+    const recorder = new MediaRecorder(stream, {mimeType: mime, audioBitsPerSecond: 64000});
+    const chunks = [];
+    const capture = {recorder, stream, timer: null, aborted: false};
+    const release = () => {
+      clearTimeout(capture.timer);
+      stream.getTracks().forEach(track => track.stop());
+      if (recording === capture) {
+        recording = null;
+        voiceState(false);
+      }
+    };
+    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    recorder.onerror = () => {
+      capture.aborted = true;
+      release();
+      status('บันทึกเสียงไม่สำเร็จ');
+    };
+    recorder.onstop = handle(async () => {
+      release();
+      if (capture.aborted || stopped) return;
+      const file = new File(chunks, 'dictation.' + extension, {type: mime});
+      if (!file.size) throw new Error('ไม่มีเสียงที่บันทึกได้');
+      status('กำลังเตรียมถอดเสียงบนเครื่อง…');
+      await speech('transcribe', await upload(file), true);
+    });
+    recorder.start();
+    recording = capture;
+    capture.timer = setTimeout(() => {
+      if (recorder.state !== 'inactive') recorder.stop();
+    }, 60000);
+    voiceState(true);
+    status('กำลังบันทึกเสียง · กดไมค์อีกครั้งเพื่อถอดเสียง');
+  } finally {
+    requestingMicrophone = false;
+    if (stream && !recording) stream.getTracks().forEach(track => track.stop());
+  }
+}
+
+const voiceCommands = new Map([
+  ['ขึ้นบรรทัดใหม่', '\n'], ['บรรทัดใหม่', '\n'], ['new line', '\n'],
+  ['เว้นวรรค', ' '], ['space', ' '], ['จุลภาค', ','], ['comma', ','],
+  ['จุด', '.'], ['period', '.'], ['เครื่องหมายคำถาม', '?'], ['question mark', '?'],
+]);
+
+function insertSpeech(value, useCommands) {
+  const prompt = $('prompt'), text = value.trim();
+  if (!text) return status('ไม่พบข้อความในเสียงที่บันทึก');
+  const command = useCommands && voiceCommands.get(text.toLowerCase().replace(/[.!?。]+$/u, '').trim());
+  const position = prompt.selectionStart;
+  const previous = prompt.value[position - 1];
+  const separator = previous && !/\s/u.test(previous) ? ' ' : '';
+  prompt.setRangeText(command || separator + text, position, prompt.selectionEnd, 'end');
+  if (!$('chat').hidden) prompt.focus();
+  status('ตรวจข้อความก่อนส่ง');
+}
+
+$('mic').onclick = handle(toggleMicrophone);
+$('audio-file').onchange = handle(async event => {
+  if (event.target.files[0]) await speech('transcribe', await upload(event.target.files[0]));
+  event.target.value = '';
+});
+$('media-preset').onchange = () => { $('custom').hidden = $('media-preset').value !== 'custom'; };
+$('media-form').onsubmit = handle(async event => {
+  event.preventDefault();
+  const preset = $('media-preset').value, prompt = $('media-prompt').value.trim();
+  if (!prompt) return;
+  const workflow = preset === 'custom' ? await upload($('workflow').files[0]) : null;
+  await start({kind: 'generate', preset, workflow, prompt, extension: $('extension').value}, 'media-log');
+});
+$('check').onclick = handle(() => start({kind: 'check'}, 'media-log'));
+$('clip-file').onchange = handle(async event => {
+  if (event.target.files[0]) await start({kind: 'clip', attachment: await upload(event.target.files[0])}, 'media-log');
+  event.target.value = '';
+});
+async function review(allow) {
+  if (!activeReview) return;
+  await api('review', {id: activeReview.id, allow});
+  $('review').close();
+  activeReview = null;
+}
+$('approve').onclick = handle(() => review(true));
+$('decline').onclick = handle(() => review(false));
+$('review').oncancel = handle(event => { event.preventDefault(); return review(false); });
+const desktopWindow = new URLSearchParams(location.search).get('window') === '1';
+const isAndroidWindow = () => document.documentElement.classList.contains('android-window');
+const fullscreenButton = $('fullscreen');
+if (desktopWindow) {
+  document.documentElement.classList.add('desktop-window');
+  $('minimize').hidden = false;
+}
+if (desktopWindow || document.fullscreenEnabled) fullscreenButton.hidden = false;
+
+function setFullscreen(active) {
+  document.documentElement.classList.toggle('fullscreen', active);
+  fullscreenButton.setAttribute('aria-pressed', String(active));
+  const label = active ? 'ออกจากเต็มจอ' : 'เต็มจอ';
+  fullscreenButton.setAttribute('aria-label', label);
+  fullscreenButton.title = label;
+}
+
+fullscreenButton.onclick = handle(async () => {
+  if (isAndroidWindow()) {
+    location.href = 'pasadhi-window://fullscreen';
+  } else if (desktopWindow) {
+    fullscreenButton.disabled = true;
+    try {
+      setFullscreen((await api('fullscreen', {})).fullscreen);
+    } finally {
+      fullscreenButton.disabled = false;
+    }
+  } else if (document.fullscreenElement) {
+    await document.exitFullscreen();
+  } else {
+    await document.documentElement.requestFullscreen();
+  }
+});
+document.addEventListener('fullscreenchange', () => setFullscreen(Boolean(document.fullscreenElement)));
+document.addEventListener('keydown', event => {
+  if (!desktopWindow || event.repeat) return;
+  if (event.key === 'F11' || (event.key === 'Escape' &&
+      fullscreenButton.getAttribute('aria-pressed') === 'true' && !$('review').open)) {
+    event.preventDefault();
+    if (!fullscreenButton.disabled) fullscreenButton.click();
+  }
+});
+
+let activeResize = null;
+if (desktopWindow) {
+  for (const grip of document.querySelectorAll('[data-resize]')) {
+    grip.onpointerdown = handle(async event => {
+      if (activeResize || event.button !== 0 || !event.isPrimary) return;
+      event.preventDefault();
+      grip.setPointerCapture(event.pointerId);
+      const controller = new AbortController();
+      const {signal} = controller;
+      const edge = grip.dataset.resize;
+      const {screenX, screenY, pointerId} = event;
+      let size, pending, measuring = true, sending = false;
+      activeResize = controller;
+
+      function finish() {
+        controller.abort();
+        if (!measuring && !sending && activeResize === controller) activeResize = null;
+      }
+
+      async function send() {
+        if (!size || sending) return;
+        sending = true;
+        try {
+          while (pending) {
+            const point = pending;
+            pending = null;
+            const dx = point.screenX - screenX, dy = point.screenY - screenY;
+            const width = size.width + (edge.includes('e') ? dx : edge.includes('w') ? -dx : 0);
+            const height = size.height + (edge.includes('s') ? dy : edge.includes('n') ? -dy : 0);
+            await api('resize', {edge, width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(height))});
+          }
+        } catch (error) {
+          status(error.message);
+          finish();
+        } finally {
+          sending = false;
+          if (signal.aborted && activeResize === controller) activeResize = null;
+        }
+      }
+
+      function move(point) {
+        if (point.pointerId !== pointerId) return;
+        if (point.type === 'pointermove' && !(point.buttons & 1)) {
+          finish();
+          return;
+        }
+        pending = point;
+        void send();
+      }
+
+      window.addEventListener('pointermove', move, {signal, capture: true});
+      window.addEventListener('pointerup', point => { move(point); finish(); }, {signal, capture: true});
+      window.addEventListener('pointercancel', finish, {signal, capture: true});
+      window.addEventListener('blur', finish, {signal});
+      try {
+        size = await api('resize', {});
+      } catch (error) {
+        finish();
+        throw error;
+      } finally {
+        measuring = false;
+        if (signal.aborted && (!size || !pending)) finish();
+      }
+      void send();
+    });
+  }
+}
+
+$('minimize').onclick = handle(async () => {
+  if (isAndroidWindow()) {
+    location.href = 'pasadhi-window://minimize';
+    return;
+  }
+  await api('minimize', {});
+});
+$('quit').onclick = handle(async () => {
+  await api('quit', {});
+  if (isAndroidWindow()) {
+    location.href = 'pasadhi-window://close';
+  }
+  stopped = true;
+  if (recording) {
+    recording.aborted = true;
+    if (recording.recorder.state !== 'inactive') recording.recorder.stop();
+    recording.stream.getTracks().forEach(track => track.stop());
+  }
+  token = '';
+  sessionStorage.removeItem('pasadhi-session');
+  $('share-toggle').disabled = true;
+  status('ปิด PASADHI Work แล้ว · ปิดแท็บนี้ได้');
+});
+
+async function poll() {
+  try {
+    for (const event of await api('events')) {
+      const target = currentTask?.target || 'chat-log';
+      const {kind, value} = event;
+      const modelTask = currentTask?.kind.startsWith('vps-');
+      if (kind === 'status') {
+        status(value);
+        if (modelTask) $('vps-model-status').textContent = value;
+      }
+      if (kind === 'error') {
+        if (modelTask) $('vps-model-status').textContent = value;
+        else bubble(target, 'PASADHI', value);
+        status('งานไม่สำเร็จ');
+      }
+      if (kind === 'vps-models') {
+        const activated = currentTask?.kind === 'vps-activate';
+        renderCatalog(value, activated);
+        if (activated) sessionStorage.setItem('setting-model', modelPicker.value);
+        $('vps-model-status').textContent = activated ? 'เลือกโมเดล VPS สำหรับแชตแล้ว' : 'ติดตั้งเสร็จแล้ว กด Activate เพื่อใช้';
+        status('พร้อมใช้งาน');
+      }
+      if (kind === 'answer') {
+        bubble(target, 'PASADHI', value || 'โมเดลไม่ได้ส่งข้อความกลับมา');
+        if (currentTask?.kind === 'chat' && !currentTask.vision) conversation.push(
+          {role: 'user', content: currentTask.prompt}, {role: 'assistant', content: value});
+        status('พร้อมใช้งาน');
+      }
+      if (kind === 'output') { await showOutput(target, value); status('พร้อมใช้งาน'); }
+      if (kind === 'attachment') { attach(value, 'ภาพจากกล้อง'); status('แนบภาพจากกล้องแล้ว'); }
+      if (kind === 'transcript') insertSpeech(value, currentTask?.voice);
+      if (kind === 'review') {
+        activeReview = value;
+        $('review-path').textContent = value.path;
+        $('diff').textContent = value.diff;
+        if (!$('review').open) $('review').showModal();
+      }
+      if (kind === 'done') finish();
+    }
+  } catch (error) { finish(); status(error.message); }
+  if (!stopped) setTimeout(poll, 650);
+}
+
+function drawNeurons() {
+  const canvas = $('neural'), ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  canvas.width = 1180; canvas.height = 620;
+  ctx.scale(2, 2);
+  const points = [[340,104],[467,55],[515,153],[423,223],[570,254],[279,186],[556,32],[346,16],[587,113]];
+  ctx.lineWidth = .75;
+  for (const [index, [x, y]] of points.entries()) {
+    const glow = ctx.createRadialGradient(x,y,0,x,y,26);
+    glow.addColorStop(0,'#a57dc66b'); glow.addColorStop(1,'#bba2dd00');
+    ctx.fillStyle = glow; ctx.fillRect(x-26,y-26,52,52);
+    for (let angle = 0; angle < 6; angle += 1) {
+      const a = angle * 1.05 + index * .7;
+      const dx = Math.cos(a), dy = Math.sin(a), distance = 57 + (index * 13 + angle * 19) % 76;
+      const ex = x + dx*distance, ey = y + dy*distance;
+      ctx.strokeStyle = '#a489c484';
+      ctx.beginPath(); ctx.moveTo(x,y);
+      ctx.bezierCurveTo(x+dx*17-dy*9,y+dy*17+dx*9,ex-dx*22+dy*13,ey-dy*22-dx*13,ex,ey); ctx.stroke();
+      ctx.strokeStyle = '#a489c458';
+      ctx.beginPath(); ctx.moveTo(x+dx*distance*.57,y+dy*distance*.57);
+      ctx.quadraticCurveTo(ex-dy*17,ey+dx*17,ex-dy*36,ey+dx*36);ctx.stroke();
+    }
+    ctx.fillStyle='#9778ba';ctx.beginPath();ctx.arc(x,y,2.7,0,Math.PI*2);ctx.fill();
+  }
+}
+drawNeurons();
+if (token) {
+  api('settings').then(data => {
+    presets = data.presets;
+    $('version').textContent = 'v' + data.version;
+    setShare(data.share);
+    for (const preset of Object.keys(presets)) {
+      $('preset').add(new Option(preset, preset));
+      $('media-preset').add(new Option(preset, preset));
+    }
+    $('media-preset').add(new Option('Workflow ของฉัน', 'custom'));
+    poll();
+  }).catch(error => status(error.message));
+} else status('เปิดหน้านี้จากตัวเรียก PASADHI Work เพื่อเริ่ม session');

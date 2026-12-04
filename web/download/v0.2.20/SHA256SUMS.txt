@@ -1,0 +1,4 @@
+e9dd952052c4488d6c939f18f53237f2dfb4a7574810701b54509d7d9b3c0cfb  PASADHI-0.2.20-android-termux.zip
+eed30e405a08dfa32e97e40d058e1a5cfdd0d7ab6fdef7dd97b34a26c5cbbac0  PASADHI-0.2.20-windows-x64.zip
+1c3001bf8ff25531ca8d7122b025217ad7236404005bd2b74460e1af15d463e6  PASADHI-Desktop-0.2.20-linux-source.tar.gz
+8a5cf7787e6075b3e66169bbad222a8be3b7515b8ab72468f120375a1038db6c  PASADHI-Desktop-0.2.20-macos-source.tar.gz

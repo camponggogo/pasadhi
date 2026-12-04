@@ -18,7 +18,7 @@ def main():
     parser.add_argument('--windows-exe', type=Path)
     parser.add_argument('--replace-existing-version', action='store_true', help='Explicitly replace an existing versioned build and its checksums')
     args = parser.parse_args()
-    output = ROOT / 'web/download'
+    output = ROOT / 'output' / 'legacy-download'
     output.mkdir(parents=True, exist_ok=True)
     stage = ROOT / 'paper/_build/release' / VERSION
     stage.mkdir(parents=True, exist_ok=True)

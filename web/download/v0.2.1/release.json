@@ -1,0 +1,47 @@
+[
+  {
+    "file": "PASADHI-0.2.1-android-termux.zip",
+    "platform": "android",
+    "version": "0.2.1",
+    "label": "Termux",
+    "alias": "PASADHI-android-termux.zip",
+    "bytes": 98711,
+    "sha256": "a51ae47aad944b55dbeaa9a2b60a58d8812f02d42a231cb68d93bb06340cd8e6"
+  },
+  {
+    "file": "PASADHI-Desktop-0.2.1-linux-source.tar.gz",
+    "platform": "linux",
+    "version": "0.2.1",
+    "label": "Source",
+    "alias": "PASADHI-linux.tar.gz",
+    "bytes": 91030,
+    "sha256": "c1be29a248b2a1e9db0ea562988eb82edcaa77ee967c3e9dbdb77dbf357a360e"
+  },
+  {
+    "file": "PASADHI-Desktop-0.2.1-linux-x64.tar.gz",
+    "platform": "linux",
+    "version": "0.2.1",
+    "label": "tar.gz",
+    "alias": "PASADHI-linux-x64.tar.gz",
+    "bytes": 14409510,
+    "sha256": "4a6928ebe809aea2d56cb6b8a108a286b1219d868f1ac5b7532ab3c68cf467a3"
+  },
+  {
+    "file": "PASADHI-Desktop-0.2.1-macos-source.tar.gz",
+    "platform": "macos",
+    "version": "0.2.1",
+    "label": "Source",
+    "alias": "PASADHI-macos.tar.gz",
+    "bytes": 91030,
+    "sha256": "ffd3607a518d3511818ef40859f1d39af8d812a663afd073e8b7d8f2d7ffba98"
+  },
+  {
+    "file": "PASADHI-Desktop-0.2.1.exe",
+    "platform": "windows",
+    "version": "0.2.1",
+    "label": "EXE",
+    "alias": "PASADHI-windows.exe",
+    "bytes": 13056820,
+    "sha256": "e63d5f2210b745c2a08992e79c3e25b6e0a651b20a0e214eb2c608bd80709b0e"
+  }
+]
