@@ -112,7 +112,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: sdkmanager 'platforms;android-35'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@138b5fb1cf087fdb4c5f3c621466fe304d0cf2e3 # v4.0.3
+        with:
+          packages: 'platform-tools platforms;android-35'
       - run: gradle -p android :app:assembleDebug
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk PASADHI-Work-Android-debug.apk
       - uses: actions/upload-artifact@v4
