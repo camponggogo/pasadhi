@@ -153,6 +153,9 @@ jobs:
             README.md
             web/index.html
             web/th/index.html
+            web/landing.css
+            web/landing-release.js
+            web/assets/pasadhi-logo.png
             web/download/
           if-no-files-found: error
 

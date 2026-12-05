@@ -3,7 +3,6 @@
 <title>PASADHI — share the machines you already own</title>
 <meta name="description" content="PASADHI turns office PCs into a shared AI compute pool. Free while the network is being built: run AI agents on hardware you already own, earn credits by sharing what is idle.">
 <link rel="canonical" href="https://pasadhi.tech/">
-<link rel="stylesheet" href="./style.css">
 <meta property="og:title" content="PASADHI — share the machines you already own">
 <meta property="og:description" content="Free AI agents on hardware you already own. Share idle capacity, earn credits, rent later.">
 <meta property="og:type" content="website">
@@ -11,21 +10,24 @@
 <meta property="og:url" content="https://pasadhi.tech/">
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="./theme.css">
-<link rel="icon" type="image/png" href="./brand/favicon.png">
+<link rel="icon" type="image/png" href="./assets/pasadhi-logo.png">
 <style>.release-table table{min-width:46rem;width:100%;border-collapse:collapse}.release-table th,.release-table td{padding:.6rem .75rem;text-align:left;border-bottom:1px solid currentColor}.release-table tbody tr:first-child{font-weight:700}</style>
-</head><body>
+<link rel="stylesheet" href="./landing.css">
+</head><body class="landing">
+<div class="landing-backdrop" aria-hidden="true"><div class="landing-grid"></div><div class="landing-glow"></div><div class="landing-signal"></div></div>
 
 <header><div class="wrap nav">
-  <a class="brand" href="./"><img class="brand-logo" src="./brand/logo-light-transparent.png" alt="" width="74" height="60"><b>PASADHI</b><small>ปัสสัทธิ</small></a>
+  <a class="brand" href="./"><img class="brand-logo" src="./assets/pasadhi-logo.png" alt="" width="74" height="60"><b>PASADHI</b><small>ปัสสัทธิ</small></a>
   <nav>
     <a href="#free">Free first</a><a href="#products">Products</a><a href="#pricing">Pricing</a>
-    <a href="#onprem">On-prem</a><a href="#download">Download</a><a href="./story.html">Story</a>
+    <a href="#onprem">On-prem</a><a href="#download">Download</a><a href="https://github.com/camponggogo/pasadhi#from-idle-machines-to-evidence">Story</a>
   <a href="./pitch/">Pitch</a></nav>
   <a class="cta" href="#download">Get the app</a>
 </div></header><aside class="wrap prototype-status" id="prototype-status">M0 prototype: hardware probing and resource controls are available to test. Multi-host pooling, credits, payouts and commercial services are planned; displayed prices are proposals.</aside>
 
 <section class="hero wrap">
   <div>
+    <a class="release-pill" href="https://github.com/camponggogo/pasadhi/releases/latest"><span class="release-dot" aria-hidden="true"></span><span>Latest release</span><strong data-release-version hidden></strong><span aria-hidden="true">↗</span></a>
     <p class="eyebrow">Shared compute · AI agents · your own hardware</p>
     <h1>Your office already has<br><em>the computer you need.</em></h1>
     <p class="lead">PASADHI pools the PCs, servers and laptops an organisation already owns into one friendly
@@ -131,10 +133,12 @@
   </div>
 </section>
 
+<section class="wrap landing-gallery" aria-label="Meta Global AI Developer Hackathon Gallery"><a href="https://cerebralvalley.ai/e/meta-ai-developer-hackathon/hackathon/gallery/152">PASADHI · Meta Global AI Developer Hackathon Gallery <span aria-hidden="true">↗</span></a></section>
 <section class="wrap" id="white-papers"><h2>White Papers</h2><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PSDX-White-Paper-v1.0.pdf">PSDX file format and algorithms · v1.0 (PDF)</a></p></section>
 <section class="wrap" id="download">
   <p class="eyebrow">Download</p>
   <h2>One app. Windows, Linux, macOS, Android.</h2>
+  <p class="landing-release-link" data-mirror-label="Site mirror"><a href="https://github.com/camponggogo/pasadhi/releases/latest">Download the latest builds directly from GitHub.</a></p>
   <p class="sub">The app probes the machine, chooses a role by itself (coordinator, worker or client) and shows
     the share sliders with a live earnings estimate.</p>
   <div class="release-table" tabindex="0" style="overflow-x:auto; max-width:100%">
@@ -171,7 +175,7 @@
   <div class="dl" style="grid-template-columns:repeat(3,1fr);margin-top:26px">
     <a href="./download/PASADHI-solution.pdf"><b>Solution paper</b><span>the architecture, measured · 8 pages · PDF</span></a>
     <a href="./download/PASADHI-full-paper.pdf"><b>Full paper · all evidence</b><span>46 figures, every run · 29 pages · PDF</span></a>
-    <a href="./story.html"><b>Read the build story</b><span>six measurements, six pictures</span></a>
+    <a href="https://github.com/camponggogo/pasadhi#from-idle-machines-to-evidence"><b>Read the build story</b><span>six measurements, six pictures</span></a>
   </div>
 
 <div class="note" style="padding:18px;border:1px solid #2a5360;border-radius:14px;margin-top:18px"><b>New in v0.1.3 · Coordinator dashboard</b><p><strong>Linux: <a href="http://127.0.0.1:8766/dashboard">http://127.0.0.1:8766/dashboard</a></strong> · Shell default port 8766. Windows/macOS: <a href="http://127.0.0.1:8765/dashboard">http://127.0.0.1:8765/dashboard</a>. The terminal prints local, LAN and configured DNS links. Download the refreshed packages on EVERY computer and start PASADHI.bat (Windows), pasadhi.sh (Linux/Termux), or PASADHI.command (macOS). LAN is enabled by default in these main launchers. Nodes on the same LAN appear automatically; localhost-only nodes show LAN disabled. Cards show used / total and share a coordinator snapshot every 15 seconds. Host usage includes other apps.</p><a href="https://github.com/camponggogo/pasadhi/blob/main/docs/DISCOVERY.md">Automatic LAN discovery and setup →</a></div>
@@ -201,4 +205,5 @@
     <a href="mailto:hello@pasadhi.tech">hello@pasadhi.tech</a> · <a href="./th/">ภาษาไทย</a></span>
 </footer>
 <script src="./motion.js" defer></script>
+<script src="./landing-release.js" defer></script>
 </body></html>
