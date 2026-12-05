@@ -157,6 +157,7 @@ jobs:
             web/landing-release.js
             web/assets/pasadhi-logo.png
             web/assets/pasadhi-work-*-windows.png
+            web/assets/pasadhi-work-*-english-preview.png
             web/download/
           if-no-files-found: error
 

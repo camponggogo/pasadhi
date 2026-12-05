@@ -260,3 +260,10 @@ html[data-motion="on"] .landing-signal {
   outline: 2px solid #8563bd;
   outline-offset: 3px;
 }
+
+@media (max-width: 600px) {
+  .landing .release-snapshot picture img {
+    max-width: 390px;
+    margin-inline: auto;
+  }
+}
