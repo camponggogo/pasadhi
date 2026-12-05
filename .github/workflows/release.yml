@@ -141,7 +141,11 @@ jobs:
         shell: bash
         run: |
           version="$(python -c 'from app import DESKTOP_VERSION; print(DESKTOP_VERSION)')"
-          python scripts/prepare_website_release.py --artifacts release-input --version "$version" --verify
+          if [[ -f "web/download/v$version/release.json" ]]; then
+            python scripts/prepare_website_release.py --check
+          else
+            python scripts/prepare_website_release.py --artifacts release-input --version "$version" --verify
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: download-website
