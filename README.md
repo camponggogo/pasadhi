@@ -8,7 +8,16 @@ compute surface — matrix-first, process-layered, and honest about what each ge
 > Status: **M0 prototype.** Kernel and pipeline benchmarks run on one host; the app
 > runs on Windows and from source elsewhere. The PQC coordinator can schedule the fixed CPU job across opted-in workers.
 
-## PASADHI Work v0.2.21
+## PASADHI Work v0.2.24 · Latest release
+
+[Download the latest release](https://github.com/camponggogo/pasadhi/releases/latest) · [Platform download table](#quick-start)
+
+- **Worker groups.** Discover configured PQC groups, inspect online workers and their coordinator, and join or leave a group in Work. Fleet operations are limited to the supported job and status APIs.
+- **Updates.** Work checks GitHub stable releases, verifies available asset digests, and lets users install or skip an update. Windows supports side-by-side full updates. Platform-specific update packages and optional CSS patches depend on the assets available for each release.
+- **HDD and PSDX.** Windows can reserve disk space in a fixed VHDX. Separately, the PSDX directory prototype encrypts names and contents of a folder snapshot and can restore it to a new directory.
+- **PQC payload envelope.** With recipient keys configured per role, the Client–Coordinator and Coordinator–Worker hops wrap payloads with ML-KEM-768 and AES-256-GCM over hybrid mTLS. The Coordinator decrypts and rewraps each hop.
+
+## PASADHI Work
 
 - **Work และ CLI** รองรับแชตกับโมเดลในเครื่อง ตรวจ diff ก่อนแก้ไฟล์ รับภาพและถอดเสียง และเรียก workflow สร้างสื่อ เดสก์ท็อปมี UI responsive แบบไร้กรอบ พร้อมปรับขนาด เต็มจอ และย่อไปที่ system tray
 - **Share Resource** ปรับ CPU, RAM และสัดส่วน VRAM ที่เสนอแชร์ พร้อมแสดงสเปกที่ระบบตรวจพบ งาน AI ใน Work รุ่นนี้ใช้ CPU
@@ -17,16 +26,9 @@ compute surface — matrix-first, process-layered, and honest about what each ge
 
 [คู่มือ PASADHI Desktop](docs/DESKTOP.th.md) · [คู่มือ Worker, Coordinator และ PQC](docs/PQC-TRANSPORT.th.md)
 
-### PASADHI Work v0.2.21 screenshot
+### Archive screenshot · v0.2.21
 
 ![PASADHI Work v0.2.21 on Windows showing the chat workspace and Worker List menu](docs/pasadhi-work-v0.2.21-windows.png)
-
-## Work v0.2.24 release story
-
-- **Worker groups.** Discover configured PQC groups, inspect online workers and their coordinator, and join or leave a group in Work. Fleet operations are limited to the supported job and status APIs.
-- **Updates.** Work checks GitHub stable releases, verifies available asset digests, and lets users install or skip an update. Windows supports side-by-side full updates. Platform-specific update packages and optional CSS patches depend on the assets available for each release.
-- **HDD and PSDX.** Windows can reserve disk space in a fixed VHDX. Separately, the PSDX directory prototype encrypts names and contents of a folder snapshot and can restore it to a new directory.
-- **PQC payload envelope.** With recipient keys configured per role, the Client–Coordinator and Coordinator–Worker hops wrap payloads with ML-KEM-768 and AES-256-GCM over hybrid mTLS. The Coordinator decrypts and rewraps each hop.
 
 ## White Papers
 
