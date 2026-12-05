@@ -28,9 +28,9 @@ compute surface — matrix-first, process-layered, and honest about what each ge
 
 [คู่มือ PASADHI Desktop](docs/DESKTOP.th.md) · [คู่มือ Worker, Coordinator และ PQC](docs/PQC-TRANSPORT.th.md)
 
-### Archive screenshot · v0.2.21
+### PASADHI Work v0.2.24 snapshot
 
-![PASADHI Work v0.2.21 on Windows showing the chat workspace and Worker List menu](docs/pasadhi-work-v0.2.21-windows.png)
+![PASADHI Work v0.2.24 on Windows at 1024 × 780, showing the chat workspace, Worker List, Update and Share Resource](web/assets/pasadhi-work-v0.2.24-windows.png)
 
 ## White Papers
 

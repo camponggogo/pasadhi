@@ -223,9 +223,10 @@ html[data-motion="on"] .landing-signal {
   border: 1px solid #fff !important;
   box-shadow: var(--shadow-sm);
 }
-.landing .hero-art img {
-  opacity: .82;
-  filter: saturate(.66);
+.landing .release-snapshot img {
+  width: 100%;
+  height: auto;
+  object-fit: contain;
 }
 .landing .pitch-promo .btn.ghost,
 .landing .banner a { color: var(--brand-dark) !important; }
