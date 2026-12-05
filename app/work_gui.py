@@ -123,11 +123,11 @@ class Workspace:
         result = subprocess.run(command, capture_output=True, timeout=1800,
                                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         if result.returncode:
-            raise ValueError(result.stderr.decode('utf-8', 'replace')[-850:].strip() or 'PSDX ทำงานไม่สำเร็จ')
+            raise ValueError(result.stderr.decode('utf-8', 'replace')[-850:].strip() or 'PSDI ทำงานไม่สำเร็จ')
         if mode == 'init':
             identity._harden(Path(str(prefix) + '.private'))
-            return 'สร้างกุญแจ PSDX แล้ว · สำรองกุญแจจากโฟลเดอร์ vault-keys ในการตั้งค่าของแอป'
-        return 'บันทึก PSDX แล้ว' if mode == 'pack' else 'กู้คืนโฟลเดอร์ PSDX แล้ว'
+            return 'สร้างกุญแจ PSDI แล้ว · สำรองกุญแจจากโฟลเดอร์ vault-keys ในการตั้งค่าของแอป'
+        return 'บันทึก PSDI แล้ว' if mode == 'pack' else 'กู้คืนโฟลเดอร์ PSDI แล้ว'
 
     def fleet_group(self):
         return self.read_settings()[0].get('work_fleet_group', 'default')
@@ -308,7 +308,7 @@ class Workspace:
                 result = work_storage.reserve(self.config.parent, share)
                 self.emit('storage', result)
             elif kind in ('vault-init', 'vault-pack', 'vault-unpack'):
-                status('กำลังประมวลผล PSDX บนเครื่อง…')
+                status('กำลังประมวลผล PSDI บนเครื่อง…')
                 self.emit('vault', self.directory_vault(kind, data))
             else:
                 raise ValueError('Unknown task')

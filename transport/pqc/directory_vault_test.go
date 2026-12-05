@@ -22,7 +22,7 @@ func TestDirectoryVaultConcealsNamesAndRejectsDamagedContainer(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(nested, "restricted.txt"), payload, 0600); err != nil {
 		t.Fatal(err)
 	}
-	container := filepath.Join(dir, "folder.psdx")
+	container := filepath.Join(dir, "folder.psdi")
 	if err := runVault("pack", key+".public", source, container); err != nil {
 		t.Fatal(err)
 	}
@@ -35,8 +35,15 @@ func TestDirectoryVaultConcealsNamesAndRejectsDamagedContainer(t *testing.T) {
 			t.Fatal("plaintext metadata or data in PSDX")
 		}
 	}
+	legacyName := filepath.Join(dir, "legacy.psdx")
+	if err := os.WriteFile(legacyName, ciphertext, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := runVault("pack", key+".public", source, filepath.Join(dir, "new.psdx")); err == nil {
+		t.Fatal("packer accepted the retired output suffix")
+	}
 	target := filepath.Join(dir, "restore")
-	if err := runVault("unpack", key+".private", container, target); err != nil {
+	if err := runVault("unpack", key+".private", legacyName, target); err != nil {
 		t.Fatal(err)
 	}
 	result, err := os.ReadFile(filepath.Join(target, "private-subfolder", "restricted.txt"))
@@ -46,7 +53,7 @@ func TestDirectoryVaultConcealsNamesAndRejectsDamagedContainer(t *testing.T) {
 	if err := runVault("unpack", key+".private", container, target); err == nil {
 		t.Fatal("restore accepted an existing destination")
 	}
-	corrupt := filepath.Join(dir, "corrupt.psdx")
+	corrupt := filepath.Join(dir, "corrupt.psdi")
 	if err := os.WriteFile(corrupt, ciphertext[:len(ciphertext)-5], 0600); err != nil {
 		t.Fatal(err)
 	}

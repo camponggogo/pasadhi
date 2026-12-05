@@ -110,11 +110,11 @@ PASADHI จะเปิดบริการเฉพาะบน loopback ข�
 
 ```powershell
 pasadhi-pqc -vault init -key C:/private/pasadhi-vault
-pasadhi-pqc -vault seal -key C:/private/pasadhi-vault.public -input C:/source/report.pdf -output X:/report.pdf.psdx
-pasadhi-pqc -vault open -key C:/private/pasadhi-vault.private -input X:/report.pdf.psdx -output C:/restore/report.pdf
+pasadhi-pqc -vault seal -key C:/private/pasadhi-vault.public -input C:/source/report.pdf -output X:/report.pdf.psdi
+pasadhi-pqc -vault open -key C:/private/pasadhi-vault.private -input X:/report.pdf.psdi -output C:/restore/report.pdf
 ```
 
-สร้างโฟลเดอร์กุญแจส่วนตัวไว้บนพื้นที่ที่บัญชีอื่นเข้าไม่ถึงและสำรองกุญแจไว้ก่อนใช้งาน การเข้ารหัสครอบคลุมเนื้อหาในไฟล์ `.psdx` ส่วนชื่อไฟล์และโครงสร้าง VHDX ยังอ่านได้ คำสั่งถอดรหัสจะสร้างไฟล์ใหม่ที่พาธที่ระบุ
+สร้างโฟลเดอร์กุญแจส่วนตัวไว้บนพื้นที่ที่บัญชีอื่นเข้าไม่ถึงและสำรองกุญแจไว้ก่อนใช้งาน การเข้ารหัสครอบคลุมเนื้อหาในไฟล์ `.psdi` ส่วนชื่อไฟล์และโครงสร้าง VHDX ยังอ่านได้ คำสั่งถอดรหัสจะสร้างไฟล์ใหม่ที่พาธที่ระบุ
 
 ## แอป Android และ backend Termux
 
@@ -148,13 +148,15 @@ GitHub Actions workflow ชื่อ **build** สร้างไฟล์ nativ
 
 สำหรับ Linux ติดตั้ง GTK 3, WebKitGTK 4.1 และ Python bindings PyGObject/Pycairo ก่อนสร้าง native build การซ่อนลง tray ต้องใช้เดสก์ท็อปที่แสดง AppIndicator หรือไอคอน tray ได้ ดูรายการแพ็กเกจใน workflow build ของโปรเจกต์
 
-## PSDX Directory PoC (v0.2.24)
+## PSDI Directory PoC (v0.2.24)
 
-หน้า **ตั้งค่า → Share Resource → PSDX Vault** เปิดให้สร้างกุญแจ สร้าง PSDX จากโฟลเดอร์ และกู้คืนไปยังโฟลเดอร์ใหม่ โดยกรอกพาธสัมพัทธ์กับ Workspace หรือใช้ CLI ต่อไปนี้:
+หน้า **ตั้งค่า → Share Resource → PSDI Vault** เปิดให้สร้างกุญแจ สร้าง PSDI จากโฟลเดอร์ และกู้คืนไปยังโฟลเดอร์ใหม่ โดยกรอกพาธสัมพัทธ์กับ Workspace หรือใช้ CLI ต่อไปนี้:
 
 ```powershell
-pasadhi-pqc -vault pack -key C:/private/pasadhi-vault.public -input C:/workspace/documents -output C:/workspace/documents.psdx
-pasadhi-pqc -vault unpack -key C:/private/pasadhi-vault.private -input C:/workspace/documents.psdx -output C:/workspace/restored
+pasadhi-pqc -vault pack -key C:/private/pasadhi-vault.public -input C:/workspace/documents -output C:/workspace/documents.psdi
+pasadhi-pqc -vault unpack -key C:/private/pasadhi-vault.private -input C:/workspace/documents.psdi -output C:/workspace/restored
 ```
 
 ชื่อและโครงสร้างโฟลเดอร์อยู่ใน payload ที่เข้ารหัส ชื่อไฟล์คอนเทนเนอร์และขนาดภายนอกยังสังเกตได้ ตัวต้นแบบใช้ snapshot ทั้งโฟลเดอร์และเผยแพร่ผลเมื่อผ่านการตรวจความถูกต้องครบถ้วน จึงยังไม่มีไดรฟ์เลตเตอร์ การแก้บล็อกแบบสุ่ม journal หรือการตรวจ rollback ข้าม snapshot ใช้ปลายทางกู้คืนในพื้นที่ที่เชื่อถือได้เพราะโฟลเดอร์กู้คืนมีข้อมูล plaintext
+
+ไฟล์ใหม่ใช้สกุล `.psdi` ตัวอ่านยังเปิดไฟล์ `.psdx` เดิมที่สร้างด้วย Pasadhi ได้ตามโหมดเดิม โดยตรวจ magic และความถูกต้องของข้อมูลจากเนื้อหาไฟล์

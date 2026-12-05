@@ -56,7 +56,7 @@ func produceDirectory(out io.Writer, root *os.Root) error {
 		}
 		count++
 		if !validEntryPath(name) || count > maxDirectoryEntries {
-			return errors.New("unsupported PSDX entry path or count")
+			return errors.New("unsupported PSDI entry path or count")
 		}
 		info, err := entry.Info()
 		if err != nil {
@@ -70,7 +70,7 @@ func produceDirectory(out io.Writer, root *os.Root) error {
 			record[0] = 2
 			binary.BigEndian.PutUint64(record[3:], uint64(info.Size()))
 		default:
-			return errors.New("PSDX accepts regular files and directories only")
+			return errors.New("PSDI accepts regular files and directories only")
 		}
 		binary.BigEndian.PutUint16(record[1:], uint16(len(name)))
 		if _, err := out.Write(record[:]); err != nil {
@@ -111,12 +111,12 @@ func produceDirectory(out io.Writer, root *os.Root) error {
 func restoreDirectory(in io.Reader, root *os.Root) error {
 	header := make([]byte, len(directoryMagic))
 	if _, err := io.ReadFull(in, header); err != nil || string(header) != directoryMagic {
-		return errors.New("not a PSDX directory container")
+		return errors.New("not a PSDI directory container")
 	}
 	var record [11]byte
 	for count := 0; count <= maxDirectoryEntries; count++ {
 		if _, err := io.ReadFull(in, record[:1]); err != nil {
-			return errors.New("incomplete PSDX directory")
+			return errors.New("incomplete PSDI directory")
 		}
 		if record[0] == 0 {
 			if n, err := in.Read(record[:1]); n != 0 || err != io.EOF {
@@ -125,7 +125,7 @@ func restoreDirectory(in io.Reader, root *os.Root) error {
 			return nil
 		}
 		if count == maxDirectoryEntries || (record[0] != 1 && record[0] != 2) {
-			return errors.New("invalid PSDX entry type or count")
+			return errors.New("invalid PSDI entry type or count")
 		}
 		if _, err := io.ReadFull(in, record[1:]); err != nil {
 			return err
@@ -133,14 +133,14 @@ func restoreDirectory(in io.Reader, root *os.Root) error {
 		length := binary.BigEndian.Uint16(record[1:])
 		size := binary.BigEndian.Uint64(record[3:])
 		if length == 0 || length > maxEntryName || size > (1<<63)-1 || (record[0] == 1 && size != 0) {
-			return errors.New("invalid PSDX entry bounds")
+			return errors.New("invalid PSDI entry bounds")
 		}
 		name := make([]byte, length)
 		if _, err := io.ReadFull(in, name); err != nil {
 			return err
 		}
 		if !validEntryPath(string(name)) {
-			return errors.New("unsafe PSDX restore path")
+			return errors.New("unsafe PSDI restore path")
 		}
 		local := filepath.FromSlash(string(name))
 		if record[0] == 1 {
@@ -162,7 +162,7 @@ func restoreDirectory(in io.Reader, root *os.Root) error {
 			return errors.Join(err, closeErr)
 		}
 	}
-	return errors.New("PSDX entry limit exceeded")
+	return errors.New("PSDI entry limit exceeded")
 }
 
 func packVault(input, output string, public []byte) error {
@@ -184,7 +184,7 @@ func packVault(input, output string, public []byte) error {
 	}
 	if rel, err := filepath.Rel(rootName, parent); err == nil && rel != ".." &&
 		!strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return errors.New("write the PSDX container outside the source directory")
+		return errors.New("write the PSDI container outside the source directory")
 	}
 	root, err := os.OpenRoot(rootName)
 	if err != nil {
@@ -207,7 +207,7 @@ func unpackVault(input, output string, private []byte) error {
 	}
 	defer file.Close()
 	if info, err := file.Stat(); err != nil || !info.Mode().IsRegular() {
-		return errors.New("PSDX input must be a regular file")
+		return errors.New("PSDI input must be a regular file")
 	}
 	temp, err := os.MkdirTemp(filepath.Dir(output), ".pasadhi-restore-")
 	if err != nil {
@@ -235,8 +235,8 @@ func runDirectoryVault(mode, keyPath, input, output string) error {
 	}
 	size := mlkem.SeedSize
 	if mode == "pack" {
-		if !strings.EqualFold(filepath.Ext(output), ".psdx") {
-			return errors.New("vault pack requires a .psdx output filename")
+		if !strings.EqualFold(filepath.Ext(output), ".psdi") {
+			return errors.New("vault pack requires a .psdi output filename")
 		}
 		size = mlkem.EncapsulationKeySize768
 	}

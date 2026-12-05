@@ -35,7 +35,7 @@ func TestVaultRejectsTamperingAndNeverOverwrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	plain := filepath.Join(dir, "input")
-	sealed := filepath.Join(dir, "report.psdx")
+	sealed := filepath.Join(dir, "report.psdi")
 	restored := filepath.Join(dir, "restored")
 	if err := os.WriteFile(plain, data, 0600); err != nil {
 		t.Fatal(err)

@@ -16,7 +16,7 @@ compute surface — matrix-first, process-layered, and honest about what each ge
 
 - **Worker groups.** Discover configured PQC groups, inspect online workers and their coordinator, and join or leave a group in Work. Fleet operations are limited to the supported job and status APIs.
 - **Updates.** Work checks GitHub stable releases, verifies available asset digests, and lets users install or skip an update. Windows supports side-by-side full updates. Platform-specific update packages and optional CSS patches depend on the assets available for each release.
-- **HDD and PSDX.** Windows can reserve disk space in a fixed VHDX. Separately, the PSDX directory prototype encrypts names and contents of a folder snapshot and can restore it to a new directory.
+- **HDD and PSDI.** Windows can reserve disk space in a fixed VHDX. The directory snapshot prototype encrypts names and contents and restores to a new directory. Released v0.2.24 writes the legacy suffix. Current source writes `.psdi` and still reads earlier Pasadhi archives.
 - **PQC payload envelope.** With recipient keys configured per role, the Client–Coordinator and Coordinator–Worker hops wrap payloads with ML-KEM-768 and AES-256-GCM over hybrid mTLS. The Coordinator decrypts and rewraps each hop.
 
 ## PASADHI Work
@@ -42,7 +42,7 @@ English UI previews of the chat workspace. The published v0.2.24 app uses the Th
 
 | Paper | Version | Formats |
 |---|---|---|
-| PSDX: An Encrypted Directory Snapshot Format | 1.1 | [PDF](paper/PSDX-White-Paper-v1.1.pdf) · [Markdown](paper/PSDX-White-Paper-v1.1.md) · [v1.0 archive](paper/PSDX-White-Paper-v1.0.pdf) |
+| PSDI: An Encrypted Directory Snapshot Format | 1.2 | [PDF](paper/PSDI-White-Paper-v1.2.pdf) · [Markdown](paper/PSDI-White-Paper-v1.2.md) |
 | Fireworks Full White Paper | 1.1 | [Markdown](paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md) |
 
 ## From idle machines to evidence

@@ -22,7 +22,7 @@ const vaultChunk = 1024 * 1024
 var vaultMode = flag.String("vault", "", "local vault operation: init, seal, open, pack or unpack")
 var vaultKey = flag.String("key", "", "public key for seal; private key for open; path prefix for init")
 var vaultInput = flag.String("input", "", "input file for seal or open")
-var vaultOutput = flag.String("output", "", "new .psdx file for seal; new plaintext file for open")
+var vaultOutput = flag.String("output", "", "new .psdi file for seal; new plaintext file for open")
 
 func vaultAEAD(secret []byte) (cipher.AEAD, error) {
 	key, err := hkdf.Key(sha256.New, secret, nil, "PASADHI vault v1 AES-256-GCM", 32)
@@ -211,8 +211,8 @@ func runVault(mode, keyPath, input, output string) error {
 	if input == "" || output == "" {
 		return errors.New("vault conversion requires -input and -output")
 	}
-	if mode == "seal" && !strings.EqualFold(filepath.Ext(output), ".psdx") {
-		return errors.New("vault seal requires a .psdx output filename")
+	if mode == "seal" && !strings.EqualFold(filepath.Ext(output), ".psdi") {
+		return errors.New("vault seal requires a .psdi output filename")
 	}
 	key, err := vaultReadKey(keyPath, size)
 	if err != nil {
