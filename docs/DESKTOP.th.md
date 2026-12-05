@@ -1,4 +1,4 @@
-# PASADHI Work 0.2.21
+# PASADHI Work
 
 `pasadhi-work` เป็นหน้าต่างสำหรับคุยกับโมเดล ทำงานกับไฟล์ และสร้างสื่อ ส่วน `pasadhi-cli` เรียกใช้ความสามารถเดียวกันจาก command line เปิด **ตั้งค่าในเครื่อง** ใน GUI เพื่อจัดการโควตาทรัพยากรบนเครื่องนี้
 
@@ -25,6 +25,16 @@ fallback ใช้โทนกระจกขาวเทาเดิมใน�
 Install ดาวน์โหลดอิมเมจและโมเดลที่เลือกจากรายการที่เผยแพร่ ส่วนแชตใช้คอนเทนเนอร์แบบตัดเครือข่าย (`--network none`) และเรียก Ollama ผ่าน loopback ภายในคอนเทนเนอร์ โมเดลยังอยู่ใน volume หลังจบงาน
 
 หน้า **Worker List** อ่านรายชื่อและทรัพยากรผ่าน Coordinator ด้วย PQC เมื่อกำหนด `pqc-client.json` คิวงาน CPU เป็นส่วนแยกจากแชตและใช้ชนิดงานที่ระบบรองรับตาม [คู่มือ PQC](PQC-TRANSPORT.th.md)
+
+### กลุ่ม Worker และการอัปเดต
+
+เพิ่มโปรไฟล์กลุ่มที่ได้รับอนุญาตในโฟลเดอร์ตั้งค่า PASADHI ที่ `pqc-groups/<group>.json` โดยใช้รูปแบบเดียวกับ PQC Client และพาธ absolute สำหรับใบรับรอง เมนู **Worker List → ค้นหากลุ่ม** ตรวจกลุ่มที่ตั้งไว้และนับ Worker ออนไลน์ผ่าน Coordinator กด **Join** เพื่อใช้โปรไฟล์ หรือ **Exit group** เพื่อหยุดอ่านและส่งงานผ่านกลุ่มนั้น การออกจากกลุ่มมีผลกับ Work บนเครื่องนี้
+
+เมนู **Update** ตรวจ stable release จาก GitHub และเปิดให้ดาวน์โหลดเฉพาะรุ่นที่ใหม่กว่า Work ตรวจ SHA-256 ก่อนให้เปิดใช้ บน Windows แพ็กเกจ ZIP จะเปิดแอปรุ่นใหม่จากอีกโฟลเดอร์ ส่วน Linux, macOS และ Termux จะแสดงตำแหน่งไฟล์ที่ดาวน์โหลดและตรวจแล้ว
+
+แพตช์ UI ใช้ asset `PASADHI-<version>-ui-patch.zip` ที่มีเพียง `manifest.json` และ `work.css` ใน manifest ระบุ `base`, `version` และ `files.work.css` เป็น SHA-256 ของ CSS ใช้รุ่นเต็มสำหรับการแก้โค้ด ปุ่ม **ข้ามรุ่นนี้** เก็บการแจ้งเตือนไว้เป็นไอคอนเล็กใน Work
+
+สร้างแพตช์สำหรับรุ่นที่รองรับด้วย `python scripts/build_ui_patch.py <base> <version>` แล้วแนบ ZIP กับ GitHub Release รุ่นตรงกัน
 
 ## ตั้งค่าโมเดลและอุปกรณ์
 
@@ -90,6 +100,22 @@ PASADHI จะเปิดบริการเฉพาะบน loopback ข�
 
 **Worker Firewall** มีไว้ export กฎสำหรับ Linux gateway เลือกอินเทอร์เฟซ worker ตามเครื่องจริงและคง `rules: []` หากต้องการบล็อกทราฟฟิก IP ทุกทิศทางผ่านอินเทอร์เฟซ worker ที่จัดการ ตรวจไฟล์ด้วย `sudo nft --check -f pasadhi-worker.nft` ก่อนโหลดด้วย `sudo nft -f pasadhi-worker.nft` บน gateway ควบคุมทุกเส้นทางระหว่างเครื่องด้วย host firewall และแยก VLAN/โซนเครือข่ายหากเครื่องมีทางเชื่อมระดับ L2 โดยตรง รวม IPv4 และ IPv6 และยกเลิก proxy หรือ tunnel เดิมที่เผยแพร่พอร์ตของ PASADHI
 
+## Share Resource · HDD / SSD และ Vault
+
+ตั้ง **HDD / SSD (%)** แล้วบันทึก Work คำนวณจากพื้นที่ว่างบนโวลุ่มที่เก็บการตั้งค่า เมื่อกด **จองพื้นที่ดิสก์** บน Windows จะสร้าง `pasadhi-share.vhdx` แบบ fixed ผ่าน Windows Virtual Disk API ส่วน Linux จะจองบล็อกด้วย `posix_fallocate` เมื่อระบบไฟล์รองรับ แอปแสดงพาธและขนาดที่จองแล้ว การพักแชร์หยุดเสนอพื้นที่แก่ Coordinator โดยเก็บไฟล์ดิสก์ไว้
+
+บน Windows เปิด VHDX ที่แอปแสดงใน Disk Management เพื่อ attach จากนั้นตั้งค่าเฉพาะดิสก์เสมือนใหม่และฟอร์แมตเป็น NTFS ก่อนใช้งานครั้งแรก Work สร้างเฉพาะไฟล์ VHDX จึงใช้สิทธิ์ผู้ดูแลระบบของ Windows สำหรับขั้นตอน attach และฟอร์แมตตามที่ระบบกำหนด
+
+ให้บันทึกผลจาก `pasadhi-pqc -vault seal` ลงไดรฟ์เสมือนเพื่อเก็บไฟล์แบบเข้ารหัส Vault ใช้ ML-KEM-768 สร้างกุญแจร่วมสำหรับแต่ละไฟล์ แล้วเข้ารหัสและยืนยันความถูกต้องด้วย AES-256-GCM ตัวอย่างเมื่อ VHDX ถูก mount เป็น `X:`:
+
+```powershell
+pasadhi-pqc -vault init -key C:/private/pasadhi-vault
+pasadhi-pqc -vault seal -key C:/private/pasadhi-vault.public -input C:/source/report.pdf -output X:/report.pdf.psdx
+pasadhi-pqc -vault open -key C:/private/pasadhi-vault.private -input X:/report.pdf.psdx -output C:/restore/report.pdf
+```
+
+สร้างโฟลเดอร์กุญแจส่วนตัวไว้บนพื้นที่ที่บัญชีอื่นเข้าไม่ถึงและสำรองกุญแจไว้ก่อนใช้งาน การเข้ารหัสครอบคลุมเนื้อหาในไฟล์ `.psdx` ส่วนชื่อไฟล์และโครงสร้าง VHDX ยังอ่านได้ คำสั่งถอดรหัสจะสร้างไฟล์ใหม่ที่พาธที่ระบุ
+
 ## แอป Android และ backend Termux
 
 ใน Termux ติดตั้ง Python และ unzip จากนั้นแตก ZIP ใน home ของ Termux แล้วเปิดบริการ เช่น เมื่อดาวน์โหลด ZIP ลงใน Downloads
@@ -97,9 +123,10 @@ PASADHI จะเปิดบริการเฉพาะบน loopback ข�
 ```sh
 pkg install python unzip
 termux-setup-storage
-mkdir -p "$HOME/pasadhi-0.2.21"
-cd "$HOME/pasadhi-0.2.21"
-unzip "$HOME/storage/downloads/PASADHI-0.2.21-android-termux.zip"
+version=0.2.23
+mkdir -p "$HOME/pasadhi-$version"
+cd "$HOME/pasadhi-$version"
+unzip "$HOME/storage/downloads/PASADHI-$version-android-termux.zip"
 sh pasadhi-work.sh
 ```
 
@@ -120,3 +147,14 @@ python scripts/build_desktop.py source
 GitHub Actions workflow ชื่อ **build** สร้างไฟล์ native บน runner ของแต่ละระบบ และเก็บแพ็กเกจจากการรัน workflow ไว้ใน Artifacts
 
 สำหรับ Linux ติดตั้ง GTK 3, WebKitGTK 4.1 และ Python bindings PyGObject/Pycairo ก่อนสร้าง native build การซ่อนลง tray ต้องใช้เดสก์ท็อปที่แสดง AppIndicator หรือไอคอน tray ได้ ดูรายการแพ็กเกจใน workflow build ของโปรเจกต์
+
+## PSDX Directory PoC (v0.2.24)
+
+หน้า **ตั้งค่า → Share Resource → PSDX Vault** เปิดให้สร้างกุญแจ สร้าง PSDX จากโฟลเดอร์ และกู้คืนไปยังโฟลเดอร์ใหม่ โดยกรอกพาธสัมพัทธ์กับ Workspace หรือใช้ CLI ต่อไปนี้:
+
+```powershell
+pasadhi-pqc -vault pack -key C:/private/pasadhi-vault.public -input C:/workspace/documents -output C:/workspace/documents.psdx
+pasadhi-pqc -vault unpack -key C:/private/pasadhi-vault.private -input C:/workspace/documents.psdx -output C:/workspace/restored
+```
+
+ชื่อและโครงสร้างโฟลเดอร์อยู่ใน payload ที่เข้ารหัส ชื่อไฟล์คอนเทนเนอร์และขนาดภายนอกยังสังเกตได้ ตัวต้นแบบใช้ snapshot ทั้งโฟลเดอร์และเผยแพร่ผลเมื่อผ่านการตรวจความถูกต้องครบถ้วน จึงยังไม่มีไดรฟ์เลตเตอร์ การแก้บล็อกแบบสุ่ม journal หรือการตรวจ rollback ข้าม snapshot ใช้ปลายทางกู้คืนในพื้นที่ที่เชื่อถือได้เพราะโฟลเดอร์กู้คืนมีข้อมูล plaintext

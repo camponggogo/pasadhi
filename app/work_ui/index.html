@@ -16,6 +16,7 @@
         <button class="nav current" data-view="chat"><span aria-hidden="true">◉</span> แชต</button>
         <button class="nav" data-view="media"><span aria-hidden="true">◇</span> ภาพและวิดีโอ</button>
         <button class="nav" data-view="workers"><span aria-hidden="true">◈</span> Worker List</button>
+        <button class="nav" data-view="updates"><span aria-hidden="true">↑</span> Update</button>
         <button class="nav" data-view="settings"><span aria-hidden="true">⚙</span> ตั้งค่าในเครื่อง</button>
       </nav>
       <div class="rail-bottom">
@@ -24,7 +25,7 @@
           <small id="share-summary">กำลังอ่านโควตา…</small>
           <button class="quiet" id="share-toggle" disabled>เปิด / ปิดแชร์</button>
         </div>
-        <div class="rail-foot"><small id="version"></small></div>
+        <div class="rail-foot"><small id="version"></small><button id="update-badge" type="button" class="quiet" title="มีเวอร์ชันใหม่" aria-label="มีเวอร์ชันใหม่" hidden>↑</button></div>
       </div>
     </aside>
     <main>
@@ -131,6 +132,29 @@
                 </div>
               </div>
               <p id="gpu-share-note" class="device-note">กำหนดสัดส่วน VRAM ที่เสนอแชร์ งาน AI ใน Work รุ่นนี้ใช้ CPU</p>
+              <div class="resource-row">
+                <label for="disk">HDD / SSD (%) <small id="disk-detail" class="hardware-detail"></small></label>
+                <div class="resource-controls">
+                  <input type="range" id="disk-range" min="0" max="50" value="5" aria-label="ปรับการแชร์ HDD หรือ SSD (%)">
+                  <input type="number" id="disk" min="0" max="50" value="5" required aria-describedby="disk-detail">
+                </div>
+              </div>
+              <div class="actions">
+                <button type="button" class="subtle" id="reserve-disk" disabled>จองพื้นที่ดิสก์</button>
+              </div>
+              <p id="storage-status" class="device-note" role="status"></p>
+              <details class="vps-catalog">
+                <summary>PSDX Vault · เข้ารหัสทั้งโฟลเดอร์</summary>
+                <p class="device-note">ระบุพาธต้นทางและปลายทางแบบสัมพัทธ์กับ Workspace ใช้ปลายทางใหม่เสมอ</p>
+                <label>ต้นทาง <input id="vault-source" placeholder="documents หรือ backup.psdx"></label>
+                <label>ปลายทาง <input id="vault-destination" placeholder="backup.psdx หรือ restored"></label>
+                <div class="actions">
+                  <button type="button" class="subtle" id="vault-init">สร้างกุญแจ</button>
+                  <button type="button" class="subtle" id="vault-pack">สร้าง PSDX</button>
+                  <button type="button" class="subtle" id="vault-unpack">กู้คืนโฟลเดอร์</button>
+                </div>
+                <p id="vault-status" class="device-note" role="status"></p>
+              </details>
               <div class="hardware-detail" id="accelerator-detail">NPU / TPU / ชิป AI · กำลังตรวจสอบ…</div>
               <label class="check"><input type="checkbox" id="paused"> พักการแชร์</label>
             </div>
@@ -147,7 +171,14 @@
         </section>
         <section class="view stacked" id="workers" hidden>
           <div class="heading"><h1>Worker List</h1><p id="fleet-coordinator">Coordinator · ยังไม่ได้เชื่อมต่อ</p></div>
-          <div class="actions"><button type="button" id="refresh-fleet" class="subtle">รีเฟรช</button></div>
+          <div class="actions">
+            <label for="fleet-group">กลุ่ม PQC</label><select id="fleet-group" class="group-picker"></select>
+            <button type="button" id="join-fleet" class="subtle">Join</button>
+            <button type="button" id="leave-fleet" class="subtle">Exit group</button>
+            <button type="button" id="discover-fleet" class="subtle">ค้นหากลุ่ม</button>
+            <button type="button" id="refresh-fleet" class="subtle">รีเฟรช</button>
+          </div>
+          <p id="group-status" class="device-note" role="status"></p>
           <p id="fleet-status" class="device-note" role="status"></p>
           <div id="fleet-workers" class="fleet-workers"></div>
           <form id="fleet-job-form" class="plate form-stack" hidden>
@@ -156,6 +187,19 @@
             <div class="actions"><button type="submit" id="submit-fleet-job" class="primary">ส่งงานเข้าคิว</button></div>
             <p id="fleet-job-status" class="device-note" role="status"></p>
           </form>
+        </section>
+        <section class="view stacked" id="updates" hidden>
+          <div class="heading"><h1>Update</h1><p id="update-summary">ตรวจเวอร์ชันจาก GitHub Releases</p></div>
+          <div class="plate form-stack">
+            <div class="actions">
+              <button type="button" id="check-update" class="subtle">ตรวจอัปเดต</button>
+              <button type="button" id="download-full" class="primary" hidden>ดาวน์โหลดรุ่นเต็ม</button>
+              <button type="button" id="download-patch" class="subtle" hidden>ดาวน์โหลดแพตช์ UI</button>
+              <button type="button" id="skip-update" class="quiet" hidden>ข้ามรุ่นนี้</button>
+            </div>
+            <p id="update-status" class="device-note" role="status"></p>
+            <button type="button" id="apply-update" class="primary" hidden>ใช้อัปเดต</button>
+          </div>
         </section>
         <footer id="status" role="status">พร้อมใช้งาน</footer>
       </div>

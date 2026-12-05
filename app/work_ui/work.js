@@ -12,7 +12,7 @@ if (location.hash) {
 let share, presets = {}, attachment, activeReview, currentTask, stopped = false;
 let recording = null, requestingMicrophone = false, capturingCamera = false;
 let conversation = [], conversationKey = '';
-const names = {chat: 'แชต', media: 'ภาพและวิดีโอ', settings: 'ตั้งค่าในเครื่อง', workers: 'Worker List'};
+const names = {chat: 'แชต', media: 'ภาพและวิดีโอ', settings: 'ตั้งค่าในเครื่อง', workers: 'Worker List', updates: 'Update'};
 const settingIds = ['workspace', 'model', 'whisper-model', 'whisper', 'language'];
 const modelPicker = $('model');
 const refreshModelsButton = $('refresh-models');
@@ -46,6 +46,104 @@ function handle(callback) {
     try { await callback(event); } catch (error) { status(error.message); }
   };
 }
+
+let updateInfo = null, checkingUpdate = false, pollingUpdate = false;
+const updateBadge = $('update-badge');
+function renderUpdate(offer = false) {
+  if (!updateInfo) return;
+  const {current, version, available, assets, skipped, patch_version} = updateInfo;
+  updateBadge.hidden = !available;
+  updateBadge.title = available ? 'เวอร์ชันเก่า · มี v' + version : '';
+  const show = available && (offer || skipped !== version);
+  $('update-summary').textContent = 'เวอร์ชันปัจจุบัน v' + current +
+    (patch_version ? ' · UI patch v' + patch_version : '') +
+    (available ? ' · GitHub มี v' + version : ' · ใช้รุ่นล่าสุดแล้ว');
+  $('download-full').hidden = !show || !assets.full;
+  $('download-patch').hidden = !show || !assets.patch;
+  $('skip-update').hidden = !show;
+  if (show && !assets.full && !assets.patch) {
+    $('update-status').textContent = 'ยังไม่มีไฟล์อัปเดตที่ตรวจสอบ SHA-256 ได้สำหรับเครื่องนี้';
+  }
+}
+
+async function checkUpdates(force = false, silent = false) {
+  if (checkingUpdate || !token) return;
+  checkingUpdate = true;
+  $('check-update').disabled = true;
+  try {
+    updateInfo = await api('update' + (force ? '?force=1' : ''));
+    renderUpdate(force);
+  } catch (error) {
+    if (!silent) $('update-status').textContent = error.message;
+  } finally {
+    checkingUpdate = false;
+    $('check-update').disabled = false;
+  }
+}
+
+async function updateProgress() {
+  if (!pollingUpdate || stopped) return;
+  try {
+    const info = await api('update-progress');
+    const message = $('update-status');
+    if (info.state === 'downloading') message.textContent = 'กำลังดาวน์โหลดและตรวจ SHA-256…';
+    if (info.state === 'error') message.textContent = info.error;
+    if (info.state === 'ready') {
+      const apply = $('apply-update');
+      apply.hidden = !info.can_install && info.kind !== 'patch';
+      apply.textContent = info.kind === 'patch' ? 'ใช้แพตช์และโหลด UI ใหม่' : 'เปิดเวอร์ชันใหม่';
+      message.textContent = 'ดาวน์โหลดและตรวจ SHA-256 แล้ว' + (apply.hidden ? ' · ' + info.path : '');
+    }
+    pollingUpdate = info.state === 'downloading';
+  } catch (error) {
+    pollingUpdate = false;
+    $('update-status').textContent = error.message;
+  }
+  if (pollingUpdate) setTimeout(updateProgress, 1400);
+  else $('download-full').disabled = $('download-patch').disabled = false;
+}
+
+function downloadUpdate(kind) {
+  return handle(async () => {
+    $('apply-update').hidden = true;
+    $('download-full').disabled = $('download-patch').disabled = true;
+    try {
+      await api('update-download', {kind});
+      if (!pollingUpdate) {
+        pollingUpdate = true;
+        void updateProgress();
+      }
+    } catch (error) {
+      $('download-full').disabled = $('download-patch').disabled = false;
+      $('update-status').textContent = error.message;
+    }
+  });
+}
+$('check-update').onclick = () => checkUpdates(true);
+$('download-full').onclick = downloadUpdate('full');
+$('download-patch').onclick = downloadUpdate('patch');
+$('skip-update').onclick = handle(async () => {
+  await api('update-skip', {version: updateInfo.version});
+  updateInfo.skipped = updateInfo.version;
+  renderUpdate();
+  $('update-status').textContent = 'ข้ามรุ่นนี้แล้ว';
+});
+updateBadge.onclick = () => {
+  view('updates');
+  renderUpdate(true);
+};
+$('apply-update').onclick = handle(async () => {
+  const button = $('apply-update');
+  button.disabled = true;
+  try {
+    const result = await api('update-apply', {});
+    if (result.reload) location.reload();
+  } catch (error) {
+    $('update-status').textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 
 async function refreshModels() {
   if (refreshModelsButton.disabled) return;
@@ -114,18 +212,21 @@ if (token) api('vps-models').then(data => renderCatalog(data)).catch(error => {
 });
 
 let fleetRefresh = false;
+let fleetGeneration = 0;
 async function refreshFleet() {
   if (fleetRefresh) return;
   fleetRefresh = true;
+  const generation = fleetGeneration;
   try {
     const data = await api('fleet');
+    if (generation !== fleetGeneration) return;
     $('fleet-coordinator').textContent = 'Coordinator · ' + (data.coordinator || 'ยังไม่ได้เชื่อมต่อ');
     const online = data.workers.filter(worker => worker.online);
-    const totals = ['cpu_cores', 'ram_gib', 'gpu_vram_gib'].map(key =>
+    const totals = ['cpu_cores', 'ram_gib', 'gpu_vram_gib', 'disk_gib'].map(key =>
       online.reduce((sum, worker) => sum + (Number(worker.resource?.offered?.[key]) || 0), 0));
     $('fleet-status').textContent = data.configured
-      ? `${online.length}/${data.workers.length} ออนไลน์ · รวม CPU ${totals[0].toFixed(1)} คอร์ · RAM ${totals[1].toFixed(1)} GiB · VRAM ${totals[2].toFixed(1)} GiB`
-      : 'ตั้งค่า pqc-client.json เพื่อเชื่อม Coordinator';
+      ? `${online.length}/${data.workers.length} ออนไลน์ · รวม CPU ${totals[0].toFixed(1)} คอร์ · RAM ${totals[1].toFixed(1)} GiB · VRAM ${totals[2].toFixed(1)} GiB · Disk ${totals[3].toFixed(1)} GiB`
+      : 'เลือกกลุ่ม PQC แล้วกด Join เพื่อดู Worker';
     $('fleet-job-form').hidden = !data.compute;
     $('fleet-workers').replaceChildren(...data.workers.map(worker => {
       const item = document.createElement('article');
@@ -137,28 +238,71 @@ async function refreshFleet() {
         const details = document.createElement('p');
         details.className = 'hardware-detail';
         const offered = worker.resource?.offered || {};
-        details.textContent = `แชร์ CPU ${offered.cpu_cores ?? 0} คอร์ · RAM ${offered.ram_gib ?? 0} GiB · VRAM ${offered.gpu_vram_gib ?? 0} GiB`;
+        details.textContent = `แชร์ CPU ${offered.cpu_cores ?? 0} คอร์ · RAM ${offered.ram_gib ?? 0} GiB · VRAM ${offered.gpu_vram_gib ?? 0} GiB · Disk ${offered.disk_gib ?? 0} GiB`;
         item.append(details);
       }
       return item;
     }));
   } catch (error) {
+    if (generation !== fleetGeneration) return;
     $('fleet-status').textContent = error.message;
     $('fleet-coordinator').textContent = 'Coordinator · ยังไม่ได้เชื่อมต่อ';
     $('fleet-job-form').hidden = true;
     $('fleet-workers').replaceChildren();
   } finally {
     fleetRefresh = false;
+    if (generation !== fleetGeneration) void refreshFleet();
   }
 }
 $('refresh-fleet').onclick = refreshFleet;
+async function loadGroups() {
+  const {groups, active} = await api('fleet-groups');
+  const select = $('fleet-group');
+  select.replaceChildren(new Option('เลือกกลุ่ม', ''), ...groups.map(group => new Option(group, group)));
+  select.value = groups.includes(active) ? active : '';
+  $('join-fleet').disabled = !groups.length;
+  $('leave-fleet').disabled = active === 'none' || !groups.includes(active);
+  $('group-status').textContent = groups.includes(active) ? 'กลุ่มที่เข้าร่วม · ' + active
+    : 'ยังไม่ได้เข้าร่วมกลุ่ม';
+}
+async function changeGroup(group) {
+  if (!group) throw new Error('เลือกกลุ่ม PQC ก่อนเข้าร่วม');
+  await api('fleet-join', {group});
+  fleetGeneration += 1;
+  fleetJob = null;
+  sessionStorage.removeItem('pasadhi-fleet-job');
+  $('fleet-job-status').textContent = '';
+  $('fleet-job-form').hidden = true;
+  $('fleet-workers').replaceChildren();
+  $('fleet-coordinator').textContent = 'Coordinator · ยังไม่ได้เชื่อมต่อ';
+  await loadGroups();
+  void refreshFleet();
+}
+$('join-fleet').onclick = handle(() => changeGroup($('fleet-group').value));
+$('leave-fleet').onclick = handle(() => changeGroup('none'));
+$('discover-fleet').onclick = handle(async () => {
+  const button = $('discover-fleet');
+  button.disabled = true;
+  $('group-status').textContent = 'กำลังตรวจกลุ่มที่ตั้งค่าไว้…';
+  try {
+    await loadGroups();
+    const {groups} = await api('fleet-discover', {});
+    $('group-status').textContent = groups.length ? groups.map(item => item.id + (item.online === null
+      ? ' · ไม่ตอบกลับ' : ' · ' + item.coordinator + ' · Worker ออนไลน์ ' + item.online)).join(' / ')
+      : 'ยังไม่มีโปรไฟล์กลุ่ม PQC บนเครื่องนี้';
+  } finally {
+    button.disabled = false;
+  }
+});
 let fleetJob = sessionStorage.getItem('pasadhi-fleet-job');
 let checkingJob = false;
 async function refreshFleetJob() {
   if (!fleetJob || checkingJob) return;
+  const generation = fleetGeneration;
   checkingJob = true;
   try {
     const result = await api('fleet-job', {id: fleetJob});
+    if (generation !== fleetGeneration) return;
     const labels = {queued: 'รอคิว', running: 'กำลังกระจายงาน', done: 'เสร็จแล้ว', failed: 'งานไม่สำเร็จ'};
     $('fleet-job-status').textContent = labels[result.state] + (result.state === 'done'
       ? ` · ผลรวม ${result.sum.toLocaleString()} · ${result.workers.join(', ')}`
@@ -168,7 +312,7 @@ async function refreshFleetJob() {
       sessionStorage.removeItem('pasadhi-fleet-job');
     }
   } catch (error) {
-    $('fleet-job-status').textContent = error.message;
+    if (generation === fleetGeneration) $('fleet-job-status').textContent = error.message;
   } finally {
     checkingJob = false;
   }
@@ -177,8 +321,10 @@ $('fleet-job-form').onsubmit = handle(async event => {
   event.preventDefault();
   const button = $('submit-fleet-job');
   button.disabled = true;
+  const generation = fleetGeneration;
   try {
     const {id} = await api('fleet-job', {limit: $('prime-limit').valueAsNumber});
+    if (generation !== fleetGeneration) return;
     if (!id) throw new Error('ยังไม่ได้เชื่อม Coordinator');
     fleetJob = id;
     sessionStorage.setItem('pasadhi-fleet-job', id);
@@ -226,9 +372,11 @@ function view(name) {
   }
   $('location').textContent = names[name];
   if (name === 'workers') {
+    void handle(loadGroups)();
     void refreshFleet();
     void refreshFleetJob();
   }
+  if (name === 'updates') void checkUpdates();
 }
 for (const button of document.querySelectorAll('[data-view]')) button.onclick = () => view(button.dataset.view);
 $('media-link').onclick = () => view('media');
@@ -286,7 +434,7 @@ function attach(file, label) {
 }
 $('remove-attachment').onclick = () => attach(null, '');
 
-const resourceKeys = ['cpu', 'ram', 'gpu'];
+const resourceKeys = ['cpu', 'ram', 'gpu', 'disk'];
 for (const key of resourceKeys) {
   const number = $(key);
   const range = $(key + '-range');
@@ -305,13 +453,49 @@ function setShare(data) {
   button.disabled = false;
   button.textContent = share.paused ? 'เปิดการแชร์' : 'พักการแชร์';
   $('share-summary').textContent = (share.paused ? 'พักอยู่ · ' : '') +
-    'CPU ' + share.cpu_pct + '% · RAM ' + share.ram_pct + '% · GPU ' + share.gpu_pct + '%';
+    'CPU ' + share.cpu_pct + '% · RAM ' + share.ram_pct + '% · GPU ' + share.gpu_pct + '% · HDD ' + share.disk_pct + '%';
   button.closest('.share-card').classList.toggle('off', share.paused);
+  void loadStorage();
+}
+
+function renderStorage(device) {
+  const gib = size => (size / 1024 ** 3).toFixed(2) + ' GiB';
+  const detail = $('disk-detail');
+  detail.textContent = (device.volume ? device.volume + ' · ' : '') + 'พื้นที่ว่าง ' + gib(device.free_bytes);
+  $('reserve-disk').disabled = !device.supported || share?.paused ||
+    !!device.reserved_bytes || device.requested_bytes < 64 * 1024 ** 2;
+  $('storage-status').textContent = device.reserved_bytes
+    ? 'จองแล้ว ' + gib(device.reserved_bytes) + ' · ' + device.path
+    : device.supported ? 'จองได้ ' + gib(device.requested_bytes) +
+      ' · ' + (device.mode === 'fixed-vhdx' ? 'VHDX แบบ fixed' : 'ไฟล์ดิสก์แบบจองบล็อกจริง')
+      : 'ระบบนี้ยังไม่รองรับการจองพื้นที่จาก Work';
+}
+async function loadStorage() {
+  try { renderStorage(await api('storage')); }
+  catch (error) { $('storage-status').textContent = error.message; }
+}
+$('reserve-disk').onclick = handle(async () => {
+  if (!share || Number($('disk').value) !== share.disk_pct) throw new Error('บันทึกเปอร์เซ็นต์ HDD ก่อนจองพื้นที่');
+  $('reserve-disk').disabled = true;
+  try { await start({kind: 'disk-reserve'}, 'storage-status'); }
+  catch (error) { void loadStorage(); throw error; }
+});
+for (const kind of ['vault-init', 'vault-pack', 'vault-unpack']) {
+  $(kind).onclick = handle(async () => {
+    const workspace = $('workspace').value.trim();
+    const source = $('vault-source').value.trim();
+    const destination = $('vault-destination').value.trim();
+    if (kind !== 'vault-init' && (!workspace || !source || !destination)) {
+      $('vault-status').textContent = 'ระบุ Workspace ต้นทาง และปลายทางก่อน';
+      return;
+    }
+    await start({kind, workspace, source, destination}, 'vault-status');
+  });
 }
 $('settings-form').onsubmit = handle(async event => {
   event.preventDefault();
   const value = await api('settings', {cpu_pct: Number($('cpu').value), ram_pct: Number($('ram').value),
-    gpu_pct: Number($('gpu').value), paused: $('paused').checked});
+    gpu_pct: Number($('gpu').value), disk_pct: Number($('disk').value), paused: $('paused').checked});
   for (const id of settingIds) sessionStorage.setItem('setting-' + id, $(id).value);
   setShare(value);
   status('บันทึกการตั้งค่าแล้ว');
@@ -712,14 +896,31 @@ async function poll() {
       const target = currentTask?.target || 'chat-log';
       const {kind, value} = event;
       const modelTask = currentTask?.kind.startsWith('vps-');
+      const storageTask = currentTask?.kind === 'disk-reserve';
+      const vaultTask = currentTask?.kind.startsWith('vault-');
       if (kind === 'status') {
         status(value);
         if (modelTask) $('vps-model-status').textContent = value;
+        if (storageTask) $('storage-status').textContent = value;
+        if (vaultTask) $('vault-status').textContent = value;
       }
       if (kind === 'error') {
         if (modelTask) $('vps-model-status').textContent = value;
+        else if (vaultTask) $('vault-status').textContent = value;
+        else if (storageTask) {
+          $('storage-status').textContent = value;
+          $('reserve-disk').disabled = false;
+        }
         else bubble(target, 'PASADHI', value);
         status('งานไม่สำเร็จ');
+      }
+      if (kind === 'storage') {
+        renderStorage(value);
+        status('จองพื้นที่ดิสก์แล้ว');
+      }
+      if (kind === 'vault') {
+        $('vault-status').textContent = value;
+        status('พร้อมใช้งาน');
       }
       if (kind === 'vps-models') {
         const activated = currentTask?.kind === 'vps-activate';
@@ -776,6 +977,7 @@ function drawNeurons() {
 }
 drawNeurons();
 if (token) {
+  void checkUpdates(false, true);
   api('settings').then(data => {
     presets = data.presets;
     $('version').textContent = 'v' + data.version;

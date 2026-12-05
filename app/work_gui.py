@@ -2,10 +2,12 @@
 import argparse
 import base64
 from collections import deque
+from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import subprocess
@@ -15,7 +17,7 @@ import time
 from urllib.parse import urlsplit
 import webbrowser
 
-from pasadhi.app import DESKTOP_VERSION, budget, identity, probe, shared_ai, work_agent, work_fleet, work_media, work_presets, work_vps
+from pasadhi.app import DESKTOP_VERSION, budget, identity, probe, shared_ai, work_agent, work_fleet, work_media, work_presets, work_storage, work_update, work_vps
 
 
 ASSETS = Path(__file__).with_name('work_ui')
@@ -33,6 +35,7 @@ class Workspace:
         self.config = identity.config_dir() / 'config.json'
         self.lock = threading.Lock()
         self.config_lock = threading.Lock()
+        self.updater = work_update.Updater(self.config.parent, DESKTOP_VERSION)
         self.events = deque()
         self.review = None
         self.thread = None
@@ -56,10 +59,11 @@ class Workspace:
             if type(payload.get(key)) is not type(getattr(share, key)):
                 raise ValueError(f'Invalid setting: {key}')
             setattr(share, key, payload[key])
-        if 'gpu_pct' in payload:
-            if type(payload['gpu_pct']) is not int:
-                raise ValueError('Invalid setting: gpu_pct')
-            share.gpu_pct = payload['gpu_pct']
+        for key in ('gpu_pct', 'disk_pct'):
+            if key in payload:
+                if type(payload[key]) is not int:
+                    raise ValueError(f'Invalid setting: {key}')
+                setattr(share, key, payload[key])
         config['share'] = share.clamp().to_dict()
         self.write_config(config)
         return config['share']
@@ -88,8 +92,100 @@ class Workspace:
             share.paused = True
         info = probe.hardware_summary()
         limits = budget.limits(share, info['threads'] or 1, info['ram_gib'], 0, 0, info['gpu_memory_gib'])
+        storage = work_storage.storage_status(self.config.parent, share)
+        disk = min(storage['reserved_bytes'], storage['requested_bytes']) if not share.paused else 0
         return {'offered': {'cpu_cores': limits['cpu_cores'], 'ram_gib': limits['ram_gb'],
-                            'gpu_vram_gib': limits['vram_gb']}}
+                            'gpu_vram_gib': limits['vram_gb'], 'disk_gib': round(disk / 1024**3, 2)}}
+
+    def directory_vault(self, kind, data):
+        folder = self.config.parent / 'vault-keys'
+        if folder.is_symlink() or getattr(folder, 'is_junction', lambda: False)():
+            raise ValueError('โฟลเดอร์กุญแจ Vault ต้องเป็นโฟลเดอร์ในเครื่อง')
+        prefix = folder / 'workspace'
+        mode = kind.removeprefix('vault-')
+        command = [work_fleet.pqc_binary(), '-vault', mode]
+        if mode == 'init':
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            command.extend(('-key', str(prefix)))
+        else:
+            workspace = Path(data['workspace']).expanduser().resolve(strict=True)
+            if not workspace.is_dir():
+                raise ValueError('เลือกโฟลเดอร์ Workspace ก่อนใช้ Vault')
+            source = work_agent.workspace_file(workspace, data['source'])
+            target = work_agent.workspace_file(workspace, data['destination'])
+            if mode == 'pack' and folder.resolve().is_relative_to(source.resolve()):
+                raise ValueError('โฟลเดอร์ต้นทางครอบคลุมกุญแจ Vault')
+            extension = '.public' if mode == 'pack' else '.private'
+            keyfile = prefix.with_suffix(extension)
+            if keyfile.is_symlink():
+                raise ValueError('ไฟล์กุญแจ Vault ต้องไม่เป็นลิงก์')
+            command.extend(('-key', str(keyfile), '-input', str(source), '-output', str(target)))
+        result = subprocess.run(command, capture_output=True, timeout=1800,
+                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        if result.returncode:
+            raise ValueError(result.stderr.decode('utf-8', 'replace')[-850:].strip() or 'PSDX ทำงานไม่สำเร็จ')
+        if mode == 'init':
+            identity._harden(Path(str(prefix) + '.private'))
+            return 'สร้างกุญแจ PSDX แล้ว · สำรองกุญแจจากโฟลเดอร์ vault-keys ในการตั้งค่าของแอป'
+        return 'บันทึก PSDX แล้ว' if mode == 'pack' else 'กู้คืนโฟลเดอร์ PSDX แล้ว'
+
+    def fleet_group(self):
+        return self.read_settings()[0].get('work_fleet_group', 'default')
+
+    def update_status(self, force=False):
+        config, _ = self.read_settings()
+        return {**self.updater.check(force), 'current': DESKTOP_VERSION,
+                'skipped': config.get('work_update_skipped'),
+                'patch_version': config.get('work_ui_patch', {}).get('version')}
+
+    def skip_update(self, version):
+        if work_update.version(version) <= work_update.version(DESKTOP_VERSION):
+            raise ValueError('เลือกรุ่นอัปเดตที่ใหม่กว่า')
+        with self.config_lock:
+            config, _ = self.read_settings()
+            config['work_update_skipped'] = version
+            self.write_config(config)
+
+    def patched_css(self):
+        config, _ = self.read_settings()
+        patch = config.get('work_ui_patch', {})
+        if patch.get('base') != DESKTOP_VERSION:
+            return None
+        name = patch.get('sha256', '')
+        if not isinstance(name, str) or re.fullmatch(r'[a-f0-9]{64}', name) is None:
+            return None
+        path = self.config.parent / 'updates' / (name + '.css')
+        if path.is_file() and path.stat().st_size <= 1024**2:
+            content = path.read_bytes()
+            if sha256(content).hexdigest() == name:
+                return content
+        return None
+
+    def apply_update(self):
+        with self.lock:
+            if self.thread and self.thread.is_alive():
+                raise ValueError('รอให้งานปัจจุบันเสร็จก่อนใช้อัปเดต')
+            result = self.updater.apply()
+        if 'css' in result:
+            css = result['css']
+            name = sha256(css).hexdigest()
+            with self.config_lock:
+                config, _ = self.read_settings()
+                path = self.config.parent / 'updates' / (name + '.css')
+                path.write_bytes(css)
+                config['work_ui_patch'] = {'base': DESKTOP_VERSION, 'version': result['patch_version'], 'sha256': name}
+                self.write_config(config)
+            return {'reload': True}
+        return result
+
+    def join_group(self, group):
+        if not isinstance(group, str) or (group != 'none' and group not in work_fleet.profiles(self.config.parent)):
+            raise ValueError('เลือกกลุ่ม PQC ที่ตั้งค่าไว้บนเครื่อง')
+        with self.config_lock:
+            config, _ = self.read_settings()
+            config['work_fleet_group'] = group
+            self.write_config(config)
+        return {'group': group}
 
     def save_vps_model(self, tag, activate=False):
         with self.config_lock:
@@ -205,6 +301,15 @@ class Workspace:
                 output = self.file('.mp4')
                 work_media.clip(path, output, 8)
                 self.emit('output', output.name)
+            elif kind == 'disk-reserve':
+                status('กำลังจองพื้นที่ดิสก์ด้วยระบบไฟล์…')
+                with self.config_lock:
+                    share = self.read_settings()[1]
+                result = work_storage.reserve(self.config.parent, share)
+                self.emit('storage', result)
+            elif kind in ('vault-init', 'vault-pack', 'vault-unpack'):
+                status('กำลังประมวลผล PSDX บนเครื่อง…')
+                self.emit('vault', self.directory_vault(kind, data))
             else:
                 raise ValueError('Unknown task')
         except (OSError, ValueError, RuntimeError, KeyError, TypeError, subprocess.SubprocessError) as error:
@@ -269,7 +374,7 @@ class WorkRequest(BaseHTTPRequestHandler):
         try:
             if path in assets:
                 filename, mime = assets[path]
-                body = filename.read_bytes()
+                body = (state.patched_css() if path == '/work.css' else None) or filename.read_bytes()
                 self.headers_for(200, mime, len(body))
                 self.wfile.write(body)
             elif path == '/api/settings':
@@ -280,9 +385,18 @@ class WorkRequest(BaseHTTPRequestHandler):
             elif path == '/api/vps-models':
                 self.respond(200, state.vps_models())
             elif path == '/api/fleet':
-                self.respond(200, work_fleet.query(state.config.parent))
+                group = state.fleet_group()
+                self.respond(200, {**work_fleet.query(state.config.parent, group=group), 'group': group})
+            elif path == '/api/fleet-groups':
+                self.respond(200, {'active': state.fleet_group(), 'groups': list(work_fleet.profiles(state.config.parent))})
+            elif path == '/api/update':
+                self.respond(200, state.update_status(self.path == '/api/update?force=1'))
+            elif path == '/api/update-progress':
+                self.respond(200, state.updater.status())
             elif path == '/api/hardware':
                 self.respond(200, probe.hardware_summary())
+            elif path == '/api/storage':
+                self.respond(200, work_storage.storage_status(state.config.parent, state.read_settings()[1]))
             elif worker_resources:
                 self.respond(200, state.worker_resources())
             elif path == '/api/events':
@@ -297,7 +411,7 @@ class WorkRequest(BaseHTTPRequestHandler):
                     shutil.copyfileobj(stream, self.wfile)
             else:
                 self.respond(404, {'error': 'Not found'})
-        except (ValueError, OSError) as error:
+        except (ValueError, OSError, KeyError, TypeError) as error:
             self.respond(400, {'error': str(error)})
 
     def do_POST(self):
@@ -326,12 +440,29 @@ class WorkRequest(BaseHTTPRequestHandler):
             elif self.path == '/api/settings':
                 self.respond(200, state.save_settings(payload))
             elif self.path == '/api/fleet-job':
+                group = state.fleet_group()
                 if 'id' in payload and 'limit' not in payload:
-                    self.respond(200, work_fleet.query(state.config.parent, job_id=payload['id']))
+                    self.respond(200, work_fleet.query(state.config.parent, group=group, job_id=payload['id']))
                 elif 'limit' in payload and 'id' not in payload:
-                    self.respond(200, work_fleet.query(state.config.parent, limit=payload['limit']))
+                    self.respond(200, work_fleet.query(state.config.parent, group=group, limit=payload['limit']))
                 else:
                     raise ValueError('ต้องระบุขอบเขตหรือรหัสงานอย่างใดอย่างหนึ่ง')
+            elif self.path == '/api/fleet-join':
+                self.respond(200, state.join_group(payload.get('group')))
+            elif self.path == '/api/fleet-discover':
+                self.respond(200, {'groups': work_fleet.discover(state.config.parent)})
+            elif self.path == '/api/update-download':
+                state.updater.start(payload.get('kind'))
+                self.respond(202, {'ok': True})
+            elif self.path == '/api/update-skip':
+                state.skip_update(payload.get('version'))
+                self.respond(200, {'ok': True})
+            elif self.path == '/api/update-apply':
+                result = state.apply_update()
+                self.respond(200, result)
+                if result.get('restart'):
+                    callback = getattr(self.server, 'on_quit', self.server.shutdown)
+                    threading.Thread(target=callback, daemon=True).start()
             elif self.path == '/api/review':
                 state.resolve_review(payload)
                 self.respond(200, {'ok': True})

@@ -51,8 +51,8 @@ def workspace_file(root, relative):
         raise ValueError('Use a relative workspace path with / separators')
     parts = relative.split('/')
     if any(not part or part.startswith('.') or part != part.rstrip(' .') or
-           Path(part).is_reserved() or part.lower() in {'node_modules', '__pycache__'}
-           or Path(part).suffix.lower() in {'.env', '.pem', '.key', '.pfx', '.p12'}
+           Path(part).is_reserved() or part.lower() in {'node_modules', '__pycache__', 'vault-keys'}
+           or Path(part).suffix.lower() in {'.env', '.pem', '.key', '.pfx', '.p12', '.private'}
            for part in parts):
         raise ValueError('Workspace path points to a reserved location')
     path = root

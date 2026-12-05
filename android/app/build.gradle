@@ -9,8 +9,8 @@ android {
         applicationId 'online.campong.pasadhi.work'
         minSdk 26
         targetSdk 35
-        versionCode 21
-        versionName '0.2.21'
+        versionCode 24
+        versionName '0.2.24'
     }
     sourceSets.main.res.srcDir layout.buildDirectory.dir('generated/pasadhiBrand')
 }

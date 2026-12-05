@@ -21,6 +21,20 @@ compute surface — matrix-first, process-layered, and honest about what each ge
 
 ![PASADHI Work v0.2.21 on Windows showing the chat workspace and Worker List menu](docs/pasadhi-work-v0.2.21-windows.png)
 
+## Work v0.2.24 release story
+
+- **Worker groups.** Discover configured PQC groups, inspect online workers and their coordinator, and join or leave a group in Work. Fleet operations are limited to the supported job and status APIs.
+- **Updates.** Work checks GitHub stable releases, verifies available asset digests, and lets users install or skip an update. Windows supports side-by-side full updates. Platform-specific update packages and optional CSS patches depend on the assets available for each release.
+- **HDD and PSDX.** Windows can reserve disk space in a fixed VHDX. Separately, the PSDX directory prototype encrypts names and contents of a folder snapshot and can restore it to a new directory.
+- **PQC payload envelope.** With recipient keys configured per role, the Client–Coordinator and Coordinator–Worker hops wrap payloads with ML-KEM-768 and AES-256-GCM over hybrid mTLS. The Coordinator decrypts and rewraps each hop.
+
+## White Papers
+
+| Paper | Version | Formats |
+|---|---|---|
+| PSDX: An Encrypted Directory Snapshot Format | 1.0 | [PDF](paper/PSDX-White-Paper-v1.0.pdf) · [Markdown](paper/PSDX-White-Paper-v1.0.md) |
+| Fireworks Full White Paper | 1.1 | [Markdown](paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md) |
+
 ## From idle machines to evidence
 
 An office closes for the evening, but its computers remain. PASADHI starts with a

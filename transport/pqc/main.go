@@ -31,17 +31,19 @@ type peer struct {
 }
 
 type config struct {
-	ID           string   `json:"id"`
-	Listen       string   `json:"listen"`
-	Cert         string   `json:"cert"`
-	Key          string   `json:"key"`
-	CA           string   `json:"ca"`
-	AllowedPeers []string `json:"allowed_peers"`
-	Workers      []peer   `json:"workers"`
-	Coordinator  peer     `json:"coordinator"`
-	Local        string   `json:"local"`
-	Compute      bool     `json:"compute"`
-	ShareConfig  string   `json:"share_config"`
+	ID              string            `json:"id"`
+	Listen          string            `json:"listen"`
+	Cert            string            `json:"cert"`
+	Key             string            `json:"key"`
+	CA              string            `json:"ca"`
+	AllowedPeers    []string          `json:"allowed_peers"`
+	Workers         []peer            `json:"workers"`
+	Coordinator     peer              `json:"coordinator"`
+	Local           string            `json:"local"`
+	Compute         bool              `json:"compute"`
+	ShareConfig     string            `json:"share_config"`
+	EnvelopePrivate string            `json:"envelope_private"`
+	EnvelopePeers   map[string]string `json:"envelope_peers"`
 }
 
 var jobLimit = flag.Int("job-limit", 0, "enqueue the fixed sum-primes job with this upper limit")
@@ -259,6 +261,10 @@ func gateway(mode string, cfg config) error {
 	if !roots.AppendCertsFromPEM(pem) {
 		return errors.New("no CA certificates found")
 	}
+	envelopes, err := loadEnvelope(cfg)
+	if err != nil {
+		return err
+	}
 	if mode == "client" {
 		path := "/v1/fleet"
 		var payload []byte
@@ -275,6 +281,10 @@ func gateway(mode string, cfg config) error {
 			path = "/v1/jobs/" + *jobStatus
 		}
 		target, err := selectPeer(cfg.Coordinator, "coordinator", path, cert, roots)
+		if err != nil {
+			return err
+		}
+		target, err = wrapSource(target, envelopes)
 		if err != nil {
 			return err
 		}
@@ -305,6 +315,9 @@ func gateway(mode string, cfg config) error {
 	for _, id := range cfg.AllowedPeers {
 		if !roleID(id, want) {
 			return fmt.Errorf("inbound peers must have role %s", want)
+		}
+		if envelopes != nil && envelopes.peers[id] == nil {
+			return errors.New("missing envelope public key for " + id)
 		}
 	}
 	var handler http.Handler
@@ -339,6 +352,10 @@ func gateway(mode string, cfg config) error {
 			if err != nil {
 				return err
 			}
+			node, err = wrapSource(node, envelopes)
+			if err != nil {
+				return err
+			}
 			workers = append(workers, node)
 		}
 		handler = fleetHandler(workers, cfg.ID, cfg.Compute)
@@ -352,7 +369,7 @@ func gateway(mode string, cfg config) error {
 		}
 	}
 	server := &http.Server{
-		Addr: cfg.Listen, Handler: handler,
+		Addr: cfg.Listen, Handler: envelopeServer(envelopes, handler),
 		TLSConfig:         policy(cert, roots, cfg.AllowedPeers, true),
 		ReadHeaderTimeout: 4 * time.Second, WriteTimeout: 12 * time.Second,
 		ReadTimeout: 6 * time.Second, IdleTimeout: 20 * time.Second, MaxHeaderBytes: 16 << 10,
@@ -364,6 +381,12 @@ func main() {
 	mode := flag.String("role", "", "worker, coordinator, or client")
 	path := flag.String("config", "", "path to JSON configuration")
 	flag.Parse()
+	if *vaultMode != "" {
+		if err := runVault(*vaultMode, *vaultKey, *vaultInput, *vaultOutput); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if (*mode != "worker" && *mode != "coordinator" && *mode != "client") || *path == "" {
 		flag.Usage()
 		os.Exit(2)

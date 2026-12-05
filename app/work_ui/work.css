@@ -89,6 +89,8 @@ select, input:not([type=checkbox]), .form-stack textarea { width: 100%; border-r
 .vps-model span { flex: 1 1 8rem; min-width: 0; font-size: .8rem; overflow-wrap: anywhere; }
 .fleet-workers { display: grid; gap: 8px; margin-block: 12px; }
 .fleet-workers p { margin: 4px 0 0; }
+.actions .group-picker { width: min(14rem, 100%); }
+#update-badge { color: var(--violet); background: #ece4f8; font-weight: 700; }
 .resource-row { display: grid; gap: 3px; }
 .resource-controls { display: grid; grid-template-columns: minmax(0, 1fr) 4.4rem; align-items: center; gap: 8px; }
 .resource-controls input[type="range"] { width: 100%; margin: 0; padding: 0; accent-color: var(--violet); cursor: pointer; }

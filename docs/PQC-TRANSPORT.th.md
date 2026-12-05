@@ -82,3 +82,23 @@ pasadhi-pqc -role client -config client.json -job-status JOB_ID
 ```
 
 การตั้งค่า HARDTEST_SERVERS อนุญาตปลายทางทดสอบแยกจาก gateway นี้ หากต้องการให้ทุกการเชื่อมต่อข้ามเครื่องใช้ PQC ให้จำกัด Hardtest ไว้บน loopback และเปิดเฉพาะพอร์ตของ gateway ให้กับ IP ตามบทบาทข้างต้น
+
+## การห่อ payload เพิ่มเติม (v0.2.24)
+
+สร้างกุญแจ ML-KEM คนละคู่ต่อบทบาทด้วยคำสั่ง `pasadhi-pqc -vault init -key <prefix>` ใช้กุญแจชุดนี้แยกจากกุญแจสำหรับเก็บไฟล์และจากใบรับรอง mTLS ส่งเฉพาะไฟล์ `.public` ให้คู่สื่อสารผ่านช่องทางที่ยืนยันตัวตนแล้ว
+
+กำหนด `envelope_private` เป็นพาธไปยังไฟล์ `.private` ของบทบาทนั้น และกำหนด `envelope_peers` ให้จับคู่รหัสใน URI SAN กับไฟล์ `.public` ของทุก peer ขาเข้าและขาออก ตัวอย่างค่าที่เพิ่มใน Coordinator:
+
+```json
+{
+  "envelope_private": "/protected/coordinator-envelope.private",
+  "envelope_peers": {
+    "client:audit": "/protected/client-envelope.public",
+    "worker:w1": "/protected/worker-envelope.public"
+  }
+}
+```
+
+ตั้งค่าทั้ง Client, Coordinator และ Worker ในช่วงเดียวกัน Gateway ที่เปิดการห่อข้อมูลจะปฏิเสธ payload แบบ TLS อย่างเดียว เวลาของเครื่องควรตรงกันภายใน 120 วินาที และคำขอส่งงานที่ใช้รหัสซ้ำจะถูกปฏิเสธในช่วงที่มีผล
+
+ML-KEM-768 และ AES-256-GCM ห่อ body แยกแต่ละช่วง Client ↔ Coordinator และ Coordinator ↔ Worker ภายใน TLS 1.3 แบบ hybrid กับ mTLS อีกชั้น Coordinator ถอดรหัสเพื่อกระจายงานได้ ส่วนเส้นทาง loopback ไปยังบริการ telemetry ภายในเครื่องใช้ขอบเขตเดิม
