@@ -2,6 +2,8 @@
 
 # PASADHI · ปัสสัทธิ
 
+**Hackathon gallery.** PASADHI is listed in the [Meta Global AI Developer Hackathon Gallery](https://cerebralvalley.ai/e/meta-ai-developer-hackathon/hackathon/gallery/152).
+
 **A virtual distributed machine for old hardware.** PASADHI turns a room of ageing PCs into one addressable
 compute surface — matrix-first, process-layered, and honest about what each generation of CPU can actually do.
 
