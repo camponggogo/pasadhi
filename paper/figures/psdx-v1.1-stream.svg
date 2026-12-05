@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="504" height="105" preserveAspectRatio="xMinYMin meet" viewBox="0 0 504 105" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="504" height="105"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-105)" style="clip-path: url(#clip)">
+		<g transform="">
+			<text x="0" y="96" style="font-family: Times-Roman; font-size: 9px;fill: rgb(35%,25%,54%); stroke:none;" transform="translate(0,192) scale(1,-1)">Pack: ML-KEM-768 encapsulation → HKDF-SHA-256 → per-archive AES key</text>
+			<rect x="1" y="54" width="116" height="35" rx="5" ry="5" style="stroke: rgb(73%,66%,83%); stroke-linecap: butt; stroke-width: 0.7; fill: rgb(98%,97%,99%); fill-rule: evenodd;"/>
+			<text x="31.095" y="74.5" style="font-family: Times-Bold; font-size: 10px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,149) scale(1,-1)">Serialize tree</text>
+			<text x="16.1558" y="62.5" style="font-family: Times-Roman; font-size: 8.4px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,125) scale(1,-1)">entries + inner terminator</text>
+			<path d="M 118,71.5 L 122,71.5 Z" style="stroke: rgb(35%,25%,54%); stroke-linecap: butt; stroke-width: 1;"/>
+			<polygon points="126 71.5, 121 74.2, 121 68.8" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(35%,25%,54%); fill-rule: evenodd;"/>
+			<rect x="127" y="54" width="116" height="35" rx="5" ry="5" style="stroke: rgb(73%,66%,83%); stroke-linecap: butt; stroke-width: 0.7; fill: rgb(93%,90%,98%); fill-rule: evenodd;"/>
+			<text x="148.875" y="74.5" style="font-family: Times-Bold; font-size: 10px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,149) scale(1,-1)">Split into chunks</text>
+			<text x="155.8352" y="62.5" style="font-family: Times-Roman; font-size: 8.4px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,125) scale(1,-1)">up to 1 MiB each</text>
+			<path d="M 244,71.5 L 248,71.5 Z" style="stroke: rgb(35%,25%,54%); stroke-linecap: butt; stroke-width: 1;"/>
+			<polygon points="252 71.5, 247 74.2, 247 68.8" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(35%,25%,54%); fill-rule: evenodd;"/>
+			<rect x="253" y="54" width="116" height="35" rx="5" ry="5" style="stroke: rgb(73%,66%,83%); stroke-linecap: butt; stroke-width: 0.7; fill: rgb(93%,90%,98%); fill-rule: evenodd;"/>
+			<text x="266.555" y="74.5" style="font-family: Times-Bold; font-size: 10px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,149) scale(1,-1)">Seal with AES-GCM</text>
+			<text x="260.4572" y="62.5" style="font-family: Times-Roman; font-size: 8.4px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,125) scale(1,-1)">nonce + header/position AAD</text>
+			<path d="M 370,71.5 L 374,71.5 Z" style="stroke: rgb(35%,25%,54%); stroke-linecap: butt; stroke-width: 1;"/>
+			<polygon points="378 71.5, 373 74.2, 373 68.8" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(35%,25%,54%); fill-rule: evenodd;"/>
+			<rect x="379" y="54" width="116" height="35" rx="5" ry="5" style="stroke: rgb(73%,66%,83%); stroke-linecap: butt; stroke-width: 0.7; fill: rgb(98%,97%,99%); fill-rule: evenodd;"/>
+			<text x="407.425" y="74.5" style="font-family: Times-Bold; font-size: 10px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,149) scale(1,-1)">Write archive</text>
+			<text x="390.779" y="62.5" style="font-family: Times-Roman; font-size: 8.4px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,125) scale(1,-1)">records + empty end record</text>
+			<text x="0" y="44" style="font-family: Times-Roman; font-size: 9px;fill: rgb(35%,25%,54%); stroke:none;" transform="translate(0,88) scale(1,-1)">Unpack: ML-KEM-768 decapsulation → same HKDF derivation</text>
+			<rect x="1" y="2" width="116" height="35" rx="5" ry="5" style="stroke: rgb(73%,66%,83%); stroke-linecap: butt; stroke-width: 0.7; fill: rgb(98%,97%,99%); fill-rule: evenodd;"/>
+			<text x="29.419999999999998" y="22.5" style="font-family: Times-Bold; font-size: 10px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,45) scale(1,-1)">Read framing</text>
+			<text x="27.508399999999998" y="10.5" style="font-family: Times-Roman; font-size: 8.4px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,21) scale(1,-1)">header and lengths</text>
+			<path d="M 118,19.5 L 122,19.5 Z" style="stroke: rgb(35%,25%,54%); stroke-linecap: butt; stroke-width: 1;"/>
+			<polygon points="126 19.5, 121 22.2, 121 16.8" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(35%,25%,54%); fill-rule: evenodd;"/>
+			<rect x="127" y="2" width="116" height="35" rx="5" ry="5" style="stroke: rgb(73%,66%,83%); stroke-linecap: butt; stroke-width: 0.7; fill: rgb(93%,90%,98%); fill-rule: evenodd;"/>
+			<text x="152.51" y="22.5" style="font-family: Times-Bold; font-size: 10px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,45) scale(1,-1)">Verify each tag</text>
+			<text x="141.026" y="10.5" style="font-family: Times-Roman; font-size: 8.4px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,21) scale(1,-1)">expected index and length</text>
+			<path d="M 244,19.5 L 248,19.5 Z" style="stroke: rgb(35%,25%,54%); stroke-linecap: butt; stroke-width: 1;"/>
+			<polygon points="252 19.5, 247 22.2, 247 16.8" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(35%,25%,54%); fill-rule: evenodd;"/>
+			<rect x="253" y="2" width="116" height="35" rx="5" ry="5" style="stroke: rgb(73%,66%,83%); stroke-linecap: butt; stroke-width: 0.7; fill: rgb(93%,90%,98%); fill-rule: evenodd;"/>
+			<text x="272.945" y="22.5" style="font-family: Times-Bold; font-size: 10px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,45) scale(1,-1)">Parse into staging</text>
+			<text x="272.276" y="10.5" style="font-family: Times-Roman; font-size: 8.4px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,21) scale(1,-1)">confined directory root</text>
+			<path d="M 370,19.5 L 374,19.5 Z" style="stroke: rgb(35%,25%,54%); stroke-linecap: butt; stroke-width: 1;"/>
+			<polygon points="378 19.5, 373 22.2, 373 16.8" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(35%,25%,54%); fill-rule: evenodd;"/>
+			<rect x="379" y="2" width="116" height="35" rx="5" ry="5" style="stroke: rgb(73%,66%,83%); stroke-linecap: butt; stroke-width: 0.7; fill: rgb(98%,97%,99%); fill-rule: evenodd;"/>
+			<text x="404.64" y="22.5" style="font-family: Times-Bold; font-size: 10px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,45) scale(1,-1)">Publish restore</text>
+			<text x="388.091" y="10.5" style="font-family: Times-Roman; font-size: 8.4px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,21) scale(1,-1)">verify inner end + outer EOF</text>
+		</g>
+	</g>
+</svg>

@@ -42,7 +42,7 @@ English UI previews of the chat workspace. The published v0.2.24 app uses the Th
 
 | Paper | Version | Formats |
 |---|---|---|
-| PSDX: An Encrypted Directory Snapshot Format | 1.0 | [PDF](paper/PSDX-White-Paper-v1.0.pdf) · [Markdown](paper/PSDX-White-Paper-v1.0.md) |
+| PSDX: An Encrypted Directory Snapshot Format | 1.1 | [PDF](paper/PSDX-White-Paper-v1.1.pdf) · [Markdown](paper/PSDX-White-Paper-v1.1.md) · [v1.0 archive](paper/PSDX-White-Paper-v1.0.pdf) |
 | Fireworks Full White Paper | 1.1 | [Markdown](paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md) |
 
 ## From idle machines to evidence

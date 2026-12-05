@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="504" height="82" preserveAspectRatio="xMinYMin meet" viewBox="0 0 504 82" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="504" height="82"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-82)" style="clip-path: url(#clip)">
+		<g transform="">
+			<text x="0" y="55" style="font-family: Times-Roman; font-size: 9px;fill: rgb(35%,25%,54%); stroke:none;" transform="translate(0,110) scale(1,-1)">Vault v1</text>
+			<rect x="112" y="43" width="142" height="30" rx="5" ry="5" style="stroke: rgb(73%,66%,83%); stroke-linecap: butt; stroke-width: 0.7; fill: rgb(98%,97%,99%); fill-rule: evenodd;"/>
+			<text x="129.465" y="61.0" style="font-family: Times-Bold; font-size: 10px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,122) scale(1,-1)">Magic + KEM ciphertext</text>
+			<text x="154.965" y="49.0" style="font-family: Times-Roman; font-size: 8.4px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,98) scale(1,-1)">14 + 1,088 bytes</text>
+			<rect x="256" y="43" width="122" height="30" rx="5" ry="5" style="stroke: rgb(73%,66%,83%); stroke-linecap: butt; stroke-width: 0.7; fill: rgb(98%,97%,99%); fill-rule: evenodd;"/>
+			<text x="286.04" y="61.0" style="font-family: Times-Bold; font-size: 10px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,122) scale(1,-1)">Data record(s)</text>
+			<text x="285.5966" y="49.0" style="font-family: Times-Roman; font-size: 8.4px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,98) scale(1,-1)">n || nonce || C || tag</text>
+			<rect x="380" y="43" width="122" height="30" rx="5" ry="5" style="stroke: rgb(73%,66%,83%); stroke-linecap: butt; stroke-width: 0.7; fill: rgb(98%,97%,99%); fill-rule: evenodd;"/>
+			<text x="386.15" y="61.0" style="font-family: Times-Bold; font-size: 10px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,122) scale(1,-1)">Authenticated terminator</text>
+			<text x="398.9664" y="49.0" style="font-family: Times-Roman; font-size: 8.4px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,98) scale(1,-1)">n = 0, then physical EOF</text>
+			<text x="0" y="16" style="font-family: Times-Roman; font-size: 9px;fill: rgb(35%,25%,54%); stroke:none;" transform="translate(0,32) scale(1,-1)">Encrypted payload</text>
+			<rect x="112" y="4" width="142" height="30" rx="5" ry="5" style="stroke: rgb(73%,66%,83%); stroke-linecap: butt; stroke-width: 0.7; fill: rgb(93%,90%,98%); fill-rule: evenodd;"/>
+			<text x="136.065" y="22.0" style="font-family: Times-Bold; font-size: 10px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,44) scale(1,-1)">Inner directory magic</text>
+			<text x="137.5014" y="10.0" style="font-family: Times-Roman; font-size: 8.4px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,20) scale(1,-1)">15 bytes, including version</text>
+			<rect x="256" y="4" width="122" height="30" rx="5" ry="5" style="stroke: rgb(73%,66%,83%); stroke-linecap: butt; stroke-width: 0.7; fill: rgb(93%,90%,98%); fill-rule: evenodd;"/>
+			<text x="272.71" y="22.0" style="font-family: Times-Bold; font-size: 10px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,44) scale(1,-1)">Directory/file entries</text>
+			<text x="275.4998" y="10.0" style="font-family: Times-Roman; font-size: 8.4px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,20) scale(1,-1)">header || path || file bytes</text>
+			<rect x="380" y="4" width="122" height="30" rx="5" ry="5" style="stroke: rgb(73%,66%,83%); stroke-linecap: butt; stroke-width: 0.7; fill: rgb(93%,90%,98%); fill-rule: evenodd;"/>
+			<text x="404.48" y="22.0" style="font-family: Times-Bold; font-size: 10px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,44) scale(1,-1)">Inner terminator</text>
+			<text x="398.5338" y="10.0" style="font-family: Times-Roman; font-size: 8.4px;fill: rgb(15%,14%,22%); stroke:none;" transform="translate(0,20) scale(1,-1)">0x00, then plaintext EOF</text>
+		</g>
+	</g>
+</svg>
