@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-12-07 02:18 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** ปรับหน้า Payment เป็นหน้าเลือกแพ็กเกจเครดิตที่รับ **Machine Binding Token ประจำเครื่อง** + คืน **Internet Pool Token** กลับเข้าแอป PASADHI Work เพื่อออนไลน์ทรัพยากรเข้าสู่ Internet Pool, และ **ปิดปุ่มซื้อเครดิตชั่วคราวในช่วงทดสอบฟรี (Free Beta)** ทั้งในแอปและบนหน้าเว็บจนกว่าจะแจ้งอัปเดต
+- **วิธีแก้ไข:**
+  - `app/work_gui.py`: เพิ่ม `BILLING_ENABLED = False` (เปิดได้ด้วย `PASADHI_BILLING_ENABLED=1` หรืออัปเดตรุ่นถัดไป), เพิ่ม `machine_binding()` ส่งเฉพาะ `device_id` (`psd_...`) และแฮช `machine_token` (`token_hash[:32]` ไม่เปิดเผย secret token จริง) ใน `payment_url()`, ปิดการเปิด URL จาก `/api/open-payment` ระหว่างช่วงทดสอบฟรี, และเพิ่ม `GET /api/credits-status` + `POST /api/pool-token` สำหรับบันทึก/ล้าง **Internet Pool Token** ลง `config.json`
+  - `app/work_ui/index.html`, `app/work_ui/work.js`, `app/work_ui/work.css`: เพิ่มแบนเนอร์ **ช่วงทดสอบ (Free Beta) · ใช้งานฟรีทั้งหมด**, แสดง `Device ID` + `Machine Binding Token` ประจำเครื่อง, ปิดการกดปุ่มซื้อเครดิตทั้งหมด (`disabled`), และเพิ่มฟอร์มวาง **Internet Pool Token** เพื่อออนไลน์ทรัพยากรเข้าสู่ Internet Pool
+  - `web/payment/payment-config.js`, `web/payment/index.html`, `web/payment/payment.js`, `web/payment/payment.css`: เพิ่ม `freeTestingMode: true` (ปิดปุ่มชำระเงินชั่วคราว), แสดงกล่อง `Device ID` + `Machine Binding Token` ที่ส่งมาจากแอป, ผูก `client_reference_id = <device_id>__<machine_token>__<orderRef>` เข้า Stripe Checkout, และเพิ่มกล่องแสดง **Internet Pool Token** (`?pool_token=...`) พร้อมปุ่มคัดลอกกลับไปวางในแอป
+  - `app/test_work.py`: เพิ่ม test ตรวจ `payment_url` พร้อม `device_id`/`machine_token`, ตรวจว่าไม่รั่ว secret token จริง, ตรวจ Free Beta lock (`billing_enabled=False`) และ `save_pool_token` validation
+- **วันเวลา:** 2026-12-07 02:18 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work.py app/test_core_runtime.py -v`: **22 passed in 6.06s**
+  - `node --check app/work_ui/work.js`, `web/payment/payment-config.js`, `web/payment/payment.js`: **OK**
+  - Push ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - อัปโหลดโฟลเดอร์ `web/payment/` ขึ้นโฮสติ้งที่ `https://campong.co.th/project/pasadhi/payment/` เพื่อไม่ให้ขึ้น 404 เมื่อพร้อมเปิดขายจริง (เปลี่ยน `freeTestingMode: false` + ใส่ 4 ลิงก์ `buy.stripe.com/...` และเปิด `BILLING_ENABLED = True` ในอัปเดตถัดไป)
+
+---
+
 ## 2026-12-07 02:11 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เชื่อมต่อ **Stripe Monthly Recurring Subscription** ทั้ง 4 แพ็กเกจ (`prod_VlGaS1DOQYQZ2G`, `prod_VlGb0QJ3ibquPl`, `prod_VlGdvc2x7541d1`, `prod_VlGh8rH7xwcYMS`) ลงในแอป PASADHI Work (`app/work_gui.py`, `app/work_ui/index.html`) และหน้าชำระเงิน `web/payment/` พร้อมรองรับ `https://buy.stripe.com/...` Payment Links แบบปลอดภัย
 - **วิธีแก้ไข:**

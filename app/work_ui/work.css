@@ -179,6 +179,11 @@ input.sr-only { width: 1px; padding: 0; }
 .credit-tier.featured { border-color: var(--brand); background: #f3ecfc; }
 .credit-price { font-size: 1.35rem; font-weight: 800; color: var(--brand); }
 .credit-tier small { color: var(--muted); flex: 1; }
+.free-beta-banner { border: 1.5px solid var(--brand); background: #f3ecfc; }
+.free-beta-banner strong { color: var(--brand); }
+.token-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.token-meta div { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: 10px; background: #ffffffc8; border: 1px solid var(--line); }
+.token-meta code { font-size: .8rem; word-break: break-all; color: var(--ink); }
 .create-group-card { border-color: var(--brand); background: #f8f4ff; }
 .group-form-grid { display: grid; grid-template-columns: 1.6fr 0.7fr; gap: 10px; }
 .lan-groups { display: grid; gap: 10px; }

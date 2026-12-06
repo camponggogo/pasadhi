@@ -29,6 +29,7 @@ if not LOGO.is_file():
 UPLOADS = {'.png', '.jpg', '.jpeg', '.webp', '.wav', '.mp3', '.m4a', '.flac', '.ogg', '.webm', '.json'}
 MAX_BODY = 20 * 1024 * 1024
 GLOBAL_CENTER_PAYMENT_URL = 'https://campong.co.th/project/pasadhi/payment'
+BILLING_ENABLED = os.environ.get('PASADHI_BILLING_ENABLED') == '1'
 STRIPE_SUBSCRIPTION_PLANS = {
     'starter': {'product_id': 'prod_VlGaS1DOQYQZ2G', 'thb': 300, 'credits': 300, 'interval': 'month'},
     'pro': {'product_id': 'prod_VlGb0QJ3ibquPl', 'thb': 1490, 'credits': 1640, 'interval': 'month'},
@@ -38,18 +39,25 @@ STRIPE_SUBSCRIPTION_PLANS = {
 PAYMENT_PLANS = {'', *STRIPE_SUBSCRIPTION_PLANS}
 
 
-def payment_url(plan=''):
+def payment_url(plan='', *, device_id='', machine_token=''):
     if plan is None:
         plan = ''
     if not isinstance(plan, str) or plan not in PAYMENT_PLANS:
         raise ValueError('แพ็กเกจเครดิตไม่ถูกต้อง')
+    params = []
     if plan:
-        product_id = STRIPE_SUBSCRIPTION_PLANS[plan]['product_id']
-        return (
-            f'{GLOBAL_CENTER_PAYMENT_URL}?plan={plan}&billing=monthly&method=stripe'
-            f'&product={product_id}&source=pasadhi-work&v={DESKTOP_VERSION}'
-        )
-    return f'{GLOBAL_CENTER_PAYMENT_URL}?billing=monthly&method=stripe&source=pasadhi-work&v={DESKTOP_VERSION}'
+        params.append(f'plan={plan}')
+        params.append(f'product={STRIPE_SUBSCRIPTION_PLANS[plan]["product_id"]}')
+    params.extend(('billing=monthly', 'method=stripe', 'source=pasadhi-work', f'v={DESKTOP_VERSION}'))
+    if device_id:
+        if not isinstance(device_id, str) or not re.fullmatch(r'psd_[a-f0-9]{16}', device_id):
+            raise ValueError('รหัสเครื่องไม่ถูกต้อง')
+        params.append(f'device={device_id}')
+    if machine_token:
+        if not isinstance(machine_token, str) or not re.fullmatch(r'[a-f0-9]{16,64}', machine_token):
+            raise ValueError('Machine Token ไม่ถูกต้อง')
+        params.append(f'machine_token={machine_token}')
+    return f'{GLOBAL_CENTER_PAYMENT_URL}?' + '&'.join(params)
 
 
 class Workspace:
@@ -164,6 +172,42 @@ class Workspace:
             identity._harden(Path(str(prefix) + '.private'))
             return 'สร้างกุญแจ PSDI แล้ว · สำรองกุญแจจากโฟลเดอร์ vault-keys ในการตั้งค่าของแอป'
         return 'บันทึก PSDI แล้ว' if mode == 'pack' else 'กู้คืนโฟลเดอร์ PSDI แล้ว'
+
+    def machine_binding(self):
+        ident = identity.load_or_create(self.config.parent)
+        # Non-secret cryptographic binding hash derived from this machine's private identity token.
+        return ident.device_id, identity.token_hash(ident)[:32]
+
+    def credits_status(self):
+        device_id, machine_token = self.machine_binding()
+        config, _ = self.read_settings()
+        pool_token = str(config.get('internet_pool_token') or '').strip()
+        masked = (pool_token[:8] + '••••' + pool_token[-4:]) if len(pool_token) >= 16 else ''
+        return {
+            'billing_enabled': BILLING_ENABLED,
+            'free_testing': not BILLING_ENABLED,
+            'device_id': device_id,
+            'machine_token': machine_token,
+            'pool_token_configured': bool(pool_token),
+            'pool_token_masked': masked,
+        }
+
+    def save_pool_token(self, token_value):
+        if token_value is None:
+            token_value = ''
+        if not isinstance(token_value, str):
+            raise ValueError('รูปแบบ Internet Pool Token ไม่ถูกต้อง')
+        cleaned = token_value.strip()
+        if cleaned and not re.fullmatch(r'[A-Za-z0-9._:-]{16,256}', cleaned):
+            raise ValueError('Internet Pool Token ต้องยาว 16–256 ตัวอักษร (ตัวอักษร ตัวเลข หรือ . _ : -)')
+        with self.config_lock:
+            config, _ = self.read_settings()
+            if cleaned:
+                config['internet_pool_token'] = cleaned
+            else:
+                config.pop('internet_pool_token', None)
+            self.write_config(config)
+        return self.credits_status()
 
     def fleet_group(self):
         return self.read_settings()[0].get('work_fleet_group', 'default')
@@ -560,7 +604,9 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.wfile.write(body)
             elif path == '/api/settings':
                 self.respond(200, {'share': state.read_settings()[1].to_dict(), 'version': DESKTOP_VERSION,
-                                   'presets': work_presets.EXTENSIONS})
+                                   'presets': work_presets.EXTENSIONS, 'credits': state.credits_status()})
+            elif path == '/api/credits-status':
+                self.respond(200, state.credits_status())
             elif path == '/api/ollama-models':
                 self.respond(200, {'models': shared_ai.installed_ollama_models()})
             elif path == '/api/vps-models':
@@ -651,10 +697,22 @@ class WorkRequest(BaseHTTPRequestHandler):
                 if result.get('restart'):
                     callback = getattr(self.server, 'on_quit', self.server.shutdown)
                     threading.Thread(target=callback, daemon=True).start()
+            elif self.path == '/api/pool-token':
+                self.respond(200, state.save_pool_token(payload.get('token', '')))
             elif self.path == '/api/open-payment':
-                target = payment_url(payload.get('plan', ''))
+                device_id, machine_token = state.machine_binding()
+                target = payment_url(payload.get('plan', ''), device_id=device_id, machine_token=machine_token)
+                if not BILLING_ENABLED:
+                    self.respond(200, {
+                        'ok': False,
+                        'disabled': True,
+                        'opened': False,
+                        'url': target,
+                        'message': 'ช่วงทดสอบเปิดให้ใช้งานฟรีทั้งหมด — ปิดปุ่มซื้อเครดิตชั่วคราวจนกว่าจะมีการแจ้งอัปเดต',
+                    })
+                    return
                 opened = webbrowser.open(target)
-                self.respond(200, {'ok': True, 'opened': bool(opened), 'url': target})
+                self.respond(200, {'ok': True, 'disabled': False, 'opened': bool(opened), 'url': target})
             elif self.path == '/api/review':
                 state.resolve_review(payload)
                 self.respond(200, {'ok': True})

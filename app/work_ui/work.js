@@ -1097,14 +1097,63 @@ function drawNeurons() {
   }
 }
 drawNeurons();
+function applyCreditsState(info) {
+  if (!info) return;
+  const enabled = info.billing_enabled === true;
+  if ($('billing-beta-banner')) $('billing-beta-banner').hidden = enabled;
+  if ($('machine-device-id')) $('machine-device-id').textContent = info.device_id || '-';
+  if ($('machine-binding-token')) $('machine-binding-token').textContent = info.machine_token || '-';
+  const labels = {
+    starter: 'สมัคร Starter (Stripe) ↗',
+    pro: 'สมัคร Pro (Stripe) ↗',
+    team: 'สมัคร Team (Stripe) ↗',
+    enterprise: 'สมัคร Enterprise (Stripe) ↗',
+    '': 'เปิดหน้าเลือกแพ็กเกจเครดิต (Stripe) ↗',
+  };
+  for (const button of document.querySelectorAll('.buy-credit-btn')) {
+    const plan = button.dataset.plan || '';
+    button.disabled = !enabled;
+    button.textContent = enabled ? (labels[plan] || labels[''])
+      : (plan ? 'ปิดชั่วคราว (ช่วงทดสอบฟรี)' : 'เปิดหน้าเลือกแพ็กเกจเครดิต (ปิดชั่วคราว · ช่วงทดสอบฟรี)');
+  }
+  if ($('pool-token-state')) {
+    $('pool-token-state').textContent = info.pool_token_configured
+      ? `ผูก Internet Pool Token แล้ว (${info.pool_token_masked}) · พร้อมเชื่อมต่อทรัพยากรออนไลน์เข้าสู่ Internet Pool`
+      : 'ยังไม่ได้ผูก Internet Pool Token · ช่วงทดสอบสามารถใช้งานบนเครื่องและ LAN ได้ฟรีทั้งหมด';
+  }
+}
 for (const button of document.querySelectorAll('.buy-credit-btn')) {
   button.addEventListener('click', handle(async () => {
     const plan = button.dataset.plan || '';
     const note = $('credits-status');
-    note.textContent = 'กำลังเปิดหน้าชำระเงิน campong.co.th/project/pasadhi/payment…';
+    note.textContent = 'กำลังเตรียมหน้าเลือกแพ็กเกจพร้อมผูก Machine Token…';
     const result = await api('open-payment', {plan});
-    note.textContent = 'เปิดหน้าชำระเงินแล้ว · ' + result.url;
+    if (result.disabled) {
+      note.textContent = result.message || 'ปิดการซื้อเครดิตชั่วคราวในช่วงทดสอบฟรี';
+      status('ช่วงทดสอบใช้งานฟรี · ปิดปุ่มซื้อเครดิตชั่วคราว');
+      return;
+    }
+    note.textContent = 'เปิดหน้าเลือกแพ็กเกจพร้อมรหัสประจำเครื่องแล้ว · ' + result.url;
     status('เปิดหน้าซื้อเครดิต Global Center แล้ว');
+  }));
+}
+if ($('pool-token-form')) {
+  $('pool-token-form').addEventListener('submit', handle(async event => {
+    event.preventDefault();
+    const val = $('pool-token-input').value.trim();
+    if (!val) throw new Error('กรุณาวาง Internet Pool Token ที่ได้รับหลังชำระเงิน');
+    const updated = await api('pool-token', {token: val});
+    $('pool-token-input').value = '';
+    applyCreditsState(updated);
+    status('บันทึก Internet Pool Token เรียบร้อยแล้ว');
+  }));
+}
+if ($('clear-pool-token')) {
+  $('clear-pool-token').addEventListener('click', handle(async () => {
+    const updated = await api('pool-token', {token: ''});
+    $('pool-token-input').value = '';
+    applyCreditsState(updated);
+    status('ล้าง Internet Pool Token แล้ว');
   }));
 }
 if (token) {
@@ -1113,6 +1162,7 @@ if (token) {
     presets = data.presets;
     $('version').textContent = 'v' + data.version;
     setShare(data.share);
+    applyCreditsState(data.credits);
     for (const preset of Object.keys(presets)) {
       $('preset').add(new Option(preset, preset));
       $('media-preset').add(new Option(preset, preset));

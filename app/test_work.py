@@ -129,12 +129,49 @@ def test_global_center_payment_url_allowlist():
         'enterprise': 'prod_VlGh8rH7xwcYMS',
     }
     for plan, prod_id in expected_products.items():
-        url = work_gui.payment_url(plan)
+        url = work_gui.payment_url(plan, device_id='psd_0123456789abcdef', machine_token='a' * 32)
         assert url.startswith('https://campong.co.th/project/pasadhi/payment?')
         assert f'plan={plan}' in url and f'product={prod_id}' in url and 'billing=monthly' in url
+        assert 'device=psd_0123456789abcdef' in url and f'machine_token={"a" * 32}' in url
     for bad in ('https://evil.example', 'pro&redirect=evil', '../admin', 123):
         with pytest.raises(ValueError):
             work_gui.payment_url(bad)
+    with pytest.raises(ValueError):
+        work_gui.payment_url('pro', device_id='bad&evil=1')
+    with pytest.raises(ValueError):
+        work_gui.payment_url('pro', machine_token='not-hex!')
+
+
+def test_workspace_machine_binding_and_pool_token_free_beta(tmp_path, monkeypatch):
+    from pasadhi.app import identity, work_groups, work_gui
+
+    monkeypatch.setattr(identity, 'config_dir', lambda: tmp_path)
+    ws = work_gui.Workspace(tmp_path / 'storage')
+    ws.broadcaster = work_groups.GroupBroadcaster(enable_mdns=False, enable_udp=False)
+    try:
+        info = ws.credits_status()
+        assert info['billing_enabled'] is False
+        assert info['free_testing'] is True
+        assert info['device_id'].startswith('psd_')
+        assert len(info['machine_token']) == 32
+        # Never expose raw private identity token in machine_token
+        raw_ident = identity.load_or_create(tmp_path)
+        assert info['machine_token'] != raw_ident.token
+        assert info['pool_token_configured'] is False
+
+        saved = ws.save_pool_token('pool_0123456789abcdef_live')
+        assert saved['pool_token_configured'] is True
+        assert saved['pool_token_masked'].startswith('pool_012')
+
+        with pytest.raises(ValueError):
+            ws.save_pool_token('short')
+        with pytest.raises(ValueError):
+            ws.save_pool_token('pool_<script>alert(1)</script>')
+
+        cleared = ws.save_pool_token('')
+        assert cleared['pool_token_configured'] is False
+    finally:
+        ws.close()
 
 
 def test_linux_gui_detection_raises_clean_runtime_error_without_display(monkeypatch):

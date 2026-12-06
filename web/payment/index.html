@@ -33,10 +33,32 @@
   <main class="wrap layout">
     <section class="main-col">
       <div class="hero-card">
-        <p class="eyebrow" data-i18n="eyebrow">PASADHI GLOBAL CENTER · CREDIT TOP-UP</p>
-        <h1 data-i18n="title">ซื้อเครดิตสำหรับเชื่อมต่อทรัพยากร Global Center</h1>
-        <p class="lead" data-i18n="lead">การใช้งานบนเครื่องของคุณ (Offline) และภายในเครือข่าย LAN ฟรีตลอดเวลา เติมเครดิตเฉพาะเมื่อต้องการเชื่อมต่อออกภายนอกเพื่อเรียกใช้กำลังประมวลผลและโมเดลจาก PASADHI Global Center</p>
+        <p class="eyebrow" data-i18n="eyebrow">PASADHI GLOBAL CENTER · SELECT CREDIT PACKAGE</p>
+        <h1 data-i18n="title">เลือกแพ็กเกจเครดิตและผูก Token ประจำเครื่อง</h1>
+        <p class="lead" data-i18n="lead">ส่งค่า Machine Token ประจำเครื่องมาจากแอป PASADHI Work เพื่อให้ระบบจดจำการชำระของเครื่องนี้โดยเฉพาะ เมื่อชำระเสร็จจะได้รับ <strong>Internet Pool Token</strong> กลับไปวางในแอปเพื่อออนไลน์ทรัพยากรรวมเข้าสู่ Internet Pool</p>
         <p class="source-chip" id="source-banner" hidden></p>
+        <div class="beta-lock-banner" id="beta-lock-banner">
+          <strong data-i18n="betaTitle">ช่วงทดสอบ (Free Beta) · ใช้งานฟรีทั้งหมด</strong>
+          <p data-i18n="betaDesc">ระบบปิดการกดปุ่มซื้อเครดิตชั่วคราวในช่วงทดสอบ เพื่อให้ทุกเครื่องใช้งานฟรีจนกว่าจะมีการแจ้งอัปเดตเวอร์ชันถัดไป</p>
+        </div>
+        <div class="machine-bind-box" id="machine-bind-box">
+          <div>
+            <small data-i18n="boundDeviceLabel">Device ID ประจำเครื่อง</small>
+            <code id="bound-device-id">ยังไม่พบ (เปิดจากแอป PASADHI Work เพื่อส่งอัตโนมัติ)</code>
+          </div>
+          <div>
+            <small data-i18n="boundTokenLabel">Machine Binding Token (ใช้จดจำการชำระของเครื่องนี้)</small>
+            <code id="bound-machine-token">-</code>
+          </div>
+        </div>
+        <div class="pool-return-box" id="pool-return-box" hidden>
+          <strong data-i18n="poolReturnTitle">Internet Pool Token สำหรับเครื่องนี้ (พร้อมนำกลับไปวางในแอป PASADHI Work)</strong>
+          <div class="pool-return-row">
+            <code id="returned-pool-token">-</code>
+            <button type="button" class="mini-btn" data-copy="returned-pool-token" data-i18n="copy">คัดลอก</button>
+          </div>
+          <small data-i18n="poolReturnHint">นำ Token นี้ไปวางในแอป PASADHI Work → ซื้อเครดิต → Internet Pool Token เพื่อออนไลน์ทรัพยากรเข้าสู่ Internet Pool</small>
+        </div>
       </div>
 
       <section class="panel" aria-labelledby="step1-title">
@@ -186,6 +208,8 @@
         <div class="summary-ref"><span>Order Ref</span><code id="summary-ref">-</code></div>
         <dl class="summary-list">
           <div><dt data-i18n="sumPlan">แพ็กเกจ</dt><dd id="sum-plan">Pro (รายเดือน)</dd></div>
+          <div><dt>Device ID</dt><dd><code id="sum-device">-</code></dd></div>
+          <div><dt>Machine Token</dt><dd><code id="sum-machine-token">-</code></dd></div>
           <div><dt>Stripe Product</dt><dd><code id="sum-stripe-product">prod_VlGb0QJ3ibquPl</code></dd></div>
           <div><dt data-i18n="sumCredits">เครดิตที่ได้รับ</dt><dd id="sum-credits" class="accent">1,640 Credits / เดือน</dd></div>
           <div><dt data-i18n="sumSubtotal">ยอดก่อนภาษี</dt><dd id="sum-subtotal">฿1,490.00</dd></div>

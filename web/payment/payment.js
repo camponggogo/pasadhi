@@ -2,6 +2,7 @@
 
 (() => {
   const cfg = Object.assign({
+    freeTestingMode: true,
     merchantName: 'PASADHI Global Center',
     promptPayId: '000-000-0000',
     promptPayQrImage: './qr-promptpay.png',
@@ -35,9 +36,15 @@
   const I18N = {
     th: {
       localFreeBadge: 'Local / LAN ฟรีเสมอ',
-      eyebrow: 'PASADHI GLOBAL CENTER · CREDIT TOP-UP',
-      title: 'ซื้อเครดิตสำหรับเชื่อมต่อทรัพยากร Global Center',
-      lead: 'การใช้งานบนเครื่องของคุณ (Offline) และภายในเครือข่าย LAN ฟรีตลอดเวลา เติมเครดิตเฉพาะเมื่อต้องการเชื่อมต่อออกภายนอกเพื่อเรียกใช้กำลังประมวลผลและโมเดลจาก PASADHI Global Center',
+      eyebrow: 'PASADHI GLOBAL CENTER · SELECT CREDIT PACKAGE',
+      title: 'เลือกแพ็กเกจเครดิตและผูก Token ประจำเครื่อง',
+      lead: 'ส่งค่า Machine Token ประจำเครื่องมาจากแอป PASADHI Work เพื่อให้ระบบจดจำการชำระของเครื่องนี้โดยเฉพาะ เมื่อชำระเสร็จจะได้รับ Internet Pool Token กลับไปวางในแอปเพื่อออนไลน์ทรัพยากรรวมเข้าสู่ Internet Pool',
+      betaTitle: 'ช่วงทดสอบ (Free Beta) · ใช้งานฟรีทั้งหมด',
+      betaDesc: 'ระบบปิดการกดปุ่มซื้อเครดิตชั่วคราวในช่วงทดสอบ เพื่อให้ทุกเครื่องใช้งานฟรีจนกว่าจะมีการแจ้งอัปเดตเวอร์ชันถัดไป',
+      boundDeviceLabel: 'Device ID ประจำเครื่อง',
+      boundTokenLabel: 'Machine Binding Token (ใช้จดจำการชำระของเครื่องนี้)',
+      poolReturnTitle: 'Internet Pool Token สำหรับเครื่องนี้ (นำกลับไปวางในแอป PASADHI Work)',
+      poolReturnHint: 'นำ Token นี้ไปวางในแอป PASADHI Work → ซื้อเครดิต → Internet Pool Token เพื่อออนไลน์ทรัพยากรเข้าสู่ Internet Pool',
       step1: 'เลือกแพ็กเกจเครดิต',
       recommended: 'แนะนำ · โบนัส +10%',
       starterDesc: 'เหมาะสำหรับทดลองเชื่อมต่อ Global Center และงาน burst ขนาดเล็ก',
@@ -87,9 +94,15 @@
     },
     en: {
       localFreeBadge: 'Local / LAN Always Free',
-      eyebrow: 'PASADHI GLOBAL CENTER · CREDIT TOP-UP',
-      title: 'Buy Credits for External Global Center Resources',
-      lead: 'Local offline and LAN pool usage is always free. Top up credits only when connecting externally to burst workloads onto PASADHI Global Center.',
+      eyebrow: 'PASADHI GLOBAL CENTER · SELECT CREDIT PACKAGE',
+      title: 'Select Credit Package & Bind Machine Token',
+      lead: 'PASADHI Work passes your per-machine binding token so payment is remembered for this exact computer. After checkout you receive an Internet Pool Token to connect online resources into the Internet Pool.',
+      betaTitle: 'Free Beta Testing — All Features Free',
+      betaDesc: 'Credit purchase buttons are temporarily disabled during Free Beta testing until the next release update.',
+      boundDeviceLabel: 'Bound Machine Device ID',
+      boundTokenLabel: 'Machine Binding Token (links payment to this machine)',
+      poolReturnTitle: 'Your Internet Pool Token (paste back into PASADHI Work)',
+      poolReturnHint: 'Paste this token in PASADHI Work -> Buy Credits -> Internet Pool Token to join the Internet Pool.',
       step1: 'Select a Credit Package',
       recommended: 'Recommended · +10% Bonus',
       starterDesc: 'Ideal for trying Global Center connectivity and small burst jobs.',
@@ -140,10 +153,13 @@
   };
 
   const $ = id => document.getElementById(id);
+  const freeTestingMode = cfg.freeTestingMode !== false;
   let lang = 'th';
   let activePlanKey = 'pro';
   let customThb = null;
-  let activeMethod = 'promptpay';
+  let activeMethod = 'card';
+  let boundDeviceId = '';
+  let boundMachineToken = '';
 
   function generateOrderRef() {
     const now = new Date();
@@ -203,13 +219,37 @@
 
   function syncStripeCheckoutButton(sel) {
     const gwBtn = $('gateway-checkout-btn');
+    const submitBtn = $('submit-btn');
     const hint = $('stripe-link-hint');
     const prodEl = $('stripe-product-id');
+    const betaBanner = $('beta-lock-banner');
+    if (betaBanner) betaBanner.hidden = !freeTestingMode;
     if (prodEl) prodEl.textContent = sel.stripeProduct || '-';
+    if (freeTestingMode) {
+      gwBtn.hidden = false;
+      gwBtn.disabled = true;
+      gwBtn.textContent = lang === 'th' ? 'ปิดการซื้อเครดิตชั่วคราว (ช่วงทดสอบฟรี)' : 'Purchases Paused (Free Beta Testing)';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = lang === 'th' ? 'ปิดการชำระเงินชั่วคราว (ช่วงทดสอบฟรี)' : 'Checkout Paused (Free Beta)';
+      }
+      if (hint) {
+        hint.textContent = lang === 'th'
+          ? 'ช่วงทดสอบเปิดให้ใช้งานฟรีทั้งหมด — ปุ่มซื้อเครดิตจะเปิดใช้งานอัตโนมัติหลังประกาศอัปเดต'
+          : 'Free Beta testing is active — credit purchases will open in an upcoming update.';
+      }
+      return;
+    }
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = I18N[lang].submitBtn;
+    }
     const directLink = validStripePaymentLink(sel.plan);
     const hasEndpoint = typeof cfg.gatewayCheckoutEndpoint === 'string' && cfg.gatewayCheckoutEndpoint.startsWith('https://');
     if (directLink || hasEndpoint) {
       gwBtn.hidden = false;
+      gwBtn.disabled = false;
+      gwBtn.textContent = I18N[lang].cardGo;
       if (hint) hint.textContent = '';
     } else {
       gwBtn.hidden = true;
@@ -230,6 +270,8 @@
     const total = sel.thb + vat;
     const perMonth = sel.interval === 'month' ? (lang === 'th' ? ' / เดือน' : ' / mo') : '';
     $('sum-plan').textContent = sel.label;
+    if ($('sum-device')) $('sum-device').textContent = boundDeviceId || $('device-id').value.trim() || '-';
+    if ($('sum-machine-token')) $('sum-machine-token').textContent = boundMachineToken || '-';
     const sumStripe = $('sum-stripe-product');
     if (sumStripe) sumStripe.textContent = sel.stripeProduct || '-';
     $('sum-credits').textContent = sel.credits.toLocaleString('en-US') + ' Credits' + perMonth;
@@ -272,7 +314,8 @@
       `Payment Method: ${activeMethod.toUpperCase()}`,
       `Buyer: ${$('buyer-name').value.trim() || '-'} (${$('buyer-email').value.trim() || '-'})`,
       `Phone: ${$('buyer-phone').value.trim() || '-'}`,
-      `Device/Group ID: ${$('device-id').value.trim() || '-'}`,
+      `Device/Group ID: ${boundDeviceId || $('device-id').value.trim() || '-'}`,
+      `Machine Binding Token: ${boundMachineToken || '-'}`,
       s.needVat ? `Tax Invoice: ${$('tax-name').value.trim()} | Tax ID: ${$('tax-id').value.trim()} | ${$('tax-address').value.trim()}` : 'Tax Invoice: No',
     ].join('\n');
   }
@@ -305,14 +348,26 @@
     qrImg.src = cfg.promptPayQrImage;
   }
 
+  function buildClientReferenceId() {
+    const dev = (boundDeviceId || $('device-id').value.trim() || '').replace(/[^A-Za-z0-9_-]/g, '');
+    const tok = (boundMachineToken || '').replace(/[^a-f0-9]/gi, '');
+    const joined = [dev, tok, orderRef].filter(Boolean).join('__');
+    return joined.slice(0, 180);
+  }
+
   // Handle Stripe Payment Link (https://buy.stripe.com/...) or hosted Checkout Session endpoint
   $('gateway-checkout-btn').addEventListener('click', () => {
+    if (freeTestingMode) {
+      setStatus(lang === 'th' ? 'ช่วงทดสอบเปิดให้ใช้งานฟรีทั้งหมด — ปิดการชำระเงินชั่วคราว' : 'Purchases are paused during Free Beta testing.', true);
+      return;
+    }
     const s = updateSummary();
     const email = $('buyer-email').value.trim();
+    const clientRef = buildClientReferenceId();
     const directLink = validStripePaymentLink(s.plan);
     if (directLink) {
       const target = new URL(directLink);
-      target.searchParams.set('client_reference_id', orderRef);
+      target.searchParams.set('client_reference_id', clientRef);
       if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         target.searchParams.set('prefilled_email', email);
       }
@@ -322,6 +377,9 @@
     if (typeof cfg.gatewayCheckoutEndpoint === 'string' && cfg.gatewayCheckoutEndpoint.startsWith('https://')) {
       const target = new URL(cfg.gatewayCheckoutEndpoint);
       target.searchParams.set('ref', orderRef);
+      target.searchParams.set('client_reference_id', clientRef);
+      if (boundDeviceId) target.searchParams.set('device', boundDeviceId);
+      if (boundMachineToken) target.searchParams.set('machine_token', boundMachineToken);
       target.searchParams.set('amount_thb', String(s.total));
       target.searchParams.set('plan', s.plan);
       target.searchParams.set('billing', s.interval || 'month');
@@ -332,33 +390,47 @@
     }
   });
 
-  // Safely read optional query params (?plan=pro&billing=monthly&method=stripe&product=prod_...&source=pasadhi-work&v=1.1.2)
+  function setActiveMethodTab(method) {
+    activeMethod = method;
+    document.querySelectorAll('.method-tab').forEach(t => {
+      const on = t.dataset.method === method;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    $('pane-promptpay').hidden = method !== 'promptpay';
+    $('pane-bank').hidden = method !== 'bank';
+    $('pane-card').hidden = method !== 'card';
+    $('slip-section').hidden = method === 'card';
+  }
+
+  // Safely read optional query params (?plan=pro&billing=monthly&method=stripe&device=psd_...&machine_token=...&pool_token=...)
   const params = new URLSearchParams(window.location.search);
   const urlPlan = params.get('plan');
   if (urlPlan && Object.prototype.hasOwnProperty.call(PLANS, urlPlan)) {
     selectPlan(urlPlan);
   }
-  if (params.get('method') === 'stripe' || params.get('method') === 'card') {
-    activeMethod = 'card';
-    document.querySelectorAll('.method-tab').forEach(t => {
-      const on = t.dataset.method === 'card';
-      t.classList.toggle('active', on);
-      t.setAttribute('aria-selected', on ? 'true' : 'false');
-    });
-    $('pane-promptpay').hidden = true;
-    $('pane-bank').hidden = true;
-    $('pane-card').hidden = false;
-    $('slip-section').hidden = true;
-  }
   const urlDevice = params.get('device');
   if (urlDevice && /^[A-Za-z0-9._-]{1,64}$/.test(urlDevice)) {
+    boundDeviceId = urlDevice;
     $('device-id').value = urlDevice;
+    if ($('bound-device-id')) $('bound-device-id').textContent = urlDevice;
   }
+  const urlMachineToken = params.get('machine_token');
+  if (urlMachineToken && /^[a-f0-9]{16,64}$/i.test(urlMachineToken)) {
+    boundMachineToken = urlMachineToken.toLowerCase();
+    if ($('bound-machine-token')) $('bound-machine-token').textContent = boundMachineToken;
+  }
+  const urlPoolToken = params.get('pool_token');
+  if (urlPoolToken && /^[A-Za-z0-9._:-]{16,256}$/.test(urlPoolToken)) {
+    if ($('returned-pool-token')) $('returned-pool-token').textContent = urlPoolToken;
+    if ($('pool-return-box')) $('pool-return-box').hidden = false;
+  }
+  setActiveMethodTab(params.get('method') === 'promptpay' ? 'promptpay' : params.get('method') === 'bank' ? 'bank' : 'card');
   const urlSource = params.get('source');
   const urlVersion = params.get('v');
   if (urlSource === 'pasadhi-work') {
     const verText = urlVersion && /^[0-9.]{1,16}$/.test(urlVersion) ? ` v${urlVersion}` : '';
-    $('source-banner').textContent = `Connected from PASADHI Work${verText}`;
+    $('source-banner').textContent = `Connected from PASADHI Work${verText}` + (boundDeviceId ? ` · ${boundDeviceId}` : '');
     $('source-banner').hidden = false;
   }
 
@@ -442,6 +514,10 @@
 
   $('payment-form').addEventListener('submit', async event => {
     event.preventDefault();
+    if (freeTestingMode) {
+      setStatus(lang === 'th' ? 'ช่วงทดสอบเปิดให้ใช้งานฟรีทั้งหมด — ปิดการชำระเงินชั่วคราวจนกว่าจะมีการแจ้งอัปเดต' : 'Purchases are paused during Free Beta testing.', true);
+      return;
+    }
     const email = $('buyer-email').value.trim();
     const name = $('buyer-name').value.trim();
     const phone = $('buyer-phone').value.trim();

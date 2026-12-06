@@ -8,6 +8,8 @@
  * - Only public merchant display info and HTTPS server endpoints belong here.
  */
 window.PASADHI_PAYMENT_CONFIG = {
+  // Set to false when ready to open live credit purchases after Free Beta testing.
+  freeTestingMode: true,
   merchantName: 'PASADHI Global Center (กรอกชื่อบัญชี / บริษัทก่อนอัปโหลด)',
   promptPayId: '000-000-0000',
   promptPayQrImage: './qr-promptpay.png',
