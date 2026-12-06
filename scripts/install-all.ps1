@@ -283,18 +283,36 @@ function Find-CppCompiler {
     return $null
 }
 
-function Ensure-CppCompiler([string]$Arch) {
-    $cxx = Find-CppCompiler
-    if ($cxx) {
-        Write-Host "  [ok] C++20 compiler ready ($cxx)" -ForegroundColor Green
-        return $cxx
+function Find-MsvcLinker {
+    if (Get-Command link.exe -ErrorAction SilentlyContinue) { return $true }
+    $vswhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
+    if (Test-Path $vswhere) {
+        $r = Invoke-NativeQuiet $vswhere @('-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath')
+        if ($r.ExitCode -eq 0 -and $r.Output) { return $true }
     }
+    return $false
+}
+
+function Select-RustTriple([string]$Arch) {
+    Refresh-SessionPath
+    $cpu = if ($Arch -eq 'arm64') { 'aarch64' } else { 'x86_64' }
+    if (Get-Command "$cpu-w64-mingw32-clang" -ErrorAction SilentlyContinue) {
+        return "$cpu-pc-windows-gnullvm"
+    }
+    if (Find-MsvcLinker) {
+        return "$cpu-pc-windows-msvc"
+    }
+    if (Get-Command 'gcc' -ErrorAction SilentlyContinue) {
+        return "$cpu-pc-windows-gnu"
+    }
+    return "$cpu-pc-windows-gnullvm"
+}
+
+function Ensure-LlvmMinGW([string]$Arch) {
+    $cpu = if ($Arch -eq 'arm64') { 'aarch64' } else { 'x86_64' }
+    if (Get-Command "$cpu-w64-mingw32-clang" -ErrorAction SilentlyContinue) { return }
     if (Try-WingetInstall 'MartinStorsjo.LLVM-MinGW.UCRT' 'LLVM-MinGW UCRT (C++20 + lld)') {
-        $cxx = Find-CppCompiler
-        if ($cxx) {
-            Write-Host "  [ok] C++20 compiler ready ($cxx)" -ForegroundColor Green
-            return $cxx
-        }
+        if (Get-Command "$cpu-w64-mingw32-clang" -ErrorAction SilentlyContinue) { return }
     }
     Write-Host "  [fallback] Downloading official LLVM-MinGW UCRT zip (zero-admin, no Visual Studio)..." -ForegroundColor Yellow
     $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/mstorsjo/llvm-mingw/releases/latest' -Headers @{'User-Agent'='PASADHI-Installer'}
@@ -307,6 +325,16 @@ function Ensure-CppCompiler([string]$Arch) {
     if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
     Expand-Archive -Path $zip -DestinationPath $dest -Force
     Remove-Item -Force $zip -ErrorAction SilentlyContinue
+    Refresh-SessionPath
+}
+
+function Ensure-CppCompiler([string]$Arch) {
+    $cxx = Find-CppCompiler
+    if ($cxx) {
+        Write-Host "  [ok] C++20 compiler ready ($cxx)" -ForegroundColor Green
+        return $cxx
+    }
+    Ensure-LlvmMinGW $Arch
     $cxx = Find-CppCompiler
     if (-not $cxx) { throw 'LLVM-MinGW extracted but clang++.exe was not found.' }
     Write-Host "  [ok] Portable LLVM-MinGW ready ($cxx)" -ForegroundColor Green
@@ -355,7 +383,6 @@ function Check-WebView2 {
 }
 
 $arch = if ($env:PROCESSOR_ARCHITECTURE -match 'ARM64') { 'arm64' } else { 'amd64' }
-$rustTriple = if ($arch -eq 'arm64') { 'aarch64-pc-windows-gnullvm' } else { 'x86_64-pc-windows-gnullvm' }
 
 Write-Host "==================================================================" -ForegroundColor Magenta
 Write-Host "  PASADHI v1.1.1 Full-Stack Installer (Windows / $arch)" -ForegroundColor Magenta
@@ -370,6 +397,9 @@ $pyExe = Ensure-Python $arch
 Ensure-Go $arch
 $cxx = Ensure-CppCompiler $arch
 Check-WebView2
+
+$rustTriple = Select-RustTriple $arch
+if ($rustTriple -match 'gnullvm') { Ensure-LlvmMinGW $arch }
 
 if ($WithDocker) {
     if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {

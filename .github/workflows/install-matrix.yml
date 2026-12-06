@@ -16,25 +16,28 @@ jobs:
         include:
           - label: "Ubuntu 24.04 LTS"
             image: "ubuntu:24.04"
-            bootstrap: ""
+            bootstrap: "true"
           - label: "Ubuntu 22.04 LTS"
             image: "ubuntu:22.04"
-            bootstrap: ""
+            bootstrap: "true"
           - label: "Debian 12 Bookworm"
             image: "debian:12"
-            bootstrap: ""
+            bootstrap: "true"
           - label: "Debian 11 Bullseye"
             image: "debian:11"
-            bootstrap: ""
+            bootstrap: "true"
           - label: "Fedora 41"
             image: "fedora:41"
-            bootstrap: ""
+            bootstrap: "true"
           - label: "Arch Linux (CachyOS family)"
             image: "archlinux:latest"
-            bootstrap: ""
+            bootstrap: "true"
           - label: "Rocky Linux 9 (RHEL 9 family)"
             image: "rockylinux:9"
-            bootstrap: ""
+            bootstrap: "true"
+          - label: "openSUSE Leap 15.6"
+            image: "opensuse/leap:15.6"
+            bootstrap: "true"
           - label: "Alpine 3.21 (musl)"
             image: "alpine:3.21"
             bootstrap: "apk add --no-cache bash"
@@ -49,7 +52,7 @@ jobs:
             -e PASADHI_REF="main" \
             "${{ matrix.image }}" \
             sh -ec '
-              if [ -n "${{ matrix.bootstrap }}" ]; then ${{ matrix.bootstrap }}; fi
+              ${{ matrix.bootstrap }}
               bash /tmp/install-all.sh
               echo "=== ENVIRONMENT SUMMARY (${{ matrix.label }}) ==="
               grep -E "^(PRETTY_NAME|VERSION_ID)=" /etc/os-release || true
@@ -66,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-15]
+        os: [macos-15]
     steps:
       - uses: actions/checkout@v4
       - name: Run scripts/install-all.sh on ${{ matrix.os }}
