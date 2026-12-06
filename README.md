@@ -2,13 +2,18 @@
 
 # PASADHI · ปัสสัทธิ
 
-**Hackathon gallery.** PASADHI is listed in the [Meta Global AI Developer Hackathon Gallery](https://cerebralvalley.ai/e/meta-ai-developer-hackathon/hackathon/gallery/152).
-
 **A virtual distributed machine for old hardware.** PASADHI turns a room of ageing PCs into one addressable
 compute surface — polyglot, hybrid number-system, post-quantum encrypted, and honest about what each generation of CPU can actually do.
 
-> Status: **v1.1.0 Hybrid Number-System Core** — [Latest Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.0).
-> Native engines (`core/rust`, `core/cpp`, `transport/pqc`) build with zero third-party dependencies and pass full unit/security verification.
+> **Latest:** **v1.1.0 Hybrid Number-System Core** — [Download Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.0) · [v1.1 White Paper (PDF)](paper/PASADHI-v1.1-White-Paper.pdf) · [Meta Global AI Developer Hackathon Gallery](https://cerebralvalley.ai/e/meta-ai-developer-hackathon/hackathon/gallery/152)
+
+### Why PASADHI? Key Strengths
+
+- **Runs AI & Compute on Ageing Hardware (Zero Cloud / Zero GPU Required):** Turns everyday office PCs (2–8 GB RAM, SSE2/AVX2 CPUs) into a shared local pool. Balanced Ternary (`Trit`) kernels cut weight RAM by **4×–5× vs INT8** (fitting 3–8 MB legacy L3 caches) and reach **119.7 GOPS** (**5.3× faster than AVX2 INT8**, **75× faster than FP32**).
+- **Hybrid Number-System & Polyglot Native Core (Zero Third-Party Native Deps):** Uses the best language and number system per layer — **Rust** (`std`-only) with **Fixed-Point Sexagesimal (`60^4`)** for exact zero-drift scheduling across `2–60` workers (**3.1×–3.6× faster than `f64`**) + **512-trit POPCNT** recall; **C++20** for `f32`/`int8`/`Trit` math; **Tuned Go (`GOGC=50`)** for Coordinator/PQC (**−23.6% RAM**, lowest **673 ms p95**); and **Python + WebView2** for desktop UX.
+- **Post-Quantum Security & True Offline Privacy:** Fresh **TLS 1.3 `X25519MLKEM768`** mutual TLS, optional per-hop **ML-KEM-768 + HKDF-SHA-256 + AES-256-GCM** envelopes, `.psdi` encrypted snapshots, and opt-in **RAM-only encrypted private chat memory** (zero plaintext temp files, workspace file tools disabled).
+- **Ready-to-Use Offline Thai & Global AI (20 Models):** Hardened `--network none` Docker/Ollama VPS shipping **8 verified Thai LLM entries** (**OpenThaiGPT, Typhoon, Pathumma, ThaiLLM, THaLLE**) alongside Qwen3, Gemma 3, DeepSeek R1, Llama 3.2, Phi-4 Mini, Mistral, and `gpt-oss:20b`.
+- **Evidence-Led, Auditable & Open Core (MIT):** Zero external native crates/libraries (`core/rust`, `core/cpp`, `transport/pqc` all pass unit & CISA KEV checks), zero telemetry, and every architectural choice backed by reproducible benchmarks and published white papers.
 
 ---
 

@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-12-06 12:35 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เพิ่มส่วนสรุปจุดแข็งและจุดขายหลัก (`Why PASADHI? Key Strengths`) ใต้โลโก้และชื่อโปรเจคบนสุดของ `README.md` และ push ขึ้น GitHub `main`
+- **วิธีแก้ไข:**
+  - ปรับหัวเรื่องบนสุดของ `README.md` ให้กระชับ (คงลิงก์ Latest Release `v1.1.0`, v1.1 White Paper PDF และ Meta Global AI Developer Hackathon Gallery ในแถบเดียว) และเพิ่มหัวข้อ `Why PASADHI? Key Strengths` 5 ข้อสรุปจุดขายหลักที่อ้างอิงตัวเลขจริงจากระบบ `v1.1.0`: (1) รันบนเครื่องเก่าได้จริง/ประหยัด RAM 4×–5× และ 119.7 GOPS ด้วย Trit, (2) Hybrid Number-System + Polyglot Native Core ไร้ 3rd-party native deps (Rust Sexagesimal `60^4` + Trit POPCNT, C++20, Go `GOGC=50`, Python/WebView2), (3) Post-Quantum Security + RAM-only encrypted private chat memory, (4) Offline Thai & Global AI 20 โมเดล (OpenThaiGPT, Typhoon, Pathumma, ThaiLLM, THaLLE), (5) Evidence-Led & Open Core (MIT)
+  - ไม่มีการแก้ไขซอร์สโค้ดหรือ dependencies (การตรวจสอบ CVE/CISA KEV สำหรับ `v1.1.0` เสร็จสมบูรณ์แล้ว)
+- **วันเวลา:** 2026-12-06 12:35 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - ตรวจความถูกต้องของตารางดาวน์โหลดใน `README.md` ด้วย `python scripts/prepare_website_release.py --check` และ push ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้างสำหรับเอกสารหน้าแรก
+
+---
+
 ## 2026-12-06 12:25 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** บิลด์แพ็กเกจ `v1.1.0` ครบทุกแพลตฟอร์มและดำเนินการ `/full-push-github` (merge `gBrnach` → `main`, tag `v1.1.0`, และ GitHub Release `v1.1.0`)
 - **วิธีแก้ไข:**
