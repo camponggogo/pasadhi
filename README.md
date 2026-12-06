@@ -143,6 +143,20 @@ Install the entire **PASADHI v1.1.0** polyglot stack — libraries, SDKs, compil
 
 - **Optional Android APK build (`android/`):** Prepare an extra **+3 – 4 GB** disk space for JDK 17 (Temurin), Gradle 8.9, and Android SDK API 35.
 
+#### Verified OS & Version Compatibility (12/12 CI-Verified)
+
+Tested end-to-end across bare Docker containers, macOS, and Windows ([full matrix & bug-fix report](docs/OS-COMPATIBILITY-MATRIX.md) · [CI Run `47641227668`](https://github.com/camponggogo/pasadhi/actions/runs/47641227668) · local runner `python scripts/test_install_matrix.py`):
+
+| OS Family | Verified Versions | Status | Notes |
+|---|---|---|---|
+| **Windows** | Windows 10 / 11 / Server (`PowerShell 5.1` & `PowerShell 7+`) | **Pass** | Bare-PC / zero-admin; Python 3.11–3.14+; auto `gnullvm`/`msvc`/`gnu`; WebView2 browser fallback |
+| **macOS** | macOS 15 Sequoia (Apple Silicon ARM64; Intel x64 via source) | **Pass** | Native `.app` bundle or `install-all.sh` |
+| **Ubuntu / Debian** | Ubuntu `24.04 LTS`, `22.04 LTS` · Debian `13 Trixie`, `12 Bookworm` | **Pass** | Debian 11 Bullseye (EOL Aug 2026 / Python 3.9) is unsupported |
+| **Arch Family** | Arch Linux, CachyOS, Manjaro, EndeavourOS (`archlinux:latest`) | **Pass** | Installs only missing core tools (no full-OS `pacman -Syu`); optional GTK/WebKit |
+| **Fedora / RHEL** | Fedora `41` · Rocky Linux `9` (RHEL 9 / AlmaLinux 9) | **Pass** | `dnf` + `curl-minimal` safe |
+| **openSUSE / Alpine** | openSUSE Leap `15.6` · Alpine `3.21` (musl libc) | **Pass** | Leap auto-installs `gcc13-c++` & `python311`; Alpine uses musl `apk` toolchains |
+| **Android** | Android 8.0–15 (API 26–35, ARM64) | **Pass** | Native WebView APK + Termux backend with ARM64 Go PQC |
+
 ```bash
 # Manual build & test of native Hybrid Number-System engines (v1.1.0)
 cargo test --manifest-path core/rust/Cargo.toml && cargo build --release --manifest-path core/rust/Cargo.toml

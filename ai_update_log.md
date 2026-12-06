@@ -4,6 +4,26 @@
 
 ---
 
+## 2026-12-06 18:03 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** สร้างชุดจำลองทดสอบติดตั้งข้าม OS (Docker 9 Linux distros + macOS 15 + Windows PS 5.1/7), แก้ไขบั๊กจริงทุกจุดจนผ่านครบ **12/12 สภาพแวดล้อม (100% ALL GREEN)**, จัดทำตาราง OS Compatibility (`docs/OS-COMPATIBILITY-MATRIX.md` + `README.md`) และ push ขึ้น GitHub `main`
+- **วิธีแก้ไข:**
+  - สร้าง workflow `.github/workflows/install-matrix.yml` และสคริปต์รัน Docker บนเครื่อง `scripts/test_install_matrix.py` ทดสอบ `scripts/install-all.sh` และ `scripts/install-all.ps1` บนสภาพแวดล้อมจริง 12 เป้าหมาย
+  - แก้ไขบั๊กจริงที่พบจากการทดสอบ 4 รอบจนผ่านครบทุก OS:
+    1. **Windows Rust Linker Auto-Select (`Select-RustTriple`):** เลือก `gnullvm` / `msvc` / `gnu` ตรงกับ linker ที่มีจริงในเครื่อง (แก้ `linker x86_64-w64-mingw32-clang not found`)
+    2. **Ubuntu 22.04 LTS (Git 2.34):** เพิ่ม `--cone` ใน `sparse-checkout` และเปลี่ยน `pasadhi_run.py` เป็น `types.ModuleType('pasadhi')` ไม่พึ่งไฟล์ว่าง `__init__.py`
+    3. **openSUSE Leap 15.6:** ติดตั้ง `gcc13-c++` + `python311` และให้ `install-all.sh` เลือก `g++-14/13/12` และ `python3.12/3.13/3.11` ก่อนค่าเริ่มต้นรุ่นเก่า
+    4. **Alpine 3.21 / Rocky Linux 9 / Debian / Arch / CachyOS:** เพิ่ม `apk` (musl), `zypper`, `DEBIAN_FRONTEND=noninteractive`, เช็ก `curl` ก่อน `dnf install`, และยกเลิก `pacman -Syu`
+  - จัดทำเอกสารตารางความเข้ากันได้ฉบับเต็ม `docs/OS-COMPATIBILITY-MATRIX.md` (ระบุครบทั้ง 12 OS ที่ผ่าน + Android + ข้อจำกัด Debian 11 EOL) และเพิ่มตารางสรุปใน `README.md`
+- **วันเวลา:** 2026-12-06 18:03 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - GitHub Actions `install-matrix` run **`47641227668`**: **12 / 12 PASSED (100% GREEN)** — Windows PS 5.1 (2m18s), Windows PS 7 (2m49s), macOS 15 (2m04s), Ubuntu 24.04 (3m03s), Ubuntu 22.04 (2m24s), Debian 13 (3m08s), Debian 12 (2m23s), Arch/CachyOS (2m28s), Fedora 41 (3m27s), Rocky Linux 9 (2m31s), openSUSE Leap 15.6 (3m50s), Alpine 3.21 (2m14s)
+  - `python scripts/prepare_website_release.py --check`: `Verified 26 download versions, download tables and latest v1.1.1.`
+  - Push ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้างสำหรับตัวติดตั้งและตารางความเข้ากันได้
+
+---
+
 ## 2026-12-06 17:38 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** แก้บั๊กฟังก์ชัน `Invoke-Native` ใน `scripts/install-all.ps1` ที่ PowerShell ดึง stdout ของ `pip` เข้าไปรวมกับค่า return จนทำให้ `if ((Invoke-Native ...) -ne 0)` มองว่า `pip install` ล้มเหลวทั้งที่ exit code เป็น 0
 - **วิธีแก้ไข:**
