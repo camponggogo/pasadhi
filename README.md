@@ -330,7 +330,7 @@ the half that matters for compute: **the kernel, the pipeline and the scheduler*
 
 ## Pitch presentation
 
-[Web presentation](https://campong.online/projects/pasadhi/pitch/) · [PowerPoint](web/download/PASADHI-pitch-2026.pptx) · [Funding assumptions](web/pitch/funding-plan.md) · [Landing page](https://campong.online/projects/pasadhi/).
+[Web presentation](https://campong.co.th/projects/pasadhi/pitch/) · [PowerPoint](web/download/PASADHI-pitch-2026.pptx) · [Funding assumptions](web/pitch/funding-plan.md) · [Landing page](https://campong.co.th/projects/pasadhi/).
 
 14 investor slides plus 10 research and financial appendix slides. Proposed $750,000 raise for a 24-month cash runway, with initial product and pilot gates in five months. Customer and revenue targets are hypotheses.
 
@@ -395,7 +395,7 @@ any spare card is worth more than buying another one.
 ## Research timeline
 
 Newest first. Every entry names the number that came out of it; the full evidence is the
-[full paper](https://campong.online/projects/pasadhi/download/PASADHI-full-paper.pdf).
+[full paper](https://campong.co.th/projects/pasadhi/download/PASADHI-full-paper.pdf).
 
 | Date | Milestone | The number |
 |---|---|---|

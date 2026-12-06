@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-12-06 15:59 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เปลี่ยนลิงก์ URL เว็บไซต์ทั้งหมดจาก `campong.online` เป็น `campong.co.th` ทั้งในโค้ด/เอกสาร/Landing Pages/Payment/Pitch, เอกสาร NIA และหน้า About ของ GitHub Repository
+- **วิธีแก้ไข:**
+  - แทนที่ลิงก์เว็บ `campong.online` → `campong.co.th` ครบทุกจุดใน `README.md`, `web/index.html`, `web/th/index.html`, `web/payment/index.html`, `web/pitch/index.html`, `scripts/build_web_pitch.py`, `scripts/check_live_pitch.py` และ `docs/nia/01-NIA-Open-Innovation-Proposal-PASADHI.md` (พร้อมสร้าง `.docx` ใหม่ด้วย `scripts/build_nia_docs.py`)
+  - อัปเดต GitHub Repository About `homepage` เป็น `https://campong.co.th/projects/pasadhi/` ด้วย `gh repo edit`
+  - คงประวัติเดิมใน `ai_update_log.md` และคง Android/macOS reverse-DNS bundle id (`online.campong.pasadhi`) ไว้เพื่อไม่ให้กระทบการอัปเกรดแอป
+- **วันเวลา:** 2026-12-06 15:59 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `git grep "campong\.online"` เหลือ 0 จุดนอกประวัติเดิมของ `ai_update_log.md`, ผ่าน `python scripts/prepare_website_release.py --check`, และ push ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง
+
+---
+
 ## 2026-12-06 15:57 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** ปรับ Landing Page (`web/index.html`, `web/th/index.html`) และตัวสร้างตารางดาวน์โหลด (`scripts/prepare_website_release.py`) ให้เป็น HTML5 + CSS + Vanilla JS ล้วนพร้อมอัปโหลดขึ้น Web Hosting ธรรมดา โดยทุกลิงก์ดาวน์โหลดชี้ตรงไปที่ GitHub ทั้งหมด
 - **วิธีแก้ไข:**

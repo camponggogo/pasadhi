@@ -3,7 +3,7 @@ import hashlib,json
 from pathlib import Path
 from urllib.request import urlopen,Request
 root=Path(__file__).resolve().parents[1]
-base='https://campong.online/projects/pasadhi/'
+base='https://campong.co.th/projects/pasadhi/'
 for name,needle in [('','prototype-status'),('pitch/','24-month'),('theme.css','prototype-status'),('motion.js','pasadhi-motion')]:
     with urlopen(base+name,timeout=30) as r:
         body=r.read().decode('utf-8');assert r.status==200 and needle in body
