@@ -585,7 +585,7 @@ class WorkRequest(BaseHTTPRequestHandler):
                     shutil.copyfileobj(stream, self.wfile)
             else:
                 self.respond(404, {'error': 'Not found'})
-        except (ValueError, OSError, KeyError, TypeError) as error:
+        except (ValueError, OSError, KeyError, TypeError, RuntimeError) as error:
             self.respond(400, {'error': str(error)})
 
     def do_POST(self):

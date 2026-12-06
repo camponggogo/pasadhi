@@ -140,8 +140,8 @@ fn evaluate_budget(
     has_gpu: bool,
     paused: bool,
 ) -> Result<BudgetReport, &'static str> {
-    if cpu_pct > 90 || ram_pct > 80 || vram_pct > 90 {
-        return Err("share percentage exceeds safety cap (cpu<=90, ram<=80, vram<=90)");
+    if cpu_pct > 90 || ram_pct > 80 || vram_pct > 100 {
+        return Err("share percentage exceeds safety cap (cpu<=90, ram<=80, vram<=100)");
     }
     if cores == 0 || cores > 1024 || !ram_gib.is_finite() || ram_gib <= 0.0 || ram_gib > 16384.0 {
         return Err("invalid host hardware capacity");

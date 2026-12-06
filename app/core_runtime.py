@@ -128,33 +128,42 @@ def format_sexa(ticks):
 
 
 def evaluate_budget(cpu_pct, ram_pct, vram_pct, cores, ram_gib, has_gpu=False, paused=False):
+    cpu_c = max(0, min(90, int(cpu_pct)))
+    ram_c = max(0, min(80, int(ram_pct)))
+    vram_c = max(0, min(100, int(vram_pct)))
+    cores_c = max(1, min(1024, int(cores or 1)))
+    ram_gib_c = max(0.25, min(16384.0, float(ram_gib or 1.0)))
     binary = core_binary()
     if binary:
-        return _run_json(
-            binary,
-            (
-                'budget',
-                '--cpu-pct', int(cpu_pct),
-                '--ram-pct', int(ram_pct),
-                '--vram-pct', int(vram_pct),
-                '--cores', max(1, int(cores)),
-                '--ram-gib', f'{float(ram_gib):.3f}',
-                '--has-gpu', '1' if has_gpu else '0',
-                '--paused', '1' if paused else '0',
-            ),
-            timeout=5,
-        )
-    admitted = (not paused) and (0 < cpu_pct <= 90) and (0 < ram_pct <= 80)
+        try:
+            return _run_json(
+                binary,
+                (
+                    'budget',
+                    '--cpu-pct', cpu_c,
+                    '--ram-pct', ram_c,
+                    '--vram-pct', vram_c,
+                    '--cores', cores_c,
+                    '--ram-gib', f'{ram_gib_c:.3f}',
+                    '--has-gpu', '1' if has_gpu else '0',
+                    '--paused', '1' if paused else '0',
+                ),
+                timeout=5,
+            )
+        except (RuntimeError, OSError, ValueError):
+            # Older compiled pasadhi-core binaries capped --vram-pct at 90; fall back seamlessly.
+            pass
+    admitted = (not paused) and (0 < cpu_c <= 90) and (0 < ram_c <= 80)
     cpu_w, gpu_w, ram_w = (0.566, 0.422, 0.004) if has_gpu else (0.980, 0.0, 0.004)
     cw_m, gw_m, rw_m = (566, 422, 4) if has_gpu else (980, 0, 4)
-    ticks = ((cw_m * int(cpu_pct) + gw_m * int(vram_pct) + rw_m * int(ram_pct)) * SEXA_SCALE) // 100_000 if admitted else 0
+    ticks = ((cw_m * cpu_c + gw_m * vram_c + rw_m * ram_c) * SEXA_SCALE) // 100_000 if admitted else 0
     return {
         'schema': 'pasadhi.core.budget.v1',
         'language': 'python-fallback',
         'admitted': admitted,
-        'offered_cores': round(max(0.25, cores * cpu_pct / 100.0), 3) if admitted else 0.0,
-        'offered_ram_gib': round(ram_gib * ram_pct / 100.0, 3) if admitted else 0.0,
-        'impact_weight': round(cpu_w * cpu_pct / 100.0 + gpu_w * vram_pct / 100.0 + ram_w * ram_pct / 100.0, 4) if admitted else 0.0,
+        'offered_cores': round(max(0.25, cores_c * cpu_c / 100.0), 3) if admitted else 0.0,
+        'offered_ram_gib': round(ram_gib_c * ram_c / 100.0, 3) if admitted else 0.0,
+        'impact_weight': round(cpu_w * cpu_c / 100.0 + gpu_w * vram_c / 100.0 + ram_w * ram_c / 100.0, 4) if admitted else 0.0,
         'impact_sexa_ticks': ticks,
         'impact_sexa': format_sexa(ticks),
         'cpu_weight': cpu_w,

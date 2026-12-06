@@ -257,3 +257,16 @@ def test_udp_group_broadcast_and_discover_roundtrip(monkeypatch):
         assert any(item['id'] == 'lan-demo' and item['host'] == '192.168.77.5' and 'udp' in item['via'] for item in found)
     finally:
         broadcaster.close()
+
+
+def test_evaluate_budget_handles_gpu_100_and_binary_fallback(monkeypatch):
+    from pasadhi.app import core_runtime
+
+    # Even if an older compiled pasadhi-core binary rejects vram_pct=100 with RuntimeError,
+    # evaluate_budget must fall back cleanly instead of crashing /api/fleet.
+    monkeypatch.setattr(core_runtime, 'core_binary', lambda: '/fake/pasadhi-core')
+    monkeypatch.setattr(core_runtime, '_run_json', lambda *a, **kw: (_ for _ in ()).throw(RuntimeError('failed (2)')))
+    report = core_runtime.evaluate_budget(25, 20, 100, 8, 16.0, has_gpu=True, paused=False)
+    assert report['admitted'] is True
+    assert report['offered_cores'] == 2.0
+    assert report['impact_sexa_ticks'] > 0

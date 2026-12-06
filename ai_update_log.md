@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-12-07 01:33 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** แก้บั๊ก `RuntimeError: pasadhi-core-windows-amd64.exe failed (2)` บน `GET /api/fleet` เมื่อผู้ใช้ตั้งค่าแชร์ GPU (`gpu_pct`) เป็น `91–100%`
+- **วิธีแก้ไข:**
+  - `core/rust/src/main.rs`: ขยายเพดาน `--vram-pct` จาก `90` เป็น `100` ให้ตรงกับ `app/budget.py` (`Share.clamp()` `0..100`) และสไลเดอร์ GPU ในหน้าตั้งค่า
+  - `app/core_runtime.py`: เพิ่มการ clamp ค่าอินพุตและครอบ `_run_json` ด้วย `try ... except (RuntimeError, OSError, ValueError)` เพื่อให้เครื่องที่มีไบนารี `pasadhi-core` รุ่นเก่า (ที่ยังไม่คอมไพล์ใหม่) fallback มาใช้สูตร Sexagesimal ใน Python ได้ทันทีโดยไม่ crash
+  - `app/work_gui.py`: เพิ่ม `RuntimeError` ใน `except` ของ `do_GET` เพื่อไม่ให้เกิด traceback หลุดออก HTTP server
+  - `app/test_work.py`: เพิ่ม regression test `test_evaluate_budget_handles_gpu_100_and_binary_fallback`
+- **วันเวลา:** 2026-12-07 01:33 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work.py app/test_core_runtime.py -v`: **21 passed in 6.82s**
+  - `cargo +stable-x86_64-pc-windows-gnullvm test`: **5 passed; 0 failed**
+  - Push ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง
+
+---
+
 ## 2026-12-07 01:18 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เพิ่มปุ่ม **`+ สร้าง Group`** พร้อมระบบประกาศกลุ่มให้ทุกเครื่องในเครือข่าย LAN มองเห็นอัตโนมัติ (mDNS `_pasadhi-group._tcp.local.` + UDP Broadcast พอร์ต `45871`) และกดเข้าร่วมได้ใน 1 คลิกในหน้า **Worker List**
 - **วิธีแก้ไข:**
