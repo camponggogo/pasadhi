@@ -5,47 +5,173 @@
 **Hackathon gallery.** PASADHI is listed in the [Meta Global AI Developer Hackathon Gallery](https://cerebralvalley.ai/e/meta-ai-developer-hackathon/hackathon/gallery/152).
 
 **A virtual distributed machine for old hardware.** PASADHI turns a room of ageing PCs into one addressable
-compute surface — matrix-first, process-layered, and honest about what each generation of CPU can actually do.
+compute surface — polyglot, hybrid number-system, post-quantum encrypted, and honest about what each generation of CPU can actually do.
 
-> Status: **M0 prototype.** Kernel and pipeline benchmarks run on one host; the app
-> runs on Windows and from source elsewhere. The PQC coordinator can schedule the fixed CPU job across opted-in workers.
+> Status: **v1.1.0 Hybrid Number-System Core** on `gBrnach` (latest published binary release on `main`: **v0.2.25**).
+> Native engines (`core/rust`, `core/cpp`, `transport/pqc`) build with zero third-party dependencies and pass full unit/security verification.
 
-## PASADHI Work v0.2.25 · Latest release
+---
 
-[Download the latest release](https://github.com/camponggogo/pasadhi/releases/latest) · [Platform download table](#quick-start)
+## Major Version Upgrade (`v0.2.x` → `v1.0.0` → `v1.1.0`): What Changed
 
-- **Private encrypted chat memory (VPS).** Opt-in per-workspace chat memory (`private-chat-memory/*.psdi`) encrypted with ML-KEM-768, HKDF-SHA-256 and AES-256-GCM. Stores up to 32 recent exchanges per workspace and recalls up to 3 excerpts via local character-trigram vectors, using RAM-only IPC to the offline VPS container with file tools disabled and a one-click workspace clear control. Off by default and isolated from Worker jobs.
-- **Expanded VPS model catalog.** Adds DeepSeek R1 (`1.5b`, `8b`), Llama 3.2 (`3b`), Phi-4 Mini (`3.8b`), Mistral (`7b`), `gpt-oss:20b` and OpenThai (`openthai-1.5-7b`) alongside Qwen3 and Gemma 3.
-- **HDD and PSDI.** Windows can reserve disk space in a fixed VHDX. The directory snapshot prototype encrypts names and contents, writes `.psdi` by default while still reading legacy `.psdx` archives, and restores to a new directory.
-- **Worker groups, updates, and PQC envelope.** Discover configured PQC groups, inspect online workers and their coordinator, verify GitHub release digests for updates, and optionally wrap Client–Coordinator and Coordinator–Worker payloads with ML-KEM-768 and AES-256-GCM over hybrid mTLS.
+PASADHI's major version upgrade moves from a Python-centric prototype to an **evidence-driven Polyglot + Hybrid Number-System Core**, choosing the fastest and most resource-efficient language and number system for every layer:
+
+1. **Polyglot Native Architecture (`v1.0.0`)** — Driven by [Programming Language Benchmark v1.0](paper/PASADHI-Programming-Language-Benchmark-v1.0.pdf):
+   - **Rust (`core/rust` → `pasadhi-core`, `std`-only):** Resource budgeting (Solution Paper v1.1 impact weights: CPU 98% / GPU 42.2%), bounded L3 queues (`sync_channel`), deterministic Worker compute (`prime-range`), and loopback dispatch telemetry.
+   - **Tuned Go (`transport/pqc` → `pasadhi-pqc`, `GOGC=50`, stdlib-only):** Coordinator, fresh `TLS 1.3 X25519MLKEM768` mutual TLS, optional per-hop `ML-KEM-768 + HKDF-SHA-256 + AES-256-GCM` envelopes, `.psdi`/`.psdx` vaults (−23.6% queue RAM while keeping lowest 673 ms p95), and Rust compute delegation.
+   - **C++20 (`core/cpp` → `pasadhi-kernel`, Clang `-O3`, stdlib-only):** Isolated cache-blocked `f32`/`int8` GEMM with deterministic `self-test` and automatic NumPy fallback.
+   - **Python 3.12 + WebView2 (`app/`):** Frameless desktop Work UI, CLI, offline Docker/Ollama VPS, voice/media tools, and verified GitHub updater.
+2. **Hybrid Number-System Core (`v1.1.0`)** — Driven by legacy SSE2 & AVX2 benchmarks ([v1.1 White Paper](paper/PASADHI-v1.1-White-Paper.pdf) · [Design Notes](docs/HYBRID-NUMBER-SYSTEM-v1.1.md)):
+   - **L3 Scheduler → Fixed-Point Sexagesimal (`i64 × 60^4 = 12,960,000`):** Exact **zero-drift** quota/time splitting across `2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60` workers, **3.1×–3.6× faster than `f64`** (`4.59 ms` SSE2 / `5.17 ms` AVX2).
+   - **L4 Private Recall & Low-RAM Matrix → Balanced Ternary (`Trit`):** Rust **512-trit Bit-Sliced POPCNT** (`128 B/entry`) for RAM-only Thai/English memory recall, plus C++20 **`gemv-trit-lut5`** (1.60 b/wt, **5× less RAM than INT8**, beats INT8 on 2006–2012 SSE2 PCs) and **`gemv-trit-popcnt`** (2.0 b/wt, **119.7 GOPS**, **5.3× faster than AVX2 INT8**, **75× faster than FP32**).
+   - **L1/L2/L5 Security & Standard LLMs → Strict Binary:** Preserves full PQC cryptographic compatibility and full quality for `Q4_K_M`/`INT8` models.
+3. **Offline Thai LLM VPS & Encrypted Private Chat Memory (`v0.2.25` → `v1.1.0`)** — Hardened `--network none` Docker/Ollama containers running **20 allowlisted models**, including **8 verified Thai LLM entries** (**OpenThaiGPT**, **Typhoon**, **Pathumma**, **ThaiLLM**, **THaLLE**), plus opt-in per-workspace `.psdi` private chat memory (RAM-only pipes, workspace tools disabled).
+4. **Deepened v1.x UI Palette** — Refined Royal-Violet (`#492d7c` / `#3b2269`) and higher-contrast ink (`#1b182e`) across Work Desktop (`app/work_ui/work.css`) and Landing Pages (`web/landing.css`).
+
+---
+
+## Version History & Top-Up Highlights (Newest First)
+
+| Version | Branch / Status | Main Changes Added on Top of Previous Release |
+|---|---|---|
+| **v1.1.0** | `gBrnach` (source ready) | **Hybrid Number-System Core:** Fixed-Point Sexagesimal (`60^4`) L3 `sexa-split` & budget ticks in Rust, Bit-Sliced 512-trit `POPCNT` RAM-only recall in `work_memory.py`, C++20 `gemv-trit-lut5` (1.6b) & `gemv-trit-popcnt` (2.0b) kernels, and curated [v1.1 White Paper](paper/PASADHI-v1.1-White-Paper.pdf). |
+| **v1.0.0** | `gBrnach` (major upgrade) | **Polyglot Architecture + Thai LLM Catalog + UI Refresh:** Rust `pasadhi-core`, C++20 `pasadhi-kernel`, tuned Go `GOGC=50` + Rust compute delegation, 5 Thai LLM families (**OpenThaiGPT, Typhoon, Pathumma, ThaiLLM, THaLLE**), deepened v1.0 Royal-Violet UI palette, SemVer `1.x` release pipeline, and [v1.0 White Paper](paper/PASADHI-v1.0-White-Paper.pdf). |
+| **v0.2.25** | `main` · [Latest Release](https://github.com/camponggogo/pasadhi/releases/tag/v0.2.25) | **Private Encrypted Chat Memory (VPS) + 7 New Models:** Opt-in per-workspace `.psdi` RAM-only encrypted chat memory (`memory-read`/`memory-write`, `memory_only=True` VPS IPC, tools disabled, Workspace Clear) and expanded VPS catalog (DeepSeek R1, Llama 3.2, Phi-4 Mini, Mistral, `gpt-oss:20b`, OpenThai). |
+| **v0.2.24** | `main` · [Release](https://github.com/camponggogo/pasadhi/releases/tag/v0.2.24) | **Worker Groups, Verified Updater, VHDX/PSDI & PQC Envelopes:** PQC group discovery, GitHub digest-verified updates, fixed Windows VHDX disk reservation, `.psdi`/`.psdx` directory snapshots, and optional per-hop `ML-KEM-768 + AES-256-GCM` payload envelopes. |
+| **v0.2.21** | `main` · [Release](https://github.com/camponggogo/pasadhi/releases/tag/v0.2.21) | **Unified Work Desktop + Offline VPS + PQC Job Queue:** Frameless responsive Work UI, Share Resource controls, offline Docker/Ollama VPS, and opt-in TLS 1.3 `X25519MLKEM768` Coordinator/Worker prime-sum scheduling. |
+
+---
+
+## White Papers
+
+| Paper | Version | Role in v1.1.0 | Formats |
+|---|---|---|---|
+| **PASADHI v1.1: Hybrid Number-System Core** *(Flagship)* | **1.1.0** | Fixed-Point Sexagesimal L3, Bit-Sliced/LUT-5 Trit L4, Binary PQC, Thai LLM VPS | [PDF](paper/PASADHI-v1.1-White-Paper.pdf) · [Markdown](paper/PASADHI-v1.1-White-Paper.md) |
+| PASADHI v1.0: Polyglot Local AI & Compute | 1.0.0 | Retained v1.0 polyglot architecture baseline | [PDF](paper/PASADHI-v1.0-White-Paper.pdf) · [Markdown](paper/PASADHI-v1.0-White-Paper.md) |
+| Selecting a Language for PASADHI (Programming Language Benchmark) | 1.0 | Rust core/worker, Go PQC (`GOGC=50`), C++20 kernel, Python UI host | [PDF](paper/PASADHI-Programming-Language-Benchmark-v1.0.pdf) · [Markdown](paper/PASADHI-Programming-Language-Benchmark-v1.0.md) · [Reproduction ZIP](paper/PASADHI-Language-Benchmark-Reproduction-v1.0.zip) |
+| PSDI: An Encrypted Directory Snapshot Format | 1.2 | `.psdi` encrypted snapshots & RAM-only private chat memory | [PDF](paper/PSDI-White-Paper-v1.2.pdf) · [Markdown](paper/PSDI-White-Paper-v1.2.md) |
+| PASADHI Solution Paper & Full Architecture Paper | 1.1 | L1–L5 Multi-Layer Process, bounded queues, local inner loop, impact pricing | [Solution MD](paper/SOLUTION.md) · [Full Paper MD](paper/SOLUTION_FULL.md) |
+| PASADHI Docker Fleet Benchmark | 1.0 | Multi-coordinator/worker GEMM verification | [PDF](output/pdf/PASADHI-docker-fleet-benchmark.pdf) |
+| Fireworks Full White Paper | 1.1 | Useful-completion telemetry, explicit p50/p95/error separation | [Markdown](paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md) |
+
+See [docs/HYBRID-NUMBER-SYSTEM-v1.1.md](docs/HYBRID-NUMBER-SYSTEM-v1.1.md) and [docs/ARCHITECTURE-v1.0.md](docs/ARCHITECTURE-v1.0.md) for the full code-to-paper traceability map.
+
+---
 
 ## PASADHI Work
 
 - **Work และ CLI** รองรับแชตกับโมเดลในเครื่อง ตรวจ diff ก่อนแก้ไฟล์ รับภาพและถอดเสียง และเรียก workflow สร้างสื่อ เดสก์ท็อปมี UI responsive แบบไร้กรอบ พร้อมปรับขนาด เต็มจอ และย่อไปที่ system tray
-- **Share Resource** ปรับ CPU, RAM และสัดส่วน VRAM ที่เสนอแชร์ พร้อมแสดงสเปกที่ระบบตรวจพบ งาน AI ใน Work รุ่นนี้ใช้ CPU
-- **Pasadhi VPS** มีแค็ตตาล็อก Ollama ให้ Install โมเดลลง Docker volume บนเครื่อง แล้ว Activate สำหรับแชต คอนเทนเนอร์แชตทำงานแบบตัดเครือข่าย
-- **Worker List** แสดง Coordinator และทรัพยากรที่แต่ละ Worker เสนอแชร์ การเชื่อมต่อข้ามเครื่องเป็นแบบ opt-in ผ่าน TLS 1.3, X25519MLKEM768 และ mTLS พร้อม allowlist ตามบทบาท
+- **Share Resource** ปรับ CPU, RAM และสัดส่วน VRAM ที่เสนอแชร์ พร้อมคำนวณน้ำหนักผลกระทบและสัดส่วน Fixed-Point Sexagesimal (`60^4`) แบบ zero-drift
+- **Pasadhi VPS (Offline)** มีแค็ตตาล็อก 20 โมเดล (รวมโมเดลภาษาไทย **OpenThaiGPT, Typhoon, Pathumma, ThaiLLM, THaLLE**) ให้ Install ลง Docker volume แล้ว Activate แชตแบบตัดเครือข่าย (`--network none`) พร้อมตัวเลือกความจำส่วนตัวเข้ารหัส `.psdi` ค้นคืนด้วย Rust Trit POPCNT ใน RAM ล้วน
+- **Worker List & PQC** แสดง Coordinator และทรัพยากรของแต่ละ Worker เชื่อมต่อข้ามเครื่องแบบ opt-in ผ่าน TLS 1.3 `X25519MLKEM768` และ mTLS พร้อม allowlist ตามบทบาท
 
 [คู่มือ PASADHI Desktop](docs/DESKTOP.th.md) · [คู่มือ Worker, Coordinator และ PQC](docs/PQC-TRANSPORT.th.md)
 
-### PASADHI Work v0.2.24 snapshots
+### PASADHI Work v1.1.0 snapshots
 
-English UI previews of the chat workspace. The published v0.2.24 app uses the Thai UI.
+Verified v1.1.0 UI snapshots with the deepened Royal-Violet theme (`#492d7c`), Private Encrypted Chat Memory toggle, and Workspace Clear control. The native Windows build uses the Thai UI; English desktop and mobile previews are shown alongside.
 
-<a href="web/assets/pasadhi-work-v0.2.24-english-preview.png"><img src="web/assets/pasadhi-work-v0.2.24-english-preview.png" width="550" alt="English desktop UI preview, 1024 by 780 pixels"></a>
-<a href="web/assets/pasadhi-work-v0.2.24-mobile-english-preview.png"><img src="web/assets/pasadhi-work-v0.2.24-mobile-english-preview.png" width="210" alt="English mobile viewport preview, 390 by 844 pixels"></a>
+<a href="web/assets/pasadhi-work-v1.1.0-english-preview.png"><img src="web/assets/pasadhi-work-v1.1.0-english-preview.png" width="550" alt="PASADHI Work v1.1.0 English desktop UI preview, 1024 by 780 pixels"></a>
+<a href="web/assets/pasadhi-work-v1.1.0-mobile-english-preview.png"><img src="web/assets/pasadhi-work-v1.1.0-mobile-english-preview.png" width="210" alt="PASADHI Work v1.1.0 English mobile viewport preview, 390 by 844 pixels"></a>
 
-[Original Thai Windows snapshot (1024 × 780)](web/assets/pasadhi-work-v0.2.24-windows.png)
+[Original Thai Windows v1.1.0 snapshot (1024 × 780)](web/assets/pasadhi-work-v1.1.0-windows.png)
 
+---
 
-## White Papers
+## Quick start
 
-| Paper | Version | Formats |
+<!-- PASADHI QUICK START START -->
+### Release downloads · v0.2.25
+
+| OS | Download | Requirements |
 |---|---|---|
-| PSDI: An Encrypted Directory Snapshot Format | 1.2 | [PDF](paper/PSDI-White-Paper-v1.2.pdf) · [Markdown](paper/PSDI-White-Paper-v1.2.md) |
-| Fireworks Full White Paper | 1.1 | [Markdown](paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md) |
+| Windows | [ZIP](web/download/latest/PASADHI-windows.zip) | Extract the ZIP and open `pasadhi-work.exe`. |
+| Linux | [Source](web/download/latest/PASADHI-linux.tar.gz) | For source bundles, install Python and dependencies per the desktop guide. |
+| macOS | [Source](web/download/latest/PASADHI-macos.tar.gz) | For source bundles, install Python and dependencies, then run `sh PASADHI.command`. |
+| Android | [Termux](web/download/latest/PASADHI-android-termux.zip) | For the Termux bundle, install Python and unzip in Termux. See the Android setup guide. |
+| PQC | [tar.gz](web/download/latest/PASADHI-PQC.tar.gz) · [ZIP](web/download/latest/PASADHI-PQC.zip) | Choose the binary for your OS and architecture. |
 
-## From idle machines to evidence
+[Desktop setup guide](docs/DESKTOP.th.md) · [SHA-256 checksums](web/download/latest/SHA256SUMS.txt) · [Release manifest](web/download/latest/release.json)
+<!-- PASADHI QUICK START END -->
+
+```bash
+# Build & test native Hybrid Number-System engines (v1.1.0)
+cargo test --manifest-path core/rust/Cargo.toml && cargo build --release --manifest-path core/rust/Cargo.toml
+clang++ -O3 -std=c++20 -o core/cpp/pasadhi-kernel core/cpp/pasadhi_kernel.cpp && ./core/cpp/pasadhi-kernel self-test
+(cd transport/pqc && go test -count=1 ./...)
+
+# Run Python benchmarks or local Work service
+python bench/run.py --quick
+python app/service.py --port 8765   # open 127.0.0.1:8765
+```
+
+## Layout
+
+```
+core/rust/     Rust std-only core: Fixed-Point Sexagesimal (60^4) L3, Bit-Sliced Trit POPCNT recall, queue, compute
+core/cpp/      C++20 stdlib-only L4 kernels: blocked f32/int8 GEMM + Trit LUT-5 (1.6b) & POPCNT (2.0b)
+transport/pqc/ Go (GOGC=50) stdlib-only Coordinator, TLS 1.3 X25519MLKEM768, PQC envelopes, .psdi vaults
+app/           Python Work Desktop/CLI, core_runtime bridge, offline Thai LLM VPS, private chat memory, updater
+core/          Python matrix/layer/fleet models wired to native C++20 kernel with NumPy fallback
+bench/         Benchmark harness producing measured reports in docs/
+commercial/    pricing.py, token_model.py
+docs/          Architecture maps, Hybrid Number-System notes, Thai & English reports
+paper/         Curated v1.1 & v1.0 White Papers, Language Benchmark, PSDI v1.2, Solution/Full, Fireworks v1.1
+web/           Landing pages, downloads, isometric scenes, pitch presentation
+```
+
+---
+
+## Downloads
+
+The latest row follows the highest published stable archive. A dash means the
+archive for that platform is unavailable. Worker downloads are historical Worker
+packages. Android Termux and Android APK are listed by their package type.
+
+<!-- PASADHI DOWNLOADS START -->
+| Version | Windows | Linux | macOS | Android | PQC | Source | SHA-256 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Latest · v0.2.25 | [ZIP](web/download/latest/PASADHI-windows.zip) | [Source](web/download/latest/PASADHI-linux.tar.gz) | [Source](web/download/latest/PASADHI-macos.tar.gz) | [Termux](web/download/latest/PASADHI-android-termux.zip) | [tar.gz](web/download/latest/PASADHI-PQC.tar.gz) · [ZIP](web/download/latest/PASADHI-PQC.zip) | — | [SHA-256](web/download/latest/SHA256SUMS.txt) |
+| v0.2.25 | [ZIP](web/download/v0.2.25/PASADHI-0.2.25-windows-x64.zip) | [Source](web/download/v0.2.25/PASADHI-Desktop-0.2.25-linux-source.tar.gz) | [Source](web/download/v0.2.25/PASADHI-Desktop-0.2.25-macos-source.tar.gz) | [Termux](web/download/v0.2.25/PASADHI-0.2.25-android-termux.zip) | [tar.gz](web/download/v0.2.25/PASADHI-0.2.25-PQC.tar.gz) · [ZIP](web/download/v0.2.25/PASADHI-0.2.25-PQC.zip) | — | [SHA-256](web/download/v0.2.25/SHA256SUMS.txt) |
+| v0.2.24 | [ZIP](web/download/v0.2.24/PASADHI-0.2.24-windows-x64.zip) | [Source](web/download/v0.2.24/PASADHI-Desktop-0.2.24-linux-source.tar.gz) | [Source](web/download/v0.2.24/PASADHI-Desktop-0.2.24-macos-source.tar.gz) | [Termux](web/download/v0.2.24/PASADHI-0.2.24-android-termux.zip) | [tar.gz](web/download/v0.2.24/PASADHI-0.2.24-PQC.tar.gz) · [ZIP](web/download/v0.2.24/PASADHI-0.2.24-PQC.zip) | — | [SHA-256](web/download/v0.2.24/SHA256SUMS.txt) |
+| v0.2.21 | [ZIP](web/download/v0.2.21/PASADHI-0.2.21-windows-x64.zip) | [Source](web/download/v0.2.21/PASADHI-Desktop-0.2.21-linux-source.tar.gz) | [Source](web/download/v0.2.21/PASADHI-Desktop-0.2.21-macos-source.tar.gz) | [Termux](web/download/v0.2.21/PASADHI-0.2.21-android-termux.zip) | [tar.gz](web/download/v0.2.21/PASADHI-0.2.21-PQC.tar.gz) · [ZIP](web/download/v0.2.21/PASADHI-0.2.21-PQC.zip) | — | [SHA-256](web/download/v0.2.21/SHA256SUMS.txt) |
+| v0.2.20 | [ZIP](web/download/v0.2.20/PASADHI-0.2.20-windows-x64.zip) | [Source](web/download/v0.2.20/PASADHI-Desktop-0.2.20-linux-source.tar.gz) | [Source](web/download/v0.2.20/PASADHI-Desktop-0.2.20-macos-source.tar.gz) | [Termux](web/download/v0.2.20/PASADHI-0.2.20-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.20/SHA256SUMS.txt) |
+| v0.2.19 | [ZIP](web/download/v0.2.19/PASADHI-0.2.19-windows-x64.zip) | [Source](web/download/v0.2.19/PASADHI-Desktop-0.2.19-linux-source.tar.gz) · [tar.gz](web/download/v0.2.19/PASADHI-Desktop-0.2.19-linux-x64.tar.gz) | [Source](web/download/v0.2.19/PASADHI-Desktop-0.2.19-macos-source.tar.gz) | [Termux](web/download/v0.2.19/PASADHI-0.2.19-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.19/SHA256SUMS.txt) |
+| v0.2.18 | [ZIP](web/download/v0.2.18/PASADHI-0.2.18-windows-x64.zip) | [Source](web/download/v0.2.18/PASADHI-Desktop-0.2.18-linux-source.tar.gz) | [Source](web/download/v0.2.18/PASADHI-Desktop-0.2.18-macos-source.tar.gz) | [Termux](web/download/v0.2.18/PASADHI-0.2.18-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.18/SHA256SUMS.txt) |
+| v0.2.17 | [ZIP](web/download/v0.2.17/PASADHI-0.2.17-windows-x64.zip) | [Source](web/download/v0.2.17/PASADHI-Desktop-0.2.17-linux-source.tar.gz) | [Source](web/download/v0.2.17/PASADHI-Desktop-0.2.17-macos-source.tar.gz) | [Termux](web/download/v0.2.17/PASADHI-0.2.17-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.17/SHA256SUMS.txt) |
+| v0.2.16 | [ZIP](web/download/v0.2.16/PASADHI-0.2.16-windows-x64.zip) | [Source](web/download/v0.2.16/PASADHI-Desktop-0.2.16-linux-source.tar.gz) | [Source](web/download/v0.2.16/PASADHI-Desktop-0.2.16-macos-source.tar.gz) | [Termux](web/download/v0.2.16/PASADHI-0.2.16-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.16/SHA256SUMS.txt) |
+| v0.2.15 | [ZIP](web/download/v0.2.15/PASADHI-0.2.15-windows-x64.zip) | [Source](web/download/v0.2.15/PASADHI-Desktop-0.2.15-linux-source.tar.gz) | [Source](web/download/v0.2.15/PASADHI-Desktop-0.2.15-macos-source.tar.gz) | [Termux](web/download/v0.2.15/PASADHI-0.2.15-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.15/SHA256SUMS.txt) |
+| v0.2.14 | [ZIP](web/download/v0.2.14/PASADHI-0.2.14-windows-x64.zip) | [Source](web/download/v0.2.14/PASADHI-Desktop-0.2.14-linux-source.tar.gz) | [Source](web/download/v0.2.14/PASADHI-Desktop-0.2.14-macos-source.tar.gz) | [Termux](web/download/v0.2.14/PASADHI-0.2.14-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.14/SHA256SUMS.txt) |
+| v0.2.13 | [ZIP](web/download/v0.2.13/PASADHI-0.2.13-windows-x64.zip) | — | — | — | — | — | [SHA-256](web/download/v0.2.13/SHA256SUMS.txt) |
+| v0.2.12 | [ZIP](web/download/v0.2.12/PASADHI-0.2.12-windows-x64.zip) · [Worker ZIP](web/download/v0.2.12/PASADHI-Worker-0.2.12-windows-x64.zip) | [Source](web/download/v0.2.12/PASADHI-Desktop-0.2.12-linux-source.tar.gz) · [Worker ZIP](web/download/v0.2.12/PASADHI-Worker-0.2.12-linux.zip) | [Source](web/download/v0.2.12/PASADHI-Desktop-0.2.12-macos-source.tar.gz) · [Worker ZIP](web/download/v0.2.12/PASADHI-Worker-0.2.12-macos.zip) | [Termux](web/download/v0.2.12/PASADHI-0.2.12-android-termux.zip) · [Worker Termux](web/download/v0.2.12/PASADHI-Worker-0.2.12-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.12/SHA256SUMS.txt) |
+| v0.2.11 | [Worker ZIP](web/download/v0.2.11/PASADHI-Worker-0.2.11-windows-x64.zip) | [Worker ZIP](web/download/v0.2.11/PASADHI-Worker-0.2.11-linux.zip) | [Worker ZIP](web/download/v0.2.11/PASADHI-Worker-0.2.11-macos.zip) | [Worker Termux](web/download/v0.2.11/PASADHI-Worker-0.2.11-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.11/SHA256SUMS.txt) |
+| v0.2.10 | [Worker ZIP](web/download/v0.2.10/PASADHI-Worker-0.2.10-windows-x64.zip) | [Worker ZIP](web/download/v0.2.10/PASADHI-Worker-0.2.10-linux.zip) | [Worker ZIP](web/download/v0.2.10/PASADHI-Worker-0.2.10-macos.zip) | [Worker Termux](web/download/v0.2.10/PASADHI-Worker-0.2.10-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.10/SHA256SUMS.txt) |
+| v0.2.9 | [Worker ZIP](web/download/v0.2.9/PASADHI-Worker-0.2.9-windows-x64.zip) | [Worker ZIP](web/download/v0.2.9/PASADHI-Worker-0.2.9-linux.zip) | [Worker ZIP](web/download/v0.2.9/PASADHI-Worker-0.2.9-macos.zip) | [Worker Termux](web/download/v0.2.9/PASADHI-Worker-0.2.9-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.9/SHA256SUMS.txt) |
+| v0.2.8 | [Worker ZIP](web/download/v0.2.8/PASADHI-Worker-0.2.8-windows-x64.zip) | [Worker ZIP](web/download/v0.2.8/PASADHI-Worker-0.2.8-linux.zip) | [Worker ZIP](web/download/v0.2.8/PASADHI-Worker-0.2.8-macos.zip) | [Worker Termux](web/download/v0.2.8/PASADHI-Worker-0.2.8-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.8/SHA256SUMS.txt) |
+| v0.2.7 | [Worker ZIP](web/download/v0.2.7/PASADHI-Worker-0.2.7-windows-x64.zip) | [Worker ZIP](web/download/v0.2.7/PASADHI-Worker-0.2.7-linux.zip) | [Worker ZIP](web/download/v0.2.7/PASADHI-Worker-0.2.7-macos.zip) | [Worker Termux](web/download/v0.2.7/PASADHI-Worker-0.2.7-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.7/SHA256SUMS.txt) |
+| v0.2.6 | [Worker ZIP](web/download/v0.2.6/PASADHI-Worker-0.2.6-windows-x64.zip) | [Worker ZIP](web/download/v0.2.6/PASADHI-Worker-0.2.6-linux.zip) | [Worker ZIP](web/download/v0.2.6/PASADHI-Worker-0.2.6-macos.zip) | [Worker Termux](web/download/v0.2.6/PASADHI-Worker-0.2.6-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.6/SHA256SUMS.txt) |
+| v0.2.5 | [Worker ZIP](web/download/v0.2.5/PASADHI-Worker-0.2.5-windows-x64.zip) | [Worker ZIP](web/download/v0.2.5/PASADHI-Worker-0.2.5-linux.zip) | [Worker ZIP](web/download/v0.2.5/PASADHI-Worker-0.2.5-macos.zip) | [Worker Termux](web/download/v0.2.5/PASADHI-Worker-0.2.5-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.5/SHA256SUMS.txt) |
+| v0.2.4 | [Worker ZIP](web/download/v0.2.4/PASADHI-Worker-0.2.4-windows-x64.zip) | — | — | — | — | — | [SHA-256](web/download/v0.2.4/SHA256SUMS.txt) |
+| v0.2.3 | [ZIP](web/download/v0.2.3/PASADHI-0.2.3-windows-x64.zip) | [Source](web/download/v0.2.3/PASADHI-Desktop-0.2.3-linux-source.tar.gz) · [tar.gz](web/download/v0.2.3/PASADHI-Desktop-0.2.3-linux-x64.tar.gz) | [Source](web/download/v0.2.3/PASADHI-Desktop-0.2.3-macos-source.tar.gz) | [Termux](web/download/v0.2.3/PASADHI-0.2.3-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.3/SHA256SUMS.txt) |
+| v0.2.2 | [EXE](web/download/v0.2.2/PASADHI-Desktop-0.2.2.exe) | [Source](web/download/v0.2.2/PASADHI-Desktop-0.2.2-linux-source.tar.gz) · [tar.gz](web/download/v0.2.2/PASADHI-Desktop-0.2.2-linux-x64.tar.gz) | [Source](web/download/v0.2.2/PASADHI-Desktop-0.2.2-macos-source.tar.gz) | [Termux](web/download/v0.2.2/PASADHI-0.2.2-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.2/SHA256SUMS.txt) |
+| v0.2.1 | [EXE](web/download/v0.2.1/PASADHI-Desktop-0.2.1.exe) | [Source](web/download/v0.2.1/PASADHI-Desktop-0.2.1-linux-source.tar.gz) · [tar.gz](web/download/v0.2.1/PASADHI-Desktop-0.2.1-linux-x64.tar.gz) | [Source](web/download/v0.2.1/PASADHI-Desktop-0.2.1-macos-source.tar.gz) | [Termux](web/download/v0.2.1/PASADHI-0.2.1-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.1/SHA256SUMS.txt) |
+| v0.2.0 | [EXE](web/download/v0.2.0/PASADHI-Desktop-0.2.0.exe) | — | — | — | — | — | [SHA-256](web/download/v0.2.0/SHA256SUMS.txt) |
+<!-- PASADHI DOWNLOADS END -->
+
+[Download landing page](web/index.html) · [Latest manifest](web/download/latest/release.json) ·
+[v0.1.0 archive](web/download/v0.1.0/release.json) · [v0.1.1 archive](web/download/v0.1.1/release.json)
+
+After building a release, run `python scripts/prepare_website_release.py --verify`
+to preserve the versioned files and refresh the latest aliases, both download
+tables, manifests and checksums. To register a separate build directory, pass
+`--artifacts PATH`. Use `--check` to validate the published files without writing.
+Use the [desktop build guide](docs/DESKTOP.th.md) for builds.
+
+The website and White Papers use bundled open-source fonts; see [font licenses](web/fonts/README.md).
+
+---
+
+## Project Story: From idle machines to evidence
 
 An office closes for the evening, but its computers remain. PASADHI starts with a
 question: can those existing machines become a useful shared compute pool? The
@@ -89,34 +215,22 @@ labelled Thai/English quality set. A physical fleet trial remains a separate gat
 
 ### Versioned research trail
 
-Application builds and research papers have separate version sequences. The
-Fireworks paper advances from v1.0 to **v1.1**, retaining both.
-The older solution paper's v1.1 belongs to its own document series.
+Application releases and research white papers advance on explicit versioned trails, retaining earlier baselines for reproducibility. See the full [White Papers](#white-papers) table above and [docs/RESEARCH-RELEASES.md](docs/RESEARCH-RELEASES.md).
 
-| Fireworks paper | Evidence scope | Read |
-|---|---|---|
-| **v1.1 — latest** | 37 run/phase IDs, 11,221 unique requests; 11 pages, 12 figures, 12 tables | [PDF](output/pdf/PASADHI-Fireworks-Full-White-Paper-v1.1.pdf) · [Word](output/documents/PASADHI-Fireworks-Full-White-Paper-v1.1.docx) · [Markdown](paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md) |
-| v1.0 — retained baseline | 15 runs, 120 unique requests; deployment comparison, local validation and simulation | [PDF](output/pdf/PASADHI-Fireworks-Full-White-Paper-v1.0.pdf) · [Word](output/documents/PASADHI-Fireworks-Full-White-Paper-v1.0.docx) |
+| Document series | Latest version | Evidence scope | Read |
+|---|---|---|---|
+| **PASADHI Platform White Paper** | **v1.1.0** | Hybrid Number-System Core (Sexagesimal `60^4` L3, Trit POPCNT/LUT-5 L4, Binary PQC, Thai LLM VPS) | [PDF](paper/PASADHI-v1.1-White-Paper.pdf) · [Markdown](paper/PASADHI-v1.1-White-Paper.md) |
+| **Programming Language Benchmark** | **v1.0** | 6-language Windows orchestration + `GOGC=50` queue memory benchmark | [PDF](paper/PASADHI-Programming-Language-Benchmark-v1.0.pdf) · [Markdown](paper/PASADHI-Programming-Language-Benchmark-v1.0.md) · [ZIP](paper/PASADHI-Language-Benchmark-Reproduction-v1.0.zip) |
+| **PSDI Encrypted Format** | **v1.2** | `.psdi` (`ML-KEM-768 + HKDF-SHA-256 + AES-256-GCM`) snapshots & RAM-only memory vault | [PDF](paper/PSDI-White-Paper-v1.2.pdf) · [Markdown](paper/PSDI-White-Paper-v1.2.md) |
+| **Fireworks Serverless Audit** | **v1.1** | 37 run/phase IDs, 11,221 unique requests; 11 pages, 12 figures, 12 tables (v1.0 baseline retained) | [PDF](output/pdf/PASADHI-Fireworks-Full-White-Paper-v1.1.pdf) · [Markdown](paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md) |
 
-[Version notes](docs/RESEARCH-RELEASES.md). The papers describe the supplied
-records, methods, limitations and next experiments; their conclusions are bounded
-by those records. Raw run exports and development tooling remain in the local
-research workspace for this documentation update.
+### A day in the pool (`v1.1.0`)
 
-### A day in the pool
+Starting from the first multi-worker loopback queue introduced in `v0.2.21` and upgraded through `v1.0.0` → **`v1.1.0`**, the team can inspect which machines are online, see CPU/RAM/VRAM/disk shares and exact Fixed-Point Sexagesimal (`60^4`) impact ticks, and submit work to a Coordinator over fresh **TLS 1.3 `X25519MLKEM768`** with optional per-hop **ML-KEM-768 + AES-256-GCM** envelopes.
 
-In **v0.2.21**, the team can see which machines are online, how much CPU, RAM and
-VRAM each offers, and which Coordinator accepts work. The first background job
-sums prime numbers up to 100,000. The Coordinator divides the range in
-proportion to offered CPU, and a Worker can pause sharing from its own machine.
-On a Windows loopback test, two sharing Workers computed the correct result
-for 10,000 (5,736,396), while a third Worker with sharing paused was excluded.
-
-Local Ollama chat follows its own path. Work can install an allowlisted model
-in the machine's Docker VPS and select it for offline inference. The Install
-and Activate flow was tested with a simulated Docker backend. A live Docker
-download, distributed model inference and physical-fleet performance remain
-separate validation steps.
+- **Compute delegation:** The tuned Go Coordinator (`GOGC=50`) schedules jobs across opted-in Workers while respecting per-machine pause/quota toggles; Workers can delegate prime-range compute directly to the **Rust `pasadhi-core` v1.1.0** engine (`sum_primes(2..10,000) = 5,736,396`, zero-drift Sexagesimal splitting across up to 60 workers).
+- **Native L4 kernels:** Local matrix jobs run on **C++20 `pasadhi-kernel` v1.1.0** supporting cache-blocked `f32`/`int8` GEMM plus **Trit `LUT-5`** (5× less RAM for legacy SSE2 PCs) and **Trit `POPCNT`** (119.7 GOPS on AVX2).
+- **Offline Thai & global AI chat:** Work installs any of 20 allowlisted models (including **OpenThaiGPT, Typhoon, Pathumma, ThaiLLM, and THaLLE**) inside a `--network none` Docker/Ollama VPS and optionally remembers up to 32 exchanges per workspace in an encrypted `.psdi` vault searched via **Rust 512-trit POPCNT** over RAM-only pipes with workspace file tools disabled.
 
 The research brings that scenario down to testable questions. Does the compute
 kernel return the right result? Does adding workers improve completion time?
@@ -163,46 +277,13 @@ the half that matters for compute: **the kernel, the pipeline and the scheduler*
 3. **Old hardware is the target, not the excuse.** Haswell-era AVX2, 2–8 GB of usable RAM per box, SATA disks.
    The design budgets for it: int8 before fp32, blocking before threads, streaming before caching.
 
-## Papers
-
-| Paper | What is inside | Download |
-|---|---|---|
-| **Solution paper** v1.1 · 8 pages | the problem in queueing terms, the three ceilings, the architecture, the four-move install, results, price model, threats to validity | [PASADHI-solution.pdf](https://campong.online/projects/pasadhi/download/PASADHI-solution.pdf) |
-| **Full paper** · 29 pages · 46 figures | every experiment with its figure and its source file: gateway, ports, queueing, prefix cache, router, experts, fleet, sharding, growth laws, CPU sweep, kernels, GPU fleet, heterogeneous fleet, orbit link budgets, cost, token economy | [PASADHI-full-paper.pdf](https://campong.online/projects/pasadhi/download/PASADHI-full-paper.pdf) |
-
-Both are rebuilt by `python scripts/build_paper_pdf.py` (in the parent workspace); every figure in the full
-paper sits on a white background. The landing page with the same downloads:
-[campong.online/projects/pasadhi](https://campong.online/projects/pasadhi/).
-
 ## Pitch presentation
 
-[Web presentation](https://campong.online/projects/pasadhi/pitch/) · [PowerPoint](web/download/PASADHI-pitch-2026.pptx) · [Funding assumptions](web/pitch/funding-plan.md).
+[Web presentation](https://campong.online/projects/pasadhi/pitch/) · [PowerPoint](web/download/PASADHI-pitch-2026.pptx) · [Funding assumptions](web/pitch/funding-plan.md) · [Landing page](https://campong.online/projects/pasadhi/).
 
 14 investor slides plus 10 research and financial appendix slides. Proposed $750,000 raise for a 24-month cash runway, with initial product and pilot gates in five months. Customer and revenue targets are hypotheses.
 
-## Quick start
-
-<!-- PASADHI QUICK START START -->
-### Release downloads · v0.2.25
-
-| OS | Download | Requirements |
-|---|---|---|
-| Windows | [ZIP](web/download/latest/PASADHI-windows.zip) | Extract the ZIP and open `pasadhi-work.exe`. |
-| Linux | [Source](web/download/latest/PASADHI-linux.tar.gz) | For source bundles, install Python and dependencies per the desktop guide. |
-| macOS | [Source](web/download/latest/PASADHI-macos.tar.gz) | For source bundles, install Python and dependencies, then run `sh PASADHI.command`. |
-| Android | [Termux](web/download/latest/PASADHI-android-termux.zip) | For the Termux bundle, install Python and unzip in Termux. See the Android setup guide. |
-| PQC | [tar.gz](web/download/latest/PASADHI-PQC.tar.gz) · [ZIP](web/download/latest/PASADHI-PQC.zip) | Choose the binary for your OS and architecture. |
-
-[Desktop setup guide](docs/DESKTOP.th.md) · [SHA-256 checksums](web/download/latest/SHA256SUMS.txt) · [Release manifest](web/download/latest/release.json)
-<!-- PASADHI QUICK START END -->
-
-```bash
-python bench/run.py            # kernel + pipeline benchmarks, writes bench/results/*.json
-python bench/run.py --quick    # smaller sizes
-python app/service.py --port 8765   # the app, then open 127.0.0.1:8765
-```
-
-## The app
+## The app (architecture notes)
 
 One service, three roles, one installer. `python app/install.py` probes the machine, scores it, and
 picks coordinator / worker / client; the settings page at 127.0.0.1:8765 has five sliders (CPU, GPU, RAM, HDD,
@@ -212,18 +293,6 @@ network), a live earnings estimate, the per-install device token and a boot-time
 - Hardware and per-resource impact (Thai): [docs/RESOURCE_IMPACT.th.md](docs/RESOURCE_IMPACT.th.md)
 - Group worker (100–200 machines, one id, internal/shared/hybrid): [docs/GROUP.th.md](docs/GROUP.th.md)
 - Payout follows measured impact weights: [docs/IMPACT_PRICING.th.md](docs/IMPACT_PRICING.th.md)
-
-## Layout
-
-```
-app/        the service: probe, roles, sliders, device token, autostart
-core/       matrix.py, layers.py, gpu.py, hetero.py, orbit.py
-bench/      the harness that produces every number in docs/
-commercial/ pricing.py, token_model.py
-docs/       measured reports (Thai and English)
-paper/      SOLUTION.md and SOLUTION_FULL.md, the two papers
-web/        isometric scenes: pasadhi-system, pasadhi-install, pool, mesh
-```
 
 ## Commercial
 
@@ -279,6 +348,10 @@ Newest first. Every entry names the number that came out of it; the full evidenc
 
 | Date | Milestone | The number |
 |---|---|---|
+| 2026-12-06 | **v1.1.0 Hybrid Number-System Core:** Fixed-Point Sexagesimal (`60^4`) L3 + Bit-Sliced/LUT-5 Trit L4 + Binary PQC | `0` drift, 3.1–3.6× `f64`, 119.7 GOPS POPCNT, 5× RAM cut |
+| 2026-12-06 | **v1.0.0 Polyglot Major Architecture & Thai LLM VPS:** Rust core, tuned Go `GOGC=50`, C++20 kernel, 5 Thai LLM families, deepened UI | 5.02 MiB RAM, −23.6% Go RAM, 10.48 GFLOP/s C++ f32, 20 VPS models |
+| 2026-12-06 | **v0.2.25 Private Encrypted Chat Memory:** RAM-only `.psdi` vault + 7 new VPS models | 32 entries/WS, 1 MiB RAM-only pipe, 0 plaintext temp files |
+| 2026-12-05 | **v0.2.24 & PSDI v1.2:** Encrypted directory snapshots, per-hop PQC envelopes, verified GitHub updater | `ML-KEM-768 + HKDF-SHA-256 + AES-256-GCM` |
 | 2026-12-04 | Work v0.2.21 combines the desktop controls, local VPS model catalog and opt-in PQC work queue | 2 sharing Workers used on loopback, 1 paused Worker excluded |
 | 2026-10-23 | Academic solution paper v1.1 + full paper, all figures on white | 29 pages, 46 figures |
 | 2026-10-23 | Full-system isometric map with the measured shares in red | 30 / 88.7 / 96.5 / 98 / 42 % |
@@ -323,50 +396,3 @@ discipline — medians, p95, negative results kept in — and replaces the AI-on
 matrix-compute plane. The 2026-10-20 → 10-21 entries above are that evidence base. Code is MIT; see `LICENSE`.
 
 Named after *ปัสสัทธิ* — calm, settled, at rest. The machine should be quiet and the numbers should be boring.
-
-## Downloads
-
-The latest row follows the highest available v0.2.x version. A dash means the
-archive for that platform is unavailable. Worker downloads are historical Worker
-packages. Android Termux and Android APK are listed by their package type.
-
-<!-- PASADHI DOWNLOADS START -->
-| Version | Windows | Linux | macOS | Android | PQC | Source | SHA-256 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Latest · v0.2.25 | [ZIP](web/download/latest/PASADHI-windows.zip) | [Source](web/download/latest/PASADHI-linux.tar.gz) | [Source](web/download/latest/PASADHI-macos.tar.gz) | [Termux](web/download/latest/PASADHI-android-termux.zip) | [tar.gz](web/download/latest/PASADHI-PQC.tar.gz) · [ZIP](web/download/latest/PASADHI-PQC.zip) | — | [SHA-256](web/download/latest/SHA256SUMS.txt) |
-| v0.2.25 | [ZIP](web/download/v0.2.25/PASADHI-0.2.25-windows-x64.zip) | [Source](web/download/v0.2.25/PASADHI-Desktop-0.2.25-linux-source.tar.gz) | [Source](web/download/v0.2.25/PASADHI-Desktop-0.2.25-macos-source.tar.gz) | [Termux](web/download/v0.2.25/PASADHI-0.2.25-android-termux.zip) | [tar.gz](web/download/v0.2.25/PASADHI-0.2.25-PQC.tar.gz) · [ZIP](web/download/v0.2.25/PASADHI-0.2.25-PQC.zip) | — | [SHA-256](web/download/v0.2.25/SHA256SUMS.txt) |
-| v0.2.24 | [ZIP](web/download/v0.2.24/PASADHI-0.2.24-windows-x64.zip) | [Source](web/download/v0.2.24/PASADHI-Desktop-0.2.24-linux-source.tar.gz) | [Source](web/download/v0.2.24/PASADHI-Desktop-0.2.24-macos-source.tar.gz) | [Termux](web/download/v0.2.24/PASADHI-0.2.24-android-termux.zip) | [tar.gz](web/download/v0.2.24/PASADHI-0.2.24-PQC.tar.gz) · [ZIP](web/download/v0.2.24/PASADHI-0.2.24-PQC.zip) | — | [SHA-256](web/download/v0.2.24/SHA256SUMS.txt) |
-| v0.2.21 | [ZIP](web/download/v0.2.21/PASADHI-0.2.21-windows-x64.zip) | [Source](web/download/v0.2.21/PASADHI-Desktop-0.2.21-linux-source.tar.gz) | [Source](web/download/v0.2.21/PASADHI-Desktop-0.2.21-macos-source.tar.gz) | [Termux](web/download/v0.2.21/PASADHI-0.2.21-android-termux.zip) | [tar.gz](web/download/v0.2.21/PASADHI-0.2.21-PQC.tar.gz) · [ZIP](web/download/v0.2.21/PASADHI-0.2.21-PQC.zip) | — | [SHA-256](web/download/v0.2.21/SHA256SUMS.txt) |
-| v0.2.20 | [ZIP](web/download/v0.2.20/PASADHI-0.2.20-windows-x64.zip) | [Source](web/download/v0.2.20/PASADHI-Desktop-0.2.20-linux-source.tar.gz) | [Source](web/download/v0.2.20/PASADHI-Desktop-0.2.20-macos-source.tar.gz) | [Termux](web/download/v0.2.20/PASADHI-0.2.20-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.20/SHA256SUMS.txt) |
-| v0.2.19 | [ZIP](web/download/v0.2.19/PASADHI-0.2.19-windows-x64.zip) | [Source](web/download/v0.2.19/PASADHI-Desktop-0.2.19-linux-source.tar.gz) · [tar.gz](web/download/v0.2.19/PASADHI-Desktop-0.2.19-linux-x64.tar.gz) | [Source](web/download/v0.2.19/PASADHI-Desktop-0.2.19-macos-source.tar.gz) | [Termux](web/download/v0.2.19/PASADHI-0.2.19-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.19/SHA256SUMS.txt) |
-| v0.2.18 | [ZIP](web/download/v0.2.18/PASADHI-0.2.18-windows-x64.zip) | [Source](web/download/v0.2.18/PASADHI-Desktop-0.2.18-linux-source.tar.gz) | [Source](web/download/v0.2.18/PASADHI-Desktop-0.2.18-macos-source.tar.gz) | [Termux](web/download/v0.2.18/PASADHI-0.2.18-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.18/SHA256SUMS.txt) |
-| v0.2.17 | [ZIP](web/download/v0.2.17/PASADHI-0.2.17-windows-x64.zip) | [Source](web/download/v0.2.17/PASADHI-Desktop-0.2.17-linux-source.tar.gz) | [Source](web/download/v0.2.17/PASADHI-Desktop-0.2.17-macos-source.tar.gz) | [Termux](web/download/v0.2.17/PASADHI-0.2.17-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.17/SHA256SUMS.txt) |
-| v0.2.16 | [ZIP](web/download/v0.2.16/PASADHI-0.2.16-windows-x64.zip) | [Source](web/download/v0.2.16/PASADHI-Desktop-0.2.16-linux-source.tar.gz) | [Source](web/download/v0.2.16/PASADHI-Desktop-0.2.16-macos-source.tar.gz) | [Termux](web/download/v0.2.16/PASADHI-0.2.16-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.16/SHA256SUMS.txt) |
-| v0.2.15 | [ZIP](web/download/v0.2.15/PASADHI-0.2.15-windows-x64.zip) | [Source](web/download/v0.2.15/PASADHI-Desktop-0.2.15-linux-source.tar.gz) | [Source](web/download/v0.2.15/PASADHI-Desktop-0.2.15-macos-source.tar.gz) | [Termux](web/download/v0.2.15/PASADHI-0.2.15-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.15/SHA256SUMS.txt) |
-| v0.2.14 | [ZIP](web/download/v0.2.14/PASADHI-0.2.14-windows-x64.zip) | [Source](web/download/v0.2.14/PASADHI-Desktop-0.2.14-linux-source.tar.gz) | [Source](web/download/v0.2.14/PASADHI-Desktop-0.2.14-macos-source.tar.gz) | [Termux](web/download/v0.2.14/PASADHI-0.2.14-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.14/SHA256SUMS.txt) |
-| v0.2.13 | [ZIP](web/download/v0.2.13/PASADHI-0.2.13-windows-x64.zip) | — | — | — | — | — | [SHA-256](web/download/v0.2.13/SHA256SUMS.txt) |
-| v0.2.12 | [ZIP](web/download/v0.2.12/PASADHI-0.2.12-windows-x64.zip) · [Worker ZIP](web/download/v0.2.12/PASADHI-Worker-0.2.12-windows-x64.zip) | [Source](web/download/v0.2.12/PASADHI-Desktop-0.2.12-linux-source.tar.gz) · [Worker ZIP](web/download/v0.2.12/PASADHI-Worker-0.2.12-linux.zip) | [Source](web/download/v0.2.12/PASADHI-Desktop-0.2.12-macos-source.tar.gz) · [Worker ZIP](web/download/v0.2.12/PASADHI-Worker-0.2.12-macos.zip) | [Termux](web/download/v0.2.12/PASADHI-0.2.12-android-termux.zip) · [Worker Termux](web/download/v0.2.12/PASADHI-Worker-0.2.12-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.12/SHA256SUMS.txt) |
-| v0.2.11 | [Worker ZIP](web/download/v0.2.11/PASADHI-Worker-0.2.11-windows-x64.zip) | [Worker ZIP](web/download/v0.2.11/PASADHI-Worker-0.2.11-linux.zip) | [Worker ZIP](web/download/v0.2.11/PASADHI-Worker-0.2.11-macos.zip) | [Worker Termux](web/download/v0.2.11/PASADHI-Worker-0.2.11-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.11/SHA256SUMS.txt) |
-| v0.2.10 | [Worker ZIP](web/download/v0.2.10/PASADHI-Worker-0.2.10-windows-x64.zip) | [Worker ZIP](web/download/v0.2.10/PASADHI-Worker-0.2.10-linux.zip) | [Worker ZIP](web/download/v0.2.10/PASADHI-Worker-0.2.10-macos.zip) | [Worker Termux](web/download/v0.2.10/PASADHI-Worker-0.2.10-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.10/SHA256SUMS.txt) |
-| v0.2.9 | [Worker ZIP](web/download/v0.2.9/PASADHI-Worker-0.2.9-windows-x64.zip) | [Worker ZIP](web/download/v0.2.9/PASADHI-Worker-0.2.9-linux.zip) | [Worker ZIP](web/download/v0.2.9/PASADHI-Worker-0.2.9-macos.zip) | [Worker Termux](web/download/v0.2.9/PASADHI-Worker-0.2.9-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.9/SHA256SUMS.txt) |
-| v0.2.8 | [Worker ZIP](web/download/v0.2.8/PASADHI-Worker-0.2.8-windows-x64.zip) | [Worker ZIP](web/download/v0.2.8/PASADHI-Worker-0.2.8-linux.zip) | [Worker ZIP](web/download/v0.2.8/PASADHI-Worker-0.2.8-macos.zip) | [Worker Termux](web/download/v0.2.8/PASADHI-Worker-0.2.8-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.8/SHA256SUMS.txt) |
-| v0.2.7 | [Worker ZIP](web/download/v0.2.7/PASADHI-Worker-0.2.7-windows-x64.zip) | [Worker ZIP](web/download/v0.2.7/PASADHI-Worker-0.2.7-linux.zip) | [Worker ZIP](web/download/v0.2.7/PASADHI-Worker-0.2.7-macos.zip) | [Worker Termux](web/download/v0.2.7/PASADHI-Worker-0.2.7-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.7/SHA256SUMS.txt) |
-| v0.2.6 | [Worker ZIP](web/download/v0.2.6/PASADHI-Worker-0.2.6-windows-x64.zip) | [Worker ZIP](web/download/v0.2.6/PASADHI-Worker-0.2.6-linux.zip) | [Worker ZIP](web/download/v0.2.6/PASADHI-Worker-0.2.6-macos.zip) | [Worker Termux](web/download/v0.2.6/PASADHI-Worker-0.2.6-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.6/SHA256SUMS.txt) |
-| v0.2.5 | [Worker ZIP](web/download/v0.2.5/PASADHI-Worker-0.2.5-windows-x64.zip) | [Worker ZIP](web/download/v0.2.5/PASADHI-Worker-0.2.5-linux.zip) | [Worker ZIP](web/download/v0.2.5/PASADHI-Worker-0.2.5-macos.zip) | [Worker Termux](web/download/v0.2.5/PASADHI-Worker-0.2.5-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.5/SHA256SUMS.txt) |
-| v0.2.4 | [Worker ZIP](web/download/v0.2.4/PASADHI-Worker-0.2.4-windows-x64.zip) | — | — | — | — | — | [SHA-256](web/download/v0.2.4/SHA256SUMS.txt) |
-| v0.2.3 | [ZIP](web/download/v0.2.3/PASADHI-0.2.3-windows-x64.zip) | [Source](web/download/v0.2.3/PASADHI-Desktop-0.2.3-linux-source.tar.gz) · [tar.gz](web/download/v0.2.3/PASADHI-Desktop-0.2.3-linux-x64.tar.gz) | [Source](web/download/v0.2.3/PASADHI-Desktop-0.2.3-macos-source.tar.gz) | [Termux](web/download/v0.2.3/PASADHI-0.2.3-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.3/SHA256SUMS.txt) |
-| v0.2.2 | [EXE](web/download/v0.2.2/PASADHI-Desktop-0.2.2.exe) | [Source](web/download/v0.2.2/PASADHI-Desktop-0.2.2-linux-source.tar.gz) · [tar.gz](web/download/v0.2.2/PASADHI-Desktop-0.2.2-linux-x64.tar.gz) | [Source](web/download/v0.2.2/PASADHI-Desktop-0.2.2-macos-source.tar.gz) | [Termux](web/download/v0.2.2/PASADHI-0.2.2-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.2/SHA256SUMS.txt) |
-| v0.2.1 | [EXE](web/download/v0.2.1/PASADHI-Desktop-0.2.1.exe) | [Source](web/download/v0.2.1/PASADHI-Desktop-0.2.1-linux-source.tar.gz) · [tar.gz](web/download/v0.2.1/PASADHI-Desktop-0.2.1-linux-x64.tar.gz) | [Source](web/download/v0.2.1/PASADHI-Desktop-0.2.1-macos-source.tar.gz) | [Termux](web/download/v0.2.1/PASADHI-0.2.1-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.1/SHA256SUMS.txt) |
-| v0.2.0 | [EXE](web/download/v0.2.0/PASADHI-Desktop-0.2.0.exe) | — | — | — | — | — | [SHA-256](web/download/v0.2.0/SHA256SUMS.txt) |
-<!-- PASADHI DOWNLOADS END -->
-
-[Download landing page](web/index.html) · [Latest manifest](web/download/latest/release.json) ·
-[v0.1.0 archive](web/download/v0.1.0/release.json) · [v0.1.1 archive](web/download/v0.1.1/release.json)
-
-After building a release, run `python scripts/prepare_website_release.py --verify`
-to preserve the versioned files and refresh the latest aliases, both download
-tables, manifests and checksums. To register a separate build directory, pass
-`--artifacts PATH`. Use `--check` to validate the published files without writing.
-Use the [desktop build guide](docs/DESKTOP.th.md) for builds.
-
-The website and White Papers use bundled open-source fonts; see [font licenses](web/fonts/README.md).

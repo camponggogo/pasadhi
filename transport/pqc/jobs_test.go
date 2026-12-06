@@ -76,3 +76,16 @@ func TestPrimeQueueTLSAndWorkerSharing(t *testing.T) {
 	}
 	t.Fatal("job never finished")
 }
+
+func TestComputePrimeRangeFallbackAndRustDelegation(t *testing.T) {
+	sum, ok := computePrimeRange(context.Background(), 2, 10000)
+	if !ok || sum != 5736396 {
+		t.Fatalf("unexpected prime sum: %d ok=%v", sum, ok)
+	}
+	// Missing/nonexistent PASADHI_CORE_BINARY must safely fall back to Go compute.
+	t.Setenv("PASADHI_CORE_BINARY", "/nonexistent/pasadhi-core")
+	sum2, ok2 := computePrimeRange(context.Background(), 2, 100)
+	if !ok2 || sum2 != 1060 {
+		t.Fatalf("fallback failed: %d ok=%v", sum2, ok2)
+	}
+}

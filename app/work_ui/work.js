@@ -175,7 +175,11 @@ function addActiveVps() {
   for (const option of Array.from(modelPicker.options)) {
     if (option.value.startsWith(vpsPrefix)) option.remove();
   }
-  if (vpsCatalog.active) modelPicker.add(new Option(vpsCatalog.active + ' · Pasadhi VPS', vpsPrefix + vpsCatalog.active));
+  if (vpsCatalog.active) {
+    const activeEntry = vpsCatalog.models.find(item => item.id === vpsCatalog.active);
+    const title = activeEntry?.label ? `${activeEntry.label} (${vpsCatalog.active})` : vpsCatalog.active;
+    modelPicker.add(new Option(title + ' · Pasadhi VPS', vpsPrefix + vpsCatalog.active));
+  }
 }
 
 function renderCatalog(data, selectActive = false) {
@@ -188,7 +192,8 @@ function renderCatalog(data, selectActive = false) {
     const row = document.createElement('div');
     row.className = 'vps-model';
     const name = document.createElement('span');
-    name.textContent = model.id + ' · ' + model.size + (model.vision ? ' · รองรับภาพ' : '');
+    const title = model.label ? `${model.label} (${model.id})` : model.id;
+    name.textContent = title + ' · ' + model.size + (model.thai ? ' · ภาษาไทย' : '') + (model.vision ? ' · รองรับภาพ' : '');
     const install = document.createElement('button');
     install.type = 'button';
     install.className = 'subtle';

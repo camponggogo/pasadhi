@@ -1,0 +1,13 @@
+[package]
+name = "pasadhi-core"
+version = "1.1.0"
+edition = "2021"
+description = "PASADHI v1.1.0 Hybrid Number-System Rust core: Fixed-Point Sexagesimal (60^4) L3 scheduling, Bit-Sliced Trit (POPCNT) recall, resource budgeting, and loopback AI dispatch"
+license = "MIT"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

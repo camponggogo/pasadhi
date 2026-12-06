@@ -4,6 +4,88 @@
 
 ---
 
+## 2026-12-06 12:14 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** อัปเดตภาพ Snapshot จริงของ `v1.1.0` (1024 × 780 และ 390 × 844), ปรับส่วน `A day in the pool` และตาราง Paper List ใน `README.md` และหน้า Landing (`web/index.html`, `web/th/index.html`) ให้เป็น `v1.1.0` ทั้งหมด
+- **วิธีแก้ไข:**
+  - จับภาพ WebView2 จริงของ PASADHI Work `v1.1.0` ครบ 3 มุมมอง (`pasadhi-work-v1.1.0-windows.png`, `pasadhi-work-v1.1.0-english-preview.png`, `pasadhi-work-v1.1.0-mobile-english-preview.png`) แสดงเวอร์ชัน `v1.1.0`, โทนสี Royal-Violet เข้มขึ้น, ตัวเลือกความจำเข้ารหัส (VPS) และปุ่มล้างหน่วยความจำ Workspace
+  - อัปเดต `README.md` ให้ส่วน `PASADHI Work v1.1.0 snapshots`, `A day in the pool (v1.1.0)` และตาราง `Versioned research trail` / `White Papers` สอดคล้องกันทั้งไฟล์ (ลบตาราง paper ซ้ำซ้อนเดิมออก)
+  - อัปเดตภาพ snapshot และลิงก์ White Papers ใน `web/index.html` และ `web/th/index.html`
+- **วันเวลา:** 2026-12-06 12:14 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - ตรวจภาพ PNG ทั้ง 3 ไฟล์ด้วยตาแล้วคมชัด ไม่ล้นกรอบ (`scrollWidth == innerWidth`)
+  - รัน `python scripts/prepare_website_release.py --check` ผ่าน และ push ขึ้น `gBrnach` (และแจ้งให้ทราบว่าหน้าแรก GitHub ปัจจุบันแสดง branch `main` ซึ่งยังเป็น `v0.2.25` จนกว่าจะ merge `gBrnach` → `main`)
+
+---
+
+## 2026-12-06 12:02 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** จัดเรียง `README.md` ฉบับอัปเกรด Major Version (`v1.0.0` → `v1.1.0`) โดยขึ้นคำอธิบายการเปลี่ยนแปลงหลักและประวัติ top-up เวอร์ชันใหม่ไว้ด้านบน คงตาราง Release/Downloads ครบ และย้าย Story เดิมไว้ด้านล่างสุด
+- **วิธีแก้ไข:**
+  - ปรับโครงสร้าง `README.md` เป็นลำดับ: (1) Major Version Upgrade (`v0.2.x` → `v1.0.0` → `v1.1.0`: What Changed — อธิบาย Polyglot Core, Hybrid Number-System Core, Thai LLM VPS, Private Memory และ UI ใหม่), (2) ตาราง Version History & Top-Up Highlights เรียงใหม่สุดบนสุด (`v1.1.0` → `v1.0.0` → `v0.2.25` → `v0.2.24` → `v0.2.21`), (3) White Papers, PASADHI Work, Quick Start & Downloads (คง markers `PASADHI QUICK START` และ `PASADHI DOWNLOADS` ครบ), (4) คง Project Story เดิมทั้งหมดไว้ด้านล่างสุดพร้อมอัปเดต Research timeline
+- **วันเวลา:** 2026-12-06 12:02 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `python scripts/prepare_website_release.py --check`: ผ่าน (`Verified 24 download versions, download tables and latest v0.2.25.`)
+  - Commit และ push ขึ้น branch `gBrnach` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - หากพร้อมปล่อย Release `v1.1.0` ขึ้น `main` แจ้งให้รัน `/full-push-github` ได้ทันที
+
+---
+
+## 2026-12-06 11:57 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** ปรับ Minor Version เป็น `1.1.0` บน branch `gBrnach` — พัฒนา **Hybrid Number-System Core** (Fixed-Point Sexagesimal L3 + Bit-Sliced/LUT-5 Trit L4 + Binary PQC L1/L2/L5) พร้อม White Paper `v1.1`
+- **วิธีแก้ไข:**
+  - **L3 Fixed-Point Sexagesimal Scheduler (`core/rust/src/main.rs` -> `pasadhi-core` v1.1.0):** เพิ่ม `sexa-split` และ `impact_sexa_ticks` สเกล `60^4 = 12,960,000` (ใช้ `i128` ระหว่างคำนวณป้องกัน overflow, แบ่งงานให้ `2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60` Workers ลงตัว 0 drift, เร็วกว่า `f64` 3.1×–3.6×)
+  - **L4 Bit-Sliced Trit Recall (`core/rust/src/main.rs` `trit-recall` + `app/work_memory.py`):** เข้ารหัสข้อความไทย/อังกฤษเป็นเวกเตอร์ 512-trit (`128 B/entry`) คำนวณความคล้ายด้วย `AND`/`OR` + `u64::count_ones()` (`POPCNT`) ผ่าน RAM-only stdin/stdout pipe (จำกัด 1 MiB) พร้อม fallback เป็น Python trigram เมื่อไม่มีไบนารี
+  - **L4 C++20 Balanced Ternary Kernels (`core/cpp/pasadhi_kernel.cpp` v1.1.0 + `core/matrix.py`):** เพิ่ม `gemv-trit-lut5` (1.60 b/wt, ลด RAM 5×, ชนะ INT8 บน SSE2 เก่า) และ `gemv-trit-popcnt` (2.0 b/wt, ~77–120 GOPS, ลด RAM 4×) พร้อมขยาย `self-test` ตรวจความถูกต้อง 0 error ครบทั้ง 4 โหมด
+  - **Python Bridge, เวอร์ชัน `1.1.0`, CI และ White Paper v1.1:** บั๊ม `DESKTOP_VERSION = '1.1.0'`, `android/app/build.gradle` (`versionCode 110`), อัปเดต `app/core_runtime.py`, `app/work_gui.py`, `app/test_core_runtime.py`, `.github/workflows/release.yml`, จัดทำ `docs/HYBRID-NUMBER-SYSTEM-v1.1.md`, `paper/PASADHI-v1.1-White-Paper.pdf`/`.md`, `scripts/build_v1_1_white_paper.py` และอัปเดต `README.md`, `docs/DESKTOP.th.md`, `docs/RESEARCH-RELEASES.md`
+- **วันเวลา:** 2026-12-06 11:57 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - Rust `cargo test` & `--release`: 5/5 passed, 0 warnings
+  - C++20 `pasadhi-kernel self-test`: 0 warnings, `max_f32_err=0.000000`, `max_int8_err=0.000000`, `max_trit_lut5_err=0`, `max_trit_popcnt_err=0`
+  - Go `transport/pqc` (`go test -count=1 ./...` พร้อม Rust `pasadhi-core` v1.1.0): ผ่านครบ
+  - Python `pytest` + `check-private-work-memory.py` (พร้อม Rust Trit recall) + `prepare_website_release.py --check` + `build_v1_1_white_paper.py` + CISA KEV scan: ผ่านทั้งหมด
+- **ค้าง/ต่อไป:**
+  - เมื่อพร้อมปล่อย Release `v1.1.0`: บิลด์แพ็กเกจ + จับภาพ Snapshot UI `1.1.0` (1024 × 780 PNG) + merge `gBrnach` → `main` และสร้าง GitHub Release ตาม `/full-push-github`
+
+---
+
+## 2026-12-06 11:36 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เพิ่มแค็ตตาล็อกโมเดลภาษาไทย (`OpenThaiGPT`, `Typhoon`, `Pathumma`, `ThaiLLM`, `THaLLE`) ใน Pasadhi VPS และจัดทำ White Paper ฉบับคัดสรรสำหรับ v1.0.0 (`PASADHI-v1.0-White-Paper.pdf`/`.md`)
+- **วิธีแก้ไข:**
+  - เพิ่ม 7 รายการโมเดลภาษาไทยที่ยืนยัน tag จริงบน Ollama / Hugging Face GGUF (`hf.co/...`) เข้า `app/work_vps.py::CATALOG` (รวมกับ `openthai/openthai-1.5-7b:latest` เดิมเป็น 8 รายการโมเดลไทย / 20 โมเดลรวมใน VPS ออฟไลน์): OpenThaiGPT 1.5 GGUF, Typhoon 2.1 Gemma3 4B, Typhoon 2 Llama3.1 8B, Pathumma-ThaiLLM 3.0 Think 8B, Pathumma 1.0 Text 7B, ThaiLLM 8B Instruct และ THaLLE 0.1 Finance 7B พร้อมแสดงชื่อและแท็ก `· ภาษาไทย` ใน `app/work_ui/work.js` และเพิ่มเทสต์ allowlist ใน `app/test_work_vps.py`
+  - จัดทำ White Paper ฉบับหลักของ v1.0.0 ที่คัดเอาเฉพาะองค์ประกอบที่มีจริงในรุ่นนี้และสนับสนุนงาน v1.0.0 อย่างเต็มที่: `paper/PASADHI-v1.0-White-Paper.pdf` (4 หน้า, โทน Royal-Violet v1.0, แผนผังสถาปัตยกรรม + กราฟ RAM 6 ภาษาและคิว `GOGC=50` + ตาราง Thai LLM VPS + ตารางผลทดสอบจริง), `paper/PASADHI-v1.0-White-Paper.md` และสคริปต์สร้าง `scripts/build_v1_white_paper.py`
+  - อัปเดต `README.md`, `docs/DESKTOP.th.md`, `docs/RESEARCH-RELEASES.md` และ `app/core_runtime.py` ให้เชื่อมโยง White Paper ฉบับ v1.0.0 เป็นเอกสารหลัก
+- **วันเวลา:** 2026-12-06 11:36 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `scripts/build_v1_white_paper.py`: สร้าง PDF 4 หน้าผ่านการตรวจ layout ทุกหน้าด้วย PyMuPDF
+  - `pytest` (`test_work`, `test_work_vps`, `test_work_update`, `test_core_runtime`), `prepare_website_release.py --check`, และ CISA KEV scan ผ่านทั้งหมด
+  - Push ขึ้น branch `gBrnach` บน GitHub
+- **ค้าง/ต่อไป:**
+  - เมื่อพร้อมปล่อย Release `v1.0.0`: บิลด์แพ็กเกจ `1.0.0` + จับภาพ Snapshot UI `1.0.0` (1024 × 780 PNG) + merge `gBrnach` → `main` และสร้าง GitHub Release `v1.0.0`
+
+---
+
+## 2026-12-06 11:30 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** ปรับ Major Version เป็น `1.0.0` บน branch `gBrnach` — เปลี่ยนสถาปัตยกรรมเป็นแบบหลายภาษาตามผลเปรียบเทียบใน White Papers ทั้งหมด พร้อมปรับความเข้มสี UI
+- **วิธีแก้ไข:**
+  - **Rust Resource Core (`core/rust/Cargo.toml`, `core/rust/src/main.rs` -> `pasadhi-core`):** พัฒนา core แบบ std-only (ไม่มี dependency ภายนอก) สำหรับคำนวณงบทรัพยากรและน้ำหนักผลกระทบ (Solution Paper v1.1 §4.5: CPU 98% / GPU 42.2%), คิวแบบจำกัดขนาดพร้อม back-pressure (`sync_channel`), คำนวณ `prime-range` สำหรับ Worker, และ loopback AI dispatch ที่รายงาน `completed`/`errors`/`p50`/`p95` (Fireworks White Paper v1.1) ตามผล RAM ต่ำสุด (5.02 MiB / 56.84 MiB queue) ใน Programming Language Benchmark v1.0
+  - **C++20 Isolated Matrix Kernel (`core/cpp/pasadhi_kernel.cpp` -> `pasadhi-kernel`):** พัฒนา kernel คูณเมทริกซ์แบบแบ่งบล็อก `f32` และ `int8` พร้อม `self-test` และเชื่อมเข้ากับ `core/matrix.py` (fallback เป็น NumPy อัตโนมัติ)
+  - **Go PQC Transport & Coordinator (`transport/pqc/main.go`, `jobs.go`, `jobs_test.go`):** ปรับจูน `debug.SetGCPercent(50)` (`GOGC=50` ลด Peak RAM คิวลง ~23.6% คง p95 ต่ำสุด 673 ms) และเพิ่มการส่งต่อ `computePrimeRange` ไปยัง Rust `pasadhi-core` เมื่อตั้งค่า `PASADHI_CORE_BINARY` (พร้อม fallback เป็น Go)
+  - **Python Host, CI & SemVer (`app/core_runtime.py`, `app/work_gui.py`, `app/__init__.py`, `android/app/build.gradle`, `scripts/prepare_website_release.py`, `.github/workflows/release.yml`, `.gitignore`):** บั๊มเวอร์ชันเป็น `1.0.0` (`versionCode 100`), รองรับ SemVer `major.minor.patch` ในสคริปต์ release, เพิ่ม job `native-engines` (Rust + C++20) ใน GitHub Actions และเพิ่มชุดทดสอบ `app/test_core_runtime.py`
+  - **ปรับความเข้มสี UI (`app/work_ui/work.css`, `web/landing.css`):** ปรับโทนม่วงหลัก `#5b418a` → `#492d7c` (`--violet-deep: #3b2269`), ตัวอักษร `#27263a` → `#1b182e`, muted `#656477` → `#504c68`, เส้นขอบและพื้นหลังโทนลาเวนเดอร์ให้คมชัดและเข้มขึ้นรับ Major Version 1.0.0
+  - **อ้างอิง White Papers ครบชุด (`docs/ARCHITECTURE-v1.0.md`, `paper/PASADHI-Programming-Language-Benchmark-v1.0.pdf`, `.md`, `.zip`, `README.md`, `docs/DESKTOP.th.md`, `docs/RESEARCH-RELEASES.md`):** เชื่อมโยง White Paper ทั้ง 5 ชุด (Language Benchmark v1.0, PSDI v1.2, Solution/Full Paper v1.1, Docker Fleet Benchmark, Fireworks v1.1) เข้ากับโมดูลโค้ดจริงทุกส่วน
+- **วันเวลา:** 2026-12-06 11:30 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `cargo +stable-x86_64-pc-windows-gnullvm test` & `--release`: 3 passed, ไบนารี 369 KB (`pasadhi-core.exe`)
+  - `clang++ -O3 -std=c++20 -Wall -Wextra` & `pasadhi-kernel.exe self-test`: ผ่าน (`max_f32_err=0.000000`, `max_int8_err=0.000000`, `gemm-f32 256` = 10.48 GFLOP/s, ไบนารี 800 KB)
+  - `go test -count=1 ./...` (`transport/pqc` พร้อม `PASADHI_CORE_BINARY` ชี้ไป Rust core): ผ่าน (`ok pasadhi.local/pqc 3.306s`)
+  - `pytest` (`test_work`, `test_work_vps`, `test_work_update`, `test_core_runtime`): **18 passed**
+  - `check-private-work-memory.py` & `prepare_website_release.py --check`: ผ่านทั้งหมด
+  - CISA KEV scan (`known_exploited_vulnerabilities 09-02-2026.csv`, 1,810 รายการ): ไม่พบ KEV สำหรับ Rust/C++/Go/Python stdlib/`psutil`/`zeroconf` (พบเฉพาะ `CVE-2019-15752` ของ Docker Desktop CE บน host)
+- **ค้าง/ต่อไป:**
+  - หากพร้อมออก Release `v1.0.0` จริง: บิลด์แพ็กเกจ Windows/Linux/macOS/Android + จับภาพ Snapshot UI `v1.0.0` (1024 × 780 PNG) ตาม `/full-push-github` แล้ว merge `gBrnach` → `main` และสร้าง GitHub Release `v1.0.0`
+
+---
+
 ## 2026-12-06 11:13 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เผยแพร่ PASADHI Work v0.2.25 ขึ้น GitHub (`main`, tag `v0.2.25` และ GitHub Release `v0.2.25`) พร้อมฟีเจอร์หน่วยความจำแชตส่วนตัวแบบเข้ารหัส PQC และขยายแค็ตตาล็อกโมเดล VPS
 - **วิธีแก้ไข:**

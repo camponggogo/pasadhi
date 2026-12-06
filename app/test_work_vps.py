@@ -58,3 +58,20 @@ def test_models_install_in_volume_and_chat_is_offline(monkeypatch, tmp_path):
         assert command[command.index('--memory') + 1] == str(1024**3)
         assert 'OLLAMA_NO_CLOUD=1' in command and 'OLLAMA_HOST=127.0.0.1:11434' in command
     assert len([args for args, _ in calls if args[0] == 'rm']) == 2
+
+
+def test_thai_llm_catalog_models_are_allowlisted():
+    expected = (
+        'openthai/openthai-1.5-7b:latest',
+        'hf.co/openthaigpt/openthaigpt1.5-7b-instruct-GGUF:Q4_K_M',
+        'scb10x/typhoon2.1-gemma3-4b:latest',
+        'scb10x/llama3.1-typhoon2-8b-instruct:latest',
+        'hf.co/nectec/pathumma-thaillm-8b-think-3.0.0-GGUF:Q4_K_M',
+        'hf.co/nectec/Pathumma-llm-text-1.0.0:Q4_K_M',
+        'hf.co/mradermacher/ThaiLLM-8B-Instruct-GGUF:Q4_K_M',
+        'hf.co/KBTG-Labs/THaLLE-0.1-7B-fa-GGUF:Q4_K_M',
+    )
+    for tag in expected:
+        assert work_vps.published_model(tag) == tag
+        assert work_vps.CATALOG[tag]['thai'] is True
+        assert work_vps.CATALOG[tag]['label']

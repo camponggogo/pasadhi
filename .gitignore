@@ -1,3 +1,7 @@
 __pycache__/
 *.py[cod]
 /paper/_build/
+/core/rust/target/
+/core/cpp/pasadhi-kernel
+/core/cpp/pasadhi-kernel.exe
+
