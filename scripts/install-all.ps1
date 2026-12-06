@@ -506,17 +506,15 @@ try {
 Write-Step "6/7 Creating ready-to-run launchers (uses PSF-signed python.exe)"
 $bootstrapPy = @'
 """Folder-name-independent launcher for PASADHI Work GUI and CLI."""
-import importlib.util
 from pathlib import Path
 import sys
+import types
 
 ROOT = Path(__file__).resolve().parent
-spec = importlib.util.spec_from_file_location(
-    'pasadhi', ROOT / '__init__.py', submodule_search_locations=[str(ROOT)]
-)
-module = importlib.util.module_from_spec(spec)
-sys.modules['pasadhi'] = module
-spec.loader.exec_module(module)
+pkg = types.ModuleType('pasadhi')
+pkg.__path__ = [str(ROOT)]
+pkg.__file__ = str(ROOT / '__init__.py')
+sys.modules['pasadhi'] = pkg
 
 mode = sys.argv.pop(1) if len(sys.argv) > 1 and sys.argv[1] in {'gui', 'cli'} else 'gui'
 if mode == 'cli':
