@@ -1,0 +1,56 @@
+[
+  {
+    "file": "PASADHI-1.1.0-PQC.tar.gz",
+    "platform": "pqc",
+    "version": "1.1.0",
+    "label": "tar.gz",
+    "alias": "PASADHI-PQC.tar.gz",
+    "bytes": 38984568,
+    "sha256": "a373762dee7813aa43167d863de133eb8c03725d6f6727b6ab4332e6069c60c2"
+  },
+  {
+    "file": "PASADHI-1.1.0-PQC.zip",
+    "platform": "pqc",
+    "version": "1.1.0",
+    "label": "ZIP",
+    "alias": "PASADHI-PQC.zip",
+    "bytes": 39073277,
+    "sha256": "fdf80c4604053f430d1c1ee4813ace10997f231fe11c114a4eea84a7a751caae"
+  },
+  {
+    "file": "PASADHI-1.1.0-android-termux.zip",
+    "platform": "android",
+    "version": "1.1.0",
+    "label": "Termux",
+    "alias": "PASADHI-android-termux.zip",
+    "bytes": 8000869,
+    "sha256": "beeb3e636664dc94b45498a4fcc0053f78a2bf985e01bc9653544c5540a7b271"
+  },
+  {
+    "file": "PASADHI-1.1.0-windows-x64.zip",
+    "platform": "windows",
+    "version": "1.1.0",
+    "label": "ZIP",
+    "alias": "PASADHI-windows.zip",
+    "bytes": 50315010,
+    "sha256": "fa3171ba946b81791c91ba915535aaaa3010e44d2161574b7249832bdd294c28"
+  },
+  {
+    "file": "PASADHI-Desktop-1.1.0-linux-source.tar.gz",
+    "platform": "linux",
+    "version": "1.1.0",
+    "label": "Source",
+    "alias": "PASADHI-linux.tar.gz",
+    "bytes": 14532935,
+    "sha256": "57638a666c6ff2d29a3b28dd19f174fa3f9a2c67bc6248e4a3bca635bc1a8187"
+  },
+  {
+    "file": "PASADHI-Desktop-1.1.0-macos-source.tar.gz",
+    "platform": "macos",
+    "version": "1.1.0",
+    "label": "Source",
+    "alias": "PASADHI-macos.tar.gz",
+    "bytes": 14959092,
+    "sha256": "47d1cb78785381648d59e95c7d110c750ecd41ae3de8b03e60d189a968f911a8"
+  }
+]

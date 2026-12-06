@@ -22,7 +22,7 @@ def stage_source(stage):
     package.mkdir()
     for directory in ('app', 'core'):
         shutil.copytree(ROOT / directory, package / directory,
-                        ignore=shutil.ignore_patterns('__pycache__', 'test_*.py', '*.png'))
+                        ignore=shutil.ignore_patterns('__pycache__', 'test_*.py', '*.png', 'target', '*.exe', 'pasadhi-kernel'))
     shutil.copy2(ROOT / 'brand' / 'logo-light-transparent.png', package / 'app' / 'work_ui')
     shutil.copy2(ROOT / '__init__.py', package)
     for filename in ('work_cli_launcher.py', 'work_gui_launcher.py', 'LICENSE', 'NOTICE'):
@@ -86,6 +86,23 @@ def build_source(stage, output, pqc_binaries=None):
     write_zip(stage, output / f'PASADHI-{VERSION}-android-termux.zip')
 
 
+def stage_native(stage, system, arch):
+    folder = stage / 'pasadhi' / 'app' / 'native-bin'
+    if folder.exists():
+        shutil.rmtree(folder)
+    suffix = '.exe' if system == 'windows' else ''
+    candidates = (
+        (ROOT / 'core' / 'rust' / 'target' / 'release' / f'pasadhi-core{suffix}', f'pasadhi-core-{system}-{arch}{suffix}'),
+        (ROOT / 'core' / 'cpp' / f'pasadhi-kernel{suffix}', f'pasadhi-kernel-{system}-{arch}{suffix}'),
+    )
+    found = [(src, dst) for src, dst in candidates if src.is_file() and not src.is_symlink()]
+    if found:
+        folder.mkdir()
+        for src, dst in found:
+            shutil.copy2(src, folder / dst)
+    return folder
+
+
 def build_native(stage, build, output, pqc_binaries=None):
     deps = ROOT / 'paper' / '_build' / 'build-deps'
     if sys.platform == 'win32' and deps.exists():
@@ -98,6 +115,9 @@ def build_native(stage, build, output, pqc_binaries=None):
 
     system = platform.system().lower()
     pqc = stage_pqc(stage, pqc_binaries, system)
+    machine = {'amd64': 'amd64', 'x86_64': 'amd64', 'aarch64': 'arm64', 'arm64': 'arm64'}.get(
+        platform.machine().lower(), platform.machine().lower())
+    native_engines = stage_native(stage, system, machine)
     architecture = {'amd64': 'x64', 'x86_64': 'x64', 'aarch64': 'arm64'}.get(
         platform.machine().lower(), platform.machine().lower())
     product = output / f'PASADHI-{VERSION}-windows-{architecture}' if system == 'windows' else build / 'native'
@@ -114,6 +134,9 @@ def build_native(stage, build, output, pqc_binaries=None):
     if pqc.exists():
         for binary in pqc.iterdir():
             options.extend(('--add-binary', str(binary) + ':pasadhi/app/pqc-bin'))
+    if native_engines.exists():
+        for binary in native_engines.iterdir():
+            options.extend(('--add-binary', str(binary) + ':pasadhi/app/native-bin'))
     run([*common, '--name', 'pasadhi-work', *options, '--add-data', assets, '--collect-data', 'webview',
          str(stage / 'work_gui_launcher.py')])
     run([*common, '--name', 'pasadhi-cli', '--onefile', str(stage / 'work_cli_launcher.py')])

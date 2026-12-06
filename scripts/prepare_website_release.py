@@ -221,6 +221,15 @@ def download_pages(versions, latest):
         yield thai, html.replace('href="download/', 'href="../download/')
 
 
+def _release_dirs(base):
+    return sorted(
+        (path for path in base.glob('v*') if path.is_dir() and VERSION.fullmatch(path.name[1:])
+         and tuple(map(int, path.name[1:].split('.'))) >= (0, 2, 0)),
+        key=lambda path: tuple(map(int, path.name[1:].split('.'))),
+        reverse=True,
+    )
+
+
 def verify_downloads():
     def verify_manifest(folder):
         data = json.loads((folder / 'release.json').read_text(encoding='utf-8'))
@@ -236,10 +245,9 @@ def verify_downloads():
                 raise ValueError(f'Invalid published package: {folder.name}/{name}')
         return data
 
-    folders = sorted((path for path in DOWNLOAD.glob('v0.2.*') if VERSION.fullmatch(path.name[1:])),
-                     key=lambda path: tuple(map(int, path.name[1:].split('.'))), reverse=True)
+    folders = _release_dirs(DOWNLOAD)
     if not folders:
-        raise ValueError('No published v0.2.x release directories')
+        raise ValueError('No published release directories')
     versions = {folder.name[1:]: verify_manifest(folder) for folder in folders}
     latest = verify_manifest(DOWNLOAD / 'latest')
     expected = {row['file']: row['sha256'] for row in next(iter(versions.values()))}
@@ -268,11 +276,11 @@ def main():
         verify_downloads()
         return
     if args.version and VERSION.fullmatch(args.version) is None:
-        parser.error('--version requires 0.2.x')
-    existing = [path for path in sorted(DOWNLOAD.glob('v0.2.*')) if VERSION.fullmatch(path.name[1:])]
+        parser.error('--version requires major.minor.patch')
+    existing = _release_dirs(DOWNLOAD)
     builds = ROOT / 'output' / 'releases'
-    roots = [*existing, *args.artifacts, *sorted(builds.glob('v0.2.*')), builds / 'hardware-controls', builds,
-             *sorted((DOWNLOAD / 'worker').glob('v0.2.*')), *sorted((ROOT / 'output' / 'worker').glob('v0.2.*'))]
+    roots = [*existing, *args.artifacts, *_release_dirs(builds), builds / 'hardware-controls', builds,
+             *_release_dirs(DOWNLOAD / 'worker'), *_release_dirs(ROOT / 'output' / 'worker')]
     with TemporaryDirectory(prefix='.stage-', dir=DOWNLOAD) as directory:
         staging = Path(directory)
         versions = publish(collect(roots, staging, args.version), args.verify)

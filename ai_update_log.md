@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-12-06 12:25 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** บิลด์แพ็กเกจ `v1.1.0` ครบทุกแพลตฟอร์มและดำเนินการ `/full-push-github` (merge `gBrnach` → `main`, tag `v1.1.0`, และ GitHub Release `v1.1.0`)
+- **วิธีแก้ไข:**
+  - Cross-compile Go PQC `v1.1.0` ครบ 6 แพลตฟอร์ม (`windows/amd64`, `linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64`, `android/arm64`) แพ็กเป็น `PASADHI-1.1.0-PQC.zip`/`.tar.gz`
+  - ปรับปรุง `scripts/build_desktop.py` ให้ฝังไบนารี native Rust `pasadhi-core` + C++20 `pasadhi-kernel` + Go `pasadhi-pqc` เข้า Windows standalone `pasadhi-work.exe` และตัด `target/`/`*.exe` ออกจากชุด source bundles (Linux, macOS, Android Termux)
+  - ปรับ `scripts/prepare_website_release.py` (`_release_dirs`) ให้รองรับ SemVer `v1.x+` ใน `--verify` และ `--check` แล้ว stage `web/download/v1.1.0/` + `web/download/latest/` พร้อมอัปเดต `README.md`, `web/index.html`, `web/th/index.html`
+  - Merge `gBrnach` → `main` แบบ fast-forward, ติด tag `v1.1.0`, push ขึ้น GitHub และสร้าง GitHub Release `v1.1.0` (`Latest`) พร้อมอัปโหลดครบ 8 ไฟล์
+- **วันเวลา:** 2026-12-06 12:25 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `prepare_website_release.py --check`: `Verified 25 download versions, download tables and latest v1.1.0.`
+  - `pytest` (`21 passed`), Rust (`5 passed`), C++20 (`self-test` 4 โหมด 0 error), Go PQC (`ok pasadhi.local/pqc`), `check-private-work-memory.py` (`passed`), `pasadhi-cli.exe --help` (`exit 0`), และ CISA KEV scan (`known_exploited_vulnerabilities 09-02-2026.csv`, 0 native dep KEV hits) ผ่านทั้งหมด
+- **ค้าง/ต่อไป:**
+  - ติดตามผล GitHub Actions workflow `build` บน tag `v1.1.0` (สร้าง Linux/macOS native & Android debug APK อัตโนมัติบน CI)
+
+---
+
 ## 2026-12-06 12:14 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** อัปเดตภาพ Snapshot จริงของ `v1.1.0` (1024 × 780 และ 390 × 844), ปรับส่วน `A day in the pool` และตาราง Paper List ใน `README.md` และหน้า Landing (`web/index.html`, `web/th/index.html`) ให้เป็น `v1.1.0` ทั้งหมด
 - **วิธีแก้ไข:**
