@@ -4,6 +4,32 @@
 
 ---
 
+## 2026-12-07 03:18 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** อัปเกรด `v1.1.3` รองรับการแชร์พื้นที่เก็บข้อมูล **ทุกไดรฟ์ในเครื่อง + External USB + Mapped Network Drive + NAS / Share Drive ข้ามทุก OS** (Windows, Linux, macOS, Android/Termux)
+- **วิธีแก้ไข:**
+  - `app/work_storage.py`:
+    - เพิ่ม `discover_drives()` สแกนไดรฟ์อัตโนมัติครบทุก OS:
+      - **Windows:** สแกนทุกไดรฟ์ `A:`–`Z:` ด้วย `psutil` + `GetLogicalDrives`/`GetDriveTypeW` (แยก `Local Drive`, `USB/External`, `NAS/Network` เช่น `Z:\`) และรองรับพาธ **UNC/SMB** โดยตรง (เช่น `\\192.168.1.10\pasadhi`)
+      - **Linux:** สแกนพาร์ทิชันจริง + ไดรฟ์ต่อเพิ่ม + เมานต์เครือข่าย `cifs`/`smb3`/`nfs`/`nfs4`/`sshfs`/`fuse` (ข้าม pseudo-FS อย่าง `proc`/`sysfs`/`tmpfs`/`squashfs`/`overlay`)
+      - **macOS:** สแกน `/` และทุกโวลุ่มใน `/Volumes/*` (APFS/ExFAT/SMB/AFP/NFS)
+      - **Android / Termux:** สแกน `/storage/emulated/0`, SD card/USB ใน `/storage/*` และ `$HOME`
+    - เพิ่ม `validate_storage_target()` ตรวจความปลอดภัยพาธเข้มงวด (ป้องกัน CWE-22 Path Traversal `..`, บล็อกอักขระควบคุม, บล็อกโฟลเดอร์ระบบ `C:\Windows`, `/etc`, `/proc`, `/System`, ป้องกัน Symlink CWE-59, จำกัดสูงสุด 16 เป้าหมาย และแยกเก็บไฟล์จองในโฟลเดอร์ `pasadhi-storage/` ไม่แตะไฟล์ผู้ใช้)
+    - อัปเกรด `reserve()` ให้ทำงานได้ทุก OS และทุกระบบไฟล์ (NTFS VHDX / Linux `posix_fallocate` / และ fallback อัตโนมัติเป็น preallocated `.img` แบบ chunked zero-fill + `fsync` + `_publish_file` สำหรับ NAS/SMB/NFS/ExFAT/macOS APFS/Android ที่ไม่รองรับ VHDX หรือ hard link)
+    - รวมยอด `free_bytes`, `reserved_bytes`, `requested_bytes` จากทุกไดรฟ์/NAS ที่เลือกเข้าด้วยกัน เพื่อให้ `worker_resources()` และหน้า **Dashboard** แสดงความจุรวมทุกไดรฟ์/NAS ทันที
+  - `app/work_gui.py`: เพิ่ม `Workspace.storage_config()`, `storage_info()`, `update_storage_paths()` และ endpoint `POST /api/storage-paths` (เพิ่ม/ติ๊กเลือก/เอาออก โดยไม่ลบไฟล์จริงบน NAS) พร้อมรองรับ `disk-reserve` ทั้งแบบจองทุกไดรฟ์ที่เลือกและเจาะจงรายไดรฟ์
+  - `app/work_ui/index.html`, `app/work_ui/work.js`, `app/work_ui/work.css`: เพิ่มแผง **ไดรฟ์ในเครื่อง · External · NAS / Share Drive (ทุก OS)** ในหน้าตั้งค่า `HDD / SSD / NAS (%)` พร้อม checkbox ติ๊กเลือกหลายไดรฟ์พร้อมกัน, ช่อง `+ เพิ่มไดรฟ์ / NAS`, ปุ่ม `สแกนไดรฟ์ใหม่`, ปุ่ม `จองไดรฟ์นี้` แยกรายไดรฟ์ และปุ่ม `จองพื้นที่ดิสก์ (ทั้งหมดที่เลือก)` (CSP-safe 100%, ใช้ `textContent` ทั้งหมด)
+  - `app/test_work.py`: เพิ่ม unit test `test_storage_target_validation_cross_os_and_security` และ `test_multi_drive_and_nas_storage_status_and_reservation`
+- **วันเวลา:** 2026-12-07 03:18 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work_vps.py app/test_work.py app/test_work_update.py app/test_core_runtime.py -v`: **39 passed in 12.87s**
+  - `node --check app/work_ui/work.js`: **OK**
+  - Live drive scan บนเครื่องทดสอบ Windows: ตรวจพบ `C:\` (`NTFS`, `9.79 GiB`) และ `D:\` (`NTFS`, `8.77 GiB`) อัตโนมัติครบถ้วน
+  - Push `main` และอัปเดต tag `v1.1.3` ขึ้น GitHub เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง (อัปเดตเครื่องเป็น `v1.1.3` ล่าสุดแล้วเลือกติ๊กไดรฟ์ `C:\`, `D:\`, `E:\` หรือเพิ่มพาธ NAS/Share Drive ได้ทันทีในหน้า ตั้งค่าในเครื่อง → HDD / SSD / NAS)
+
+---
+
 ## 2026-12-07 03:11 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** แก้ error `failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine` ตอนกด **Install AI Model** ใน `v1.1.3` — เพิ่ม **Dockerless Native Ollama Runtime & Auto-Provisioner** (ติดตั้งและรันโมเดล AI ทั้ง 20 รุ่นบนเครื่องได้ทันทีโดย **ไม่ต้องเปิดหรือติดตั้ง Docker Desktop**)
 - **วิธีแก้ไข:**

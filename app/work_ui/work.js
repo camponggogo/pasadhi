@@ -657,17 +657,136 @@ function setShare(data) {
   void loadStorage();
 }
 
+let lastStorage = null;
+function driveKindLabel(kind) {
+  if (kind === 'network') return 'NAS / Share';
+  if (kind === 'removable') return 'USB / External';
+  return 'Local Drive';
+}
 function renderStorage(device) {
+  lastStorage = device;
   const gib = size => (size / 1024 ** 3).toFixed(2) + ' GiB';
   const detail = $('disk-detail');
-  detail.textContent = (device.volume ? device.volume + ' · ' : '') + 'พื้นที่ว่าง ' + gib(device.free_bytes);
-  $('reserve-disk').disabled = !device.supported || share?.paused ||
-    !!device.reserved_bytes || device.requested_bytes < 64 * 1024 ** 2;
-  $('storage-status').textContent = device.reserved_bytes
-    ? 'จองแล้ว ' + gib(device.reserved_bytes) + ' · ' + device.path
-    : device.supported ? 'จองได้ ' + gib(device.requested_bytes) +
-      ' · ' + (device.mode === 'fixed-vhdx' ? 'VHDX แบบ fixed' : 'ไฟล์ดิสก์แบบจองบล็อกจริง')
-      : 'ระบบนี้ยังไม่รองรับการจองพื้นที่จาก Work';
+  detail.textContent = (device.volume ? device.volume + ' · ' : '') + 'พื้นที่ว่างรวม ' + gib(device.free_bytes || 0);
+
+  const list = $('storage-drives');
+  if (list) {
+    list.replaceChildren();
+    const drives = Array.isArray(device.drives) ? device.drives : [];
+    if (!drives.length) {
+      const empty = document.createElement('p');
+      empty.className = 'device-note';
+      empty.textContent = 'ไม่พบไดรฟ์ที่พร้อมใช้งาน กด "+ เพิ่มไดรฟ์ / NAS" เพื่อระบุพาธเอง';
+      list.appendChild(empty);
+    } else {
+      for (const drive of drives) {
+        const row = document.createElement('div');
+        row.className = 'storage-drive-row' + (drive.selected ? ' selected' : '') + (!drive.online ? ' offline' : '');
+
+        const main = document.createElement('label');
+        main.className = 'storage-drive-main';
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = Boolean(drive.selected);
+        checkbox.onchange = handle(async () => {
+          const currentSelected = new Set((lastStorage?.selected_paths) || []);
+          if (checkbox.checked) currentSelected.add(drive.root);
+          else currentSelected.delete(drive.root);
+          renderStorage(await api('storage-paths', {paths: Array.from(currentSelected)}));
+          status('อัปเดตรายการไดรฟ์สำหรับแชร์แล้ว');
+        });
+
+        const info = document.createElement('div');
+        info.className = 'storage-drive-info';
+
+        const topLine = document.createElement('div');
+        topLine.className = 'storage-drive-top';
+
+        const title = document.createElement('strong');
+        title.textContent = drive.root;
+        topLine.appendChild(title);
+
+        const badge = document.createElement('span');
+        badge.className = 'storage-badge kind-' + (drive.kind || 'local');
+        badge.textContent = driveKindLabel(drive.kind) + (drive.fstype ? ' · ' + drive.fstype : '');
+        topLine.appendChild(badge);
+
+        if (drive.is_default) {
+          const defBadge = document.createElement('span');
+          defBadge.className = 'storage-badge kind-default';
+          defBadge.textContent = 'หลัก';
+          topLine.appendChild(defBadge);
+        }
+
+        const sub = document.createElement('small');
+        sub.className = 'storage-drive-meta';
+        if (!drive.online) {
+          sub.textContent = 'ออฟไลน์ · ' + (drive.error || 'ไม่สามารถเข้าถึงได้');
+        } else if (drive.reserved_bytes) {
+          sub.textContent = 'ว่าง ' + gib(drive.free_bytes) + ' · จองแล้ว ' + gib(drive.reserved_bytes) +
+            ' (' + (drive.mode === 'fixed-vhdx' ? 'VHDX' : 'IMG') + ')';
+        } else {
+          sub.textContent = 'ว่าง ' + gib(drive.free_bytes) + ' · จองได้ ' + gib(drive.requested_bytes) +
+            ' (' + (drive.mode === 'fixed-vhdx' ? 'VHDX' : 'IMG ทุก OS/NAS') + ')';
+        }
+
+        info.append(topLine, sub);
+        main.append(checkbox, info);
+        row.appendChild(main);
+
+        const controls = document.createElement('div');
+        controls.className = 'storage-drive-actions';
+
+        if (drive.selected && drive.online && !drive.reserved_bytes && drive.requested_bytes >= 64 * 1024 ** 2 && !share?.paused) {
+          const reserveOne = document.createElement('button');
+          reserveOne.type = 'button';
+          reserveOne.className = 'subtle storage-mini-btn';
+          reserveOne.textContent = 'จองไดรฟ์นี้';
+          reserveOne.onclick = handle(async () => {
+            if (!share || Number($('disk').value) !== share.disk_pct) {
+              throw new Error('บันทึกเปอร์เซ็นต์ HDD ก่อนจองพื้นที่');
+            }
+            await start({kind: 'disk-reserve', target: drive.root}, 'storage-status');
+          });
+          controls.appendChild(reserveOne);
+        }
+
+        if (drive.custom) {
+          const removeBtn = document.createElement('button');
+          removeBtn.type = 'button';
+          removeBtn.className = 'quiet storage-mini-btn';
+          removeBtn.textContent = 'เอาออก';
+          removeBtn.onclick = handle(async () => {
+            renderStorage(await api('storage-paths', {remove: drive.root}));
+            status('นำรายการไดรฟ์/NAS ออกจากลิสต์แล้ว (ไม่ได้ลบไฟล์จริง)');
+          });
+          controls.appendChild(removeBtn);
+        }
+
+        if (controls.childElementCount) row.appendChild(controls);
+        list.appendChild(row);
+      }
+    }
+  }
+
+  const reservable = Number(device.reservable_count ?? (device.reserved_bytes ? 0 : (device.requested_bytes >= 64 * 1024 ** 2 ? 1 : 0)));
+  $('reserve-disk').disabled = !device.supported || share?.paused || reservable <= 0;
+  if (device.reserved_bytes && reservable > 0) {
+    $('storage-status').textContent = 'จองแล้วรวม ' + gib(device.reserved_bytes) +
+      ' · ยังจองเพิ่มได้อีก ' + reservable + ' ไดรฟ์ (รวมเป้าหมาย ' + gib(device.requested_bytes) + ')';
+  } else if (device.reserved_bytes) {
+    $('storage-status').textContent = 'จองแล้วรวม ' + gib(device.reserved_bytes) + ' · ' + device.path;
+  } else if (device.selected_count === 0) {
+    $('storage-status').textContent = 'เลือกอย่างน้อย 1 ไดรฟ์หรือ NAS ด้านบนเพื่อแชร์พื้นที่เก็บข้อมูล';
+  } else {
+    const modeText = device.mode === 'fixed-vhdx'
+      ? 'VHDX แบบ fixed'
+      : device.mode === 'multi-drive'
+        ? 'Multi-Drive / NAS (VHDX + Preallocated IMG)'
+        : 'ไฟล์ดิสก์แบบจองพื้นที่จริง (รองรับทุก OS และ NAS)';
+    $('storage-status').textContent = 'จองได้รวม ' + gib(device.requested_bytes) + ' · ' + modeText;
+  }
 }
 async function loadStorage() {
   try { renderStorage(await api('storage')); }
@@ -679,6 +798,30 @@ $('reserve-disk').onclick = handle(async () => {
   try { await start({kind: 'disk-reserve'}, 'storage-status'); }
   catch (error) { void loadStorage(); throw error; }
 });
+if ($('refresh-drives')) {
+  $('refresh-drives').onclick = handle(async () => {
+    await loadStorage();
+    status('สแกนไดรฟ์และ NAS ใหม่แล้ว');
+  });
+}
+if ($('add-storage-path')) {
+  const addCustomDrive = handle(async () => {
+    const input = $('custom-storage-path');
+    const raw = input.value.trim();
+    if (!raw) throw new Error('ระบุพาธไดรฟ์หรือ NAS ก่อนเพิ่ม');
+    const updated = await api('storage-paths', {add: raw});
+    input.value = '';
+    renderStorage(updated);
+    status('เพิ่มไดรฟ์ / NAS ในรายการแชร์แล้ว');
+  });
+  $('add-storage-path').onclick = addCustomDrive;
+  $('custom-storage-path').addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      addCustomDrive();
+    }
+  });
+}
 for (const kind of ['vault-init', 'vault-pack', 'vault-unpack']) {
   $(kind).onclick = handle(async () => {
     const workspace = $('workspace').value.trim();

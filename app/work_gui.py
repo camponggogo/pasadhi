@@ -211,13 +211,85 @@ class Workspace:
                 'active': state.get('active') if state.get('active') in installed else None,
                 'runtime': work_vps.runtime_status(self.config.parent)}
 
+    def storage_config(self):
+        config, _ = self.read_settings()
+        selected = config.get('storage_paths')
+        if not isinstance(selected, list):
+            selected = None
+        else:
+            selected = [item for item in selected if isinstance(item, str)]
+        custom = config.get('storage_custom_paths')
+        if not isinstance(custom, list):
+            custom = []
+        else:
+            custom = [item for item in custom if isinstance(item, str)]
+        return selected, custom
+
+    def storage_info(self, share=None):
+        if share is None:
+            _, share = self.read_settings()
+        selected, custom = self.storage_config()
+        return work_storage.storage_status(
+            self.config.parent, share, selected_paths=selected, custom_paths=custom
+        )
+
+    def update_storage_paths(self, payload):
+        with self.config_lock:
+            config, share = self.read_settings()
+            selected = config.get('storage_paths')
+            if not isinstance(selected, list):
+                current = work_storage.storage_status(self.config.parent, share)
+                selected = list(current['selected_paths'])
+            custom = config.get('storage_custom_paths')
+            if not isinstance(custom, list):
+                custom = []
+
+            if 'paths' in payload:
+                raw_paths = payload['paths']
+                if not isinstance(raw_paths, list):
+                    raise ValueError('รายการไดรฟ์ต้องเป็นลิสต์')
+                if len(raw_paths) > work_storage.MAX_STORAGE_PATHS:
+                    raise ValueError(f'เลือกได้สูงสุด {work_storage.MAX_STORAGE_PATHS} ไดรฟ์/NAS ต่อเครื่อง')
+                dedup = []
+                seen = set()
+                for item in raw_paths:
+                    norm = work_storage.validate_storage_target(item)
+                    key = work_storage._path_key(norm)
+                    if key not in seen:
+                        seen.add(key)
+                        dedup.append(norm)
+                selected = dedup
+
+            if 'add' in payload and payload['add'] is not None:
+                norm = work_storage.validate_storage_target(payload['add'])
+                key = work_storage._path_key(norm)
+                if not any(work_storage._path_key(c) == key for c in custom):
+                    if len(custom) >= work_storage.MAX_STORAGE_PATHS:
+                        raise ValueError(f'เพิ่มพาธไดรฟ์/NAS ได้สูงสุด {work_storage.MAX_STORAGE_PATHS} รายการ')
+                    custom.append(norm)
+                if not any(work_storage._path_key(s) == key for s in selected):
+                    if len(selected) >= work_storage.MAX_STORAGE_PATHS:
+                        raise ValueError(f'เลือกได้สูงสุด {work_storage.MAX_STORAGE_PATHS} ไดรฟ์/NAS ต่อเครื่อง')
+                    selected.append(norm)
+
+            if 'remove' in payload and payload['remove'] is not None:
+                norm = work_storage.validate_storage_target(payload['remove'])
+                key = work_storage._path_key(norm)
+                custom = [c for c in custom if work_storage._path_key(c) != key]
+                selected = [s for s in selected if work_storage._path_key(s) != key]
+
+            config['storage_paths'] = selected
+            config['storage_custom_paths'] = custom
+            self.write_config(config)
+        return self.storage_info(share)
+
     def worker_resources(self):
         _, share = self.read_settings()
         if share.night_only and 8 <= time.localtime().tm_hour < 18:
             share.paused = True
         info = probe.hardware_summary()
         limits = budget.limits(share, info['threads'] or 1, info['ram_gib'], 0, 0, info['gpu_memory_gib'])
-        storage = work_storage.storage_status(self.config.parent, share)
+        storage = self.storage_info(share)
         disk = min(storage['reserved_bytes'], storage['requested_bytes']) if not share.paused else 0
         core_budget = core_runtime.evaluate_budget(
             share.cpu_pct, share.ram_pct, share.gpu_pct,
@@ -578,7 +650,7 @@ class Workspace:
     def dashboard_snapshot(self):
         _, share = self.read_settings()
         info = probe.hardware_summary()
-        storage = work_storage.storage_status(self.config.parent, share)
+        storage = self.storage_info(share)
         local_res = self.worker_resources()
         local_offered = local_res.get('offered', {})
         cpu_used = 0.0
@@ -799,7 +871,18 @@ class Workspace:
                 status('กำลังจองพื้นที่ดิสก์ด้วยระบบไฟล์…')
                 with self.config_lock:
                     share = self.read_settings()[1]
-                result = work_storage.reserve(self.config.parent, share)
+                    selected, custom = self.storage_config()
+                target = data.get('target')
+                if target is not None and not isinstance(target, str):
+                    raise ValueError('พาธปลายทางไม่ถูกต้อง')
+                result = work_storage.reserve(
+                    self.config.parent,
+                    share,
+                    selected_paths=selected,
+                    custom_paths=custom,
+                    target_path=target or None,
+                    progress=status,
+                )
                 self.emit('storage', result)
             elif kind in ('vault-init', 'vault-pack', 'vault-unpack'):
                 status('กำลังประมวลผล PSDI บนเครื่อง…')
@@ -903,7 +986,7 @@ class WorkRequest(BaseHTTPRequestHandler):
             elif path == '/api/hardware':
                 self.respond(200, probe.hardware_summary())
             elif path == '/api/storage':
-                self.respond(200, work_storage.storage_status(state.config.parent, state.read_settings()[1]))
+                self.respond(200, state.storage_info())
             elif worker_resources:
                 self.respond(200, state.worker_resources())
             elif path == '/api/events':
@@ -946,6 +1029,8 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.respond(200, {'file': file.name})
             elif self.path == '/api/settings':
                 self.respond(200, state.save_settings(payload))
+            elif self.path == '/api/storage-paths':
+                self.respond(200, state.update_storage_paths(payload))
             elif self.path == '/api/fleet-job':
                 group = state.fleet_group()
                 if 'id' in payload and 'limit' not in payload:

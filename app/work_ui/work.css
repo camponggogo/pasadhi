@@ -266,3 +266,44 @@ input.sr-only { width: 1px; padding: 0; }
 @media (max-width: 480px) {
   .dash-kpi-grid, .gauge-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.storage-panel {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 12px; border-radius: 12px;
+  border: 1px solid var(--line); background: #faf8fe;
+}
+.storage-panel-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; flex-wrap: wrap; font-size: .84rem; color: var(--ink);
+}
+.storage-drive-list {
+  display: flex; flex-direction: column; gap: 6px;
+  max-height: 220px; overflow-y: auto; padding-right: 2px;
+}
+.storage-drive-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--line); background: #fff;
+}
+.storage-drive-row.selected { border-color: var(--brand); background: #f6f0ff; }
+.storage-drive-row.offline { opacity: .72; background: #faf6f6; }
+.storage-drive-main {
+  display: flex; align-items: flex-start; gap: 8px;
+  flex: 1; min-width: 0; cursor: pointer;
+}
+.storage-drive-main input[type="checkbox"] { margin-top: 3px; accent-color: var(--brand); flex-shrink: 0; }
+.storage-drive-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.storage-drive-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: .86rem; }
+.storage-drive-top strong { word-break: break-all; color: var(--ink); }
+.storage-drive-meta { font-size: .75rem; color: var(--muted); word-break: break-word; }
+.storage-badge {
+  font-size: .68rem; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+  border: 1px solid var(--line); background: #f2eef9; color: var(--muted);
+}
+.storage-badge.kind-network { background: #e8f3ff; color: #1c5ba6; border-color: #b7d6fb; }
+.storage-badge.kind-removable { background: #fff4e5; color: #9c5308; border-color: #f3d1a0; }
+.storage-badge.kind-default { background: #ebe1fb; color: var(--brand); border-color: #cbb5f3; }
+.storage-drive-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.storage-mini-btn { padding: 4px 8px; font-size: .74rem; }
+.storage-add-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.storage-add-row input { flex: 1 1 220px; min-width: 0; font-size: .82rem; }

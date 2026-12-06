@@ -271,14 +271,25 @@
               </div>
               <p id="gpu-share-note" class="device-note">กำหนดสัดส่วน VRAM ที่เสนอแชร์ งาน AI ใน Work รุ่นนี้ใช้ CPU</p>
               <div class="resource-row">
-                <label for="disk">HDD / SSD (%) <small id="disk-detail" class="hardware-detail"></small></label>
+                <label for="disk">HDD / SSD / NAS (%) <small id="disk-detail" class="hardware-detail"></small></label>
                 <div class="resource-controls">
-                  <input type="range" id="disk-range" min="0" max="50" value="5" aria-label="ปรับการแชร์ HDD หรือ SSD (%)">
+                  <input type="range" id="disk-range" min="0" max="50" value="5" aria-label="ปรับการแชร์ HDD หรือ SSD หรือ NAS (%)">
                   <input type="number" id="disk" min="0" max="50" value="5" required aria-describedby="disk-detail">
                 </div>
               </div>
+              <div class="storage-panel">
+                <div class="storage-panel-head">
+                  <strong>ไดรฟ์ในเครื่อง · External · NAS / Share Drive (ทุก OS)</strong>
+                  <button type="button" class="quiet" id="refresh-drives">สแกนไดรฟ์ใหม่</button>
+                </div>
+                <div id="storage-drives" class="storage-drive-list" aria-live="polite"></div>
+                <div class="storage-add-row">
+                  <input id="custom-storage-path" placeholder="เพิ่มพาธไดรฟ์/NAS เช่น D:\, \\192.168.1.10\pasadhi, /mnt/nas, /Volumes/NAS">
+                  <button type="button" class="subtle" id="add-storage-path">+ เพิ่มไดรฟ์ / NAS</button>
+                </div>
+              </div>
               <div class="actions">
-                <button type="button" class="subtle" id="reserve-disk" disabled>จองพื้นที่ดิสก์</button>
+                <button type="button" class="subtle" id="reserve-disk" disabled>จองพื้นที่ดิสก์ (ทั้งหมดที่เลือก)</button>
               </div>
               <p id="storage-status" class="device-note" role="status"></p>
               <details class="vps-catalog">

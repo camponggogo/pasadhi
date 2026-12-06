@@ -522,3 +522,102 @@ def test_dashboard_snapshot_combines_pool_and_local_resources(tmp_path, monkeypa
         assert 'share' in snap['local'] and 'live_usage' in snap['local']
     finally:
         ws.close()
+
+
+def test_storage_target_validation_cross_os_and_security():
+    from pasadhi.app import work_storage
+
+    assert work_storage.validate_storage_target('d:') == 'D:\\'
+    assert work_storage.validate_storage_target('E:\\PasadhiPool\\') == 'E:\\PasadhiPool'
+    assert work_storage.validate_storage_target(r'\\192.168.1.10\pasadhi') == r'\\192.168.1.10\pasadhi'
+    assert work_storage.validate_storage_target(r'\\nas.local\share\ai-pool') == r'\\nas.local\share\ai-pool'
+    assert work_storage.validate_storage_target('/mnt/nas') == '/mnt/nas'
+    assert work_storage.validate_storage_target('/Volumes/MyNAS/') == '/Volumes/MyNAS'
+    assert work_storage.validate_storage_target('/storage/emulated/0') == '/storage/emulated/0'
+
+    for bad in (
+        '',
+        '   ',
+        'relative/folder',
+        '../outside',
+        'D:\\pool\\..\\secret',
+        '/mnt/nas/../etc',
+        r'\\nas\share\..\admin',
+        r'\\onlyserver',
+        'C:\\Windows',
+        'C:\\Program Files\\Pasadhi',
+        '/etc',
+        '/etc/passwd',
+        '/proc',
+        '/System',
+        'D:\\bad\x00path',
+        '/mnt/nas\nwhoami',
+    ):
+        with pytest.raises(ValueError):
+            work_storage.validate_storage_target(bad)
+
+
+def test_multi_drive_and_nas_storage_status_and_reservation(tmp_path, monkeypatch):
+    from pasadhi.app import budget, identity, work_groups, work_gui, work_storage
+
+    drive_a = tmp_path / 'drive_a'
+    nas_b = tmp_path / 'nas_b'
+    drive_a.mkdir()
+    nas_b.mkdir()
+    cfg_dir = tmp_path / 'cfg'
+    cfg_dir.mkdir()
+
+    monkeypatch.setattr(identity, 'config_dir', lambda: cfg_dir)
+    monkeypatch.setattr(work_storage, 'MIN_RESERVE_BYTES', 2 * work_storage.MIB)
+    monkeypatch.setattr(work_storage, 'CHUNK_SIZE', 512 * 1024)
+
+    # Simulate two distinct volumes with controlled disk usage so reservation stays tiny (2 MiB) and fast.
+    fake_usage = type('Usage', (), {'total': 100 * work_storage.MIB, 'used': 60 * work_storage.MIB, 'free': 40 * work_storage.MIB})()
+    real_disk_usage = work_storage.shutil.disk_usage
+    monkeypatch.setattr(
+        work_storage.shutil,
+        'disk_usage',
+        lambda p: fake_usage if str(p) in (str(drive_a), str(nas_b)) else real_disk_usage(p),
+    )
+    # Force universal preallocated-image path to exercise cross-OS/NAS chunked allocator.
+    monkeypatch.setattr(work_storage, '_supports_windows_vhdx', lambda *a, **kw: False)
+
+    ws = work_gui.Workspace(tmp_path / 'work-storage')
+    ws.broadcaster = work_groups.GroupBroadcaster(enable_mdns=False, enable_udp=False)
+    try:
+        ws.save_settings({'cpu_pct': 20, 'ram_pct': 10, 'gpu_pct': 0, 'disk_pct': 10, 'paused': False})
+        added_a = ws.update_storage_paths({'paths': [str(drive_a)], 'add': str(drive_a)})
+        added_both = ws.update_storage_paths({'add': str(nas_b)})
+
+        assert added_both['mode'] == 'multi-drive'
+        assert added_both['online_selected_count'] == 2
+        assert added_both['free_bytes'] == 80 * work_storage.MIB
+        assert added_both['requested_bytes'] == 8 * work_storage.MIB
+        assert added_both['reservable_count'] == 2
+
+        # Reserve only nas_b first and verify the real .img file is created inside pasadhi-storage/
+        share = budget.Share(disk_pct=10, paused=False)
+        sel, cust = ws.storage_config()
+        after_one = work_storage.reserve(cfg_dir, share, selected_paths=sel, custom_paths=cust, target_path=str(nas_b))
+        nas_img = nas_b / work_storage.STORAGE_SUBDIR / 'pasadhi-share.img'
+        assert nas_img.is_file()
+        assert nas_img.stat().st_size == 4 * work_storage.MIB
+        assert after_one['reserved_bytes'] == 4 * work_storage.MIB
+        assert after_one['reservable_count'] == 1
+
+        # Re-reserving the same target must refuse to protect existing data.
+        with pytest.raises(ValueError, match='มีไฟล์จองพื้นที่'):
+            work_storage.reserve(cfg_dir, share, selected_paths=sel, custom_paths=cust, target_path=str(nas_b))
+
+        # Reserving all remaining selected drives allocates drive_a too and sums both!
+        after_all = work_storage.reserve(cfg_dir, share, selected_paths=sel, custom_paths=cust)
+        assert (drive_a / work_storage.STORAGE_SUBDIR / 'pasadhi-share.img').stat().st_size == 4 * work_storage.MIB
+        assert after_all['reserved_bytes'] == 8 * work_storage.MIB
+        assert after_all['reservable_count'] == 0
+
+        # Removing nas_b from custom list never deletes files on the NAS.
+        removed = ws.update_storage_paths({'remove': str(nas_b)})
+        assert str(nas_b) not in removed['selected_paths']
+        assert nas_img.is_file()
+    finally:
+        ws.close()
