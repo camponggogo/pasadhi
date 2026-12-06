@@ -133,7 +133,7 @@ Install the entire **PASADHI v1.1.0** polyglot stack — libraries, SDKs, compil
   git -C "$env:USERPROFILE\pasadhi" fetch --depth 1 origin main; git -C "$env:USERPROFILE\pasadhi" checkout FETCH_HEAD; & "$env:USERPROFILE\pasadhi\start-pasadhi.cmd"
   ```
 - **Optional environment overrides & inspect-before-run:**
-  - `PASADHI_DIR` (default `~/pasadhi`), `PASADHI_REF` (default `main`), `PASADHI_WITH_DOCKER=1`, `PASADHI_LAUNCH=1`.
+  - `PASADHI_DIR` (default `~/pasadhi`), `PASADHI_REF` (default `main`), `PASADHI_WITH_DOCKER=1`, `PASADHI_LAUNCH=1`, `PASADHI_DESKTOP_SHORTCUT=ask|1|0`, `PASADHI_STARTUP=ask|1|0`.
   - To inspect before executing: download first with `curl -fsSLO https://raw.githubusercontent.com/camponggogo/pasadhi/main/scripts/install-all.sh` (or `irm ... -OutFile install-all.ps1`), review the script, then run it locally.
 
 **What the one-line installer sets up automatically:**
@@ -142,6 +142,7 @@ Install the entire **PASADHI v1.1.0** polyglot stack — libraries, SDKs, compil
 3. **Isolated Python `.venv`:** Installs pinned runtime dependencies (`psutil==7.2.2`, `zeroconf==0.153.0`, `pywebview==6.2.1`, `pystray==0.19.5`, plus `PyGObject`/`pycairo` on Linux).
 4. **Native Polyglot Build & Verification:** Compiles and runs unit/self-tests for Rust `pasadhi-core` (Sexagesimal `60^4` + 512-trit POPCNT), C++20 `pasadhi-kernel` (`f32`/`int8` + `Trit` LUT-5/POPCNT), and Go `pasadhi-pqc` (`TLS 1.3 X25519MLKEM768` + `.psdi`, `GOGC=50`).
 5. **Ready-to-Run Launchers:** Generates `start-pasadhi.cmd` / `start-pasadhi.sh` (GUI) and `start-pasadhi-cli.cmd` / `start-pasadhi-cli.sh` (CLI) that work regardless of install folder name.
+6. **Optional Desktop Shortcut & Startup (All 4 Platforms):** Prompts before creating a Desktop/Home Screen shortcut and OS Startup entry — **Windows** (`Desktop\PASADHI Work.lnk` + `Startup\PASADHI Work.lnk`), **Linux** (`Desktop/pasadhi-work.desktop` + App Menu + `~/.config/autostart/pasadhi-work.desktop`), **macOS** (`Desktop/PASADHI Work.command` + `~/Library/LaunchAgents/co.th.campong.pasadhi.work.plist`), and **Android Termux** (`~/.shortcuts/PASADHI Work` for Termux:Widget + `~/.termux/boot/start-pasadhi.sh` for Termux:Boot, also bundled as `setup-android-shortcuts.sh`).
 
 #### Resource Preparation Guide
 

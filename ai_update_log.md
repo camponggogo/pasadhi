@@ -4,6 +4,26 @@
 
 ---
 
+## 2026-12-07 01:06 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เพิ่มขั้นตอนสุดท้ายในสคริปต์ติดตั้งครบทั้ง 4 แพลตฟอร์ม (**Windows, Linux, macOS, Android Termux**) ให้ **ถามยืนยันก่อน** สร้าง Desktop/Home Screen Shortcut และ System Startup (รองรับ `curl | bash` ผ่าน `/dev/tty`, `irm | iex`, และ auto-skip ปลอดภัยใน CI พร้อมตัวแปร `PASADHI_DESKTOP_SHORTCUT` / `PASADHI_STARTUP`)
+- **วิธีแก้ไข:**
+  - `scripts/install-all.ps1` (Windows): ย้ายการสร้าง shortcut มาไว้ขั้นตอนสุดท้าย `Step 8/8`, เพิ่ม `Confirm-YesNo` + `New-PasadhiShortcut` ถามผู้ใช้ก่อนสร้าง `Desktop\PASADHI Work.lnk` และ `Startup\PASADHI Work.lnk` (`WindowStyle=7`, zero-admin), คงสภาพ pure 7-bit ASCII ไม่มี BOM
+  - `scripts/install-all.sh` (Linux, macOS, Android Termux): เพิ่ม `IS_ANDROID` detection (`TERMUX_VERSION` / `com.termux`), `ask_yes_no` อ่านจาก `/dev/tty` (ไม่ค้างใน CI/Docker) และ `Step 8/8` สร้าง:
+    - **Linux:** `Desktop/pasadhi-work.desktop` + App Menu (`~/.local/share/applications/pasadhi-work.desktop`) + Startup (`~/.config/autostart/pasadhi-work.desktop`)
+    - **macOS:** `~/Desktop/PASADHI Work.command` + Startup LaunchAgent (`~/Library/LaunchAgents/co.th.campong.pasadhi.work.plist` สร้างด้วย `plistlib` ป้องกัน XML injection)
+    - **Android (Termux):** `~/.shortcuts/PASADHI Work` + ไอคอน (Termux:Widget) และ `~/.termux/boot/start-pasadhi.sh` (Termux:Boot) สิทธิ์ `chmod 700`
+  - `scripts/setup-android-shortcuts.sh` + `scripts/build_desktop.py`: สร้างสคริปต์ตั้งค่า shortcut & startup แยกสำหรับชุด `PASADHI-*-android-termux.zip` พร้อมตั้งสิทธิ์ executable `0o755` ใน ZIP
+  - `README.md`: อัปเดตคำอธิบาย env overrides (`PASADHI_DESKTOP_SHORTCUT`, `PASADHI_STARTUP`) และรายการฟีเจอร์ทั้ง 4 แพลตฟอร์ม
+- **วันเวลา:** 2026-12-07 01:06 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `scripts/install-all.ps1`: pure 7-bit ASCII (no BOM, `30,084` bytes), PowerShell 5.1 AST parse 0 errors, ทดสอบสร้าง `.lnk` ผ่าน
+  - `scripts/install-all.sh` (`21,024` bytes) & `scripts/setup-android-shortcuts.sh` (`2,968` bytes): LF-only, `bash -n` ผ่านทั้ง 2 ไฟล์, ทดสอบสร้างไฟล์ Termux shortcut/icon/boot จริงใน temp `HOME` ผ่านครบ
+  - `python -m py_compile scripts/build_desktop.py` และ `python scripts/prepare_website_release.py --check` (`Verified 26 download versions, download tables and latest v1.1.1.`) ผ่านครบ และ push ขึ้น `origin/main`
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง (Release `v1.1.2` ถัดไปจะรวม `setup-android-shortcuts.sh` ไว้ใน `PASADHI-*-android-termux.zip` อัตโนมัติ)
+
+---
+
 ## 2026-12-06 22:44 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เพิ่มคำสั่ง **Quick Update & Launch** (Linux/macOS และ Windows PowerShell + `--browser` mode) ลงใน `README.md` และ `docs/OS-COMPATIBILITY-MATRIX.md` แล้ว push ขึ้น GitHub `main`
 - **วิธีแก้ไข:**

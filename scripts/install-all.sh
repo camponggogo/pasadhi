@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# PASADHI v1.1.0 Full-Stack One-Line Installer for Linux (Debian/Ubuntu/Fedora/Arch) & macOS.
-# Installs Git, Python 3.12+, GTK/WebKit (Linux), C++20 compiler, Go >= 1.25, Rust (rustup),
+# PASADHI v1.1.1 Full-Stack One-Line Installer for Linux, macOS, and Android (Termux).
+# Installs Git, Python 3.11+, GTK/Qt (Linux), C++20 compiler, Go >= 1.25, Rust (rustup),
 # clones PASADHI via sparse checkout (skipping ~1.3 GB legacy archives), compiles
 # Rust pasadhi-core + C++20 pasadhi-kernel + Go pasadhi-pqc, runs self-tests,
-# and creates ready-to-run GUI & CLI launchers.
+# creates ready-to-run GUI & CLI launchers, and optionally sets up Desktop shortcut + Startup.
 #
-# One-liner (Linux / macOS):
+# One-liner (Linux / macOS / Android Termux):
 #   curl -fsSL https://raw.githubusercontent.com/camponggogo/pasadhi/main/scripts/install-all.sh | bash
 #
 # Optional environment variables:
 #   PASADHI_DIR="$HOME/pasadhi" PASADHI_REF="main" PASADHI_WITH_DOCKER=1 PASADHI_LAUNCH=1
+#   PASADHI_DESKTOP_SHORTCUT="ask|1|0" PASADHI_STARTUP="ask|1|0"
 
 set -euo pipefail
 
@@ -17,6 +18,8 @@ INSTALL_DIR="${PASADHI_DIR:-$HOME/pasadhi}"
 GIT_REF="${PASADHI_REF:-main}"
 WITH_DOCKER="${PASADHI_WITH_DOCKER:-0}"
 LAUNCH="${PASADHI_LAUNCH:-0}"
+DESKTOP_SHORTCUT_OPT="${PASADHI_DESKTOP_SHORTCUT:-ask}"
+STARTUP_OPT="${PASADHI_STARTUP:-ask}"
 REPO_URL="https://github.com/camponggogo/pasadhi.git"
 GO_MIN_MINOR=25
 GO_FALLBACK_VER="1.27.4"
@@ -38,8 +41,34 @@ step() {
     printf '\n==> %s\n' "$1"
 }
 
+ask_yes_no() {
+    local prompt="$1"
+    local override="${2:-ask}"
+    local norm
+    norm="$(printf '%s' "$override" | tr '[:upper:]' '[:lower:]')"
+    case "$norm" in
+        1|y|yes|true) return 0 ;;
+        0|n|no|false) return 1 ;;
+    esac
+    if [[ -n "${CI:-}" || -n "${GITHUB_ACTIONS:-}" || -n "${NONINTERACTIVE:-}" || ! -t 1 || ! -r /dev/tty ]]; then
+        echo "  [info] Non-interactive session detected; skipping prompt: $prompt (set env override to enable)"
+        return 1
+    fi
+    local reply=""
+    printf '%s [Y/n]: ' "$prompt" >/dev/tty
+    if ! IFS= read -r reply </dev/tty; then
+        return 1
+    fi
+    reply="$(printf '%s' "$reply" | tr '[:upper:]' '[:lower:]')"
+    [[ -z "$reply" || "$reply" == "y" || "$reply" == "yes" || "$reply" == "1" ]]
+}
+
 OS_RAW="$(uname -s)"
 ARCH_RAW="$(uname -m)"
+IS_ANDROID=0
+if [[ -n "${TERMUX_VERSION:-}" || -d "/data/data/com.termux/files/usr" || "$(uname -o 2>/dev/null || true)" == "Android" ]]; then
+    IS_ANDROID=1
+fi
 case "$OS_RAW" in
     Linux)  OS="linux" ;;
     Darwin) OS="darwin" ;;
@@ -51,19 +80,32 @@ case "$ARCH_RAW" in
     *)             echo "Unsupported architecture: $ARCH_RAW" >&2; exit 1 ;;
 esac
 
+PLATFORM_LABEL="$OS"
+if [[ "$IS_ANDROID" == "1" ]]; then
+    PLATFORM_LABEL="android-termux"
+fi
+
 echo "=========================================================="
-echo "  PASADHI v1.1.1 Full-Stack Installer ($OS / $ARCH)"
+echo "  PASADHI v1.1.1 Full-Stack Installer ($PLATFORM_LABEL / $ARCH)"
 echo "  Install Dir : $INSTALL_DIR"
 echo "  Git Ref     : $GIT_REF"
 echo "=========================================================="
 
 SUDO=""
-if [[ "${EUID:-$(id -u)}" -ne 0 ]] && command -v sudo >/dev/null 2>&1; then
+if [[ "$IS_ANDROID" != "1" && "${EUID:-$(id -u)}" -ne 0 ]] && command -v sudo >/dev/null 2>&1; then
     SUDO="sudo"
 fi
 
-step "1/7 Installing system libraries, Python 3, Git, and C++20 compiler"
-if [[ "$OS" == "linux" ]]; then
+step "1/8 Installing system libraries, Python 3, Git, and C++20 compiler"
+if [[ "$IS_ANDROID" == "1" ]]; then
+    if command -v pkg >/dev/null 2>&1; then
+        pkg update -y || true
+        pkg install -y git curl clang python rust golang || \
+            echo "  [warn] Some Termux packages could not be installed; continuing with available tools."
+    else
+        echo "Warning: Termux pkg not found. Ensure git, curl, clang, python, rust, and golang are installed." >&2
+    fi
+elif [[ "$OS" == "linux" ]]; then
     if command -v apt-get >/dev/null 2>&1; then
         export DEBIAN_FRONTEND=noninteractive
         $SUDO apt-get update
@@ -147,7 +189,7 @@ elif [[ "$OS" == "darwin" ]]; then
     fi
 fi
 
-step "2/7 Checking & installing Rust (rustup stable) and Go (>= 1.${GO_MIN_MINOR})"
+step "2/8 Checking & installing Rust (rustup stable) and Go (>= 1.${GO_MIN_MINOR})"
 if [[ -f "$HOME/.cargo/env" ]]; then
     # shellcheck disable=SC1091
     source "$HOME/.cargo/env"
@@ -184,7 +226,7 @@ if [[ "$need_go" == "1" ]]; then
     echo "  [ok] Go: $(go version)"
 fi
 
-step "3/7 Cloning PASADHI (sparse checkout — skips ~1.3 GB legacy archives)"
+step "3/8 Cloning PASADHI (sparse checkout — skips ~1.3 GB legacy archives)"
 if [[ -d "$INSTALL_DIR/.git" ]]; then
     git -C "$INSTALL_DIR" fetch --depth 1 origin "$GIT_REF"
     git -C "$INSTALL_DIR" checkout FETCH_HEAD
@@ -197,28 +239,30 @@ else
     git -C "$INSTALL_DIR" sparse-checkout set --cone app core transport scripts docs brand paper
 fi
 
-step "4/7 Creating Python virtual environment & installing dependencies"
+step "4/8 Creating Python virtual environment & installing dependencies"
 PYTHON_BIN="$(command -v python3.12 || command -v python3.13 || command -v python3.11 || command -v python3)"
 if [[ "$OS" == "linux" ]]; then
-    # Share OS site-packages on Linux so distro-provided GTK (gi/WebKit2) or Qt (PyQt/PySide) works without compiling C bindings.
+    # Share OS site-packages on Linux/Termux so distro-provided GTK (gi/WebKit2) or Qt (PyQt/PySide) works without compiling C bindings.
     "$PYTHON_BIN" -m venv --system-site-packages "$INSTALL_DIR/.venv"
 else
     "$PYTHON_BIN" -m venv "$INSTALL_DIR/.venv"
 fi
 "$INSTALL_DIR/.venv/bin/python" -m pip install --upgrade pip || true
 "$INSTALL_DIR/.venv/bin/python" -m pip install -r "$INSTALL_DIR/requirements.txt" || \
-    "$INSTALL_DIR/.venv/bin/python" -m pip install psutil zeroconf
-"$INSTALL_DIR/.venv/bin/python" -m pip install pywebview==6.2.1 pystray==0.19.5 || \
-    "$INSTALL_DIR/.venv/bin/python" -m pip install pywebview pystray || \
-    echo "  [warn] pywebview/pystray skipped; PASADHI Work will open cleanly in your browser."
-if [[ "$OS" == "linux" ]]; then
-    if ! "$INSTALL_DIR/.venv/bin/python" -c "import gi; gi.require_version('Gtk','3.0')" >/dev/null 2>&1; then
-        "$INSTALL_DIR/.venv/bin/python" -m pip install PyGObject pycairo || \
-            echo "  [warn] PyGObject/pycairo skipped (PASADHI Work will auto-use Qt or your system browser)."
+    "$INSTALL_DIR/.venv/bin/python" -m pip install psutil zeroconf || true
+if [[ "$IS_ANDROID" != "1" ]]; then
+    "$INSTALL_DIR/.venv/bin/python" -m pip install pywebview==6.2.1 pystray==0.19.5 || \
+        "$INSTALL_DIR/.venv/bin/python" -m pip install pywebview pystray || \
+        echo "  [warn] pywebview/pystray skipped; PASADHI Work will open cleanly in your browser."
+    if [[ "$OS" == "linux" ]]; then
+        if ! "$INSTALL_DIR/.venv/bin/python" -c "import gi; gi.require_version('Gtk','3.0')" >/dev/null 2>&1; then
+            "$INSTALL_DIR/.venv/bin/python" -m pip install PyGObject pycairo || \
+                echo "  [warn] PyGObject/pycairo skipped (PASADHI Work will auto-use Qt or your system browser)."
+        fi
     fi
 fi
 
-step "5/7 Compiling native Polyglot Hybrid Number-System engines (Rust, C++20, Go PQC)"
+step "5/8 Compiling native Polyglot Hybrid Number-System engines (Rust, C++20, Go PQC)"
 NATIVE_BIN_DIR="$INSTALL_DIR/app/native-bin"
 PQC_BIN_DIR="$INSTALL_DIR/app/pqc-bin"
 mkdir -p "$NATIVE_BIN_DIR" "$PQC_BIN_DIR"
@@ -247,9 +291,13 @@ CXX_BIN="$(command -v g++-14 || command -v g++-13 || command -v g++-12 || comman
     CGO_ENABLED=0 go test -count=1 ./...
     CGO_ENABLED=0 go build -buildvcs=false -trimpath -o "$PQC_BIN_DIR/pasadhi-pqc-${OS}-${ARCH}" .
     chmod 755 "$PQC_BIN_DIR/pasadhi-pqc-${OS}-${ARCH}"
+    if [[ "$IS_ANDROID" == "1" ]]; then
+        cp -f "$PQC_BIN_DIR/pasadhi-pqc-${OS}-${ARCH}" "$PQC_BIN_DIR/pasadhi-pqc-android-${ARCH}"
+        chmod 755 "$PQC_BIN_DIR/pasadhi-pqc-android-${ARCH}"
+    fi
 )
 
-step "6/7 Creating ready-to-run launchers"
+step "6/8 Creating ready-to-run launchers"
 cat > "$INSTALL_DIR/pasadhi_run.py" <<'EOF'
 """Folder-name-independent launcher for PASADHI Work GUI and CLI."""
 from pathlib import Path
@@ -285,11 +333,149 @@ exec "$DIR/.venv/bin/python" "$DIR/pasadhi_run.py" cli "$@"
 EOF
 chmod 755 "$INSTALL_DIR/start-pasadhi.sh" "$INSTALL_DIR/start-pasadhi-cli.sh"
 
-step "7/7 Running native engine self-tests & CLI smoke check"
+step "7/8 Running native engine self-tests & CLI smoke check"
 "$NATIVE_BIN_DIR/pasadhi-core-${OS}-${ARCH}" version
 "$NATIVE_BIN_DIR/pasadhi-core-${OS}-${ARCH}" sexa-split --workers 12
 "$NATIVE_BIN_DIR/pasadhi-kernel-${OS}-${ARCH}" self-test
 "$INSTALL_DIR/.venv/bin/python" "$INSTALL_DIR/pasadhi_run.py" cli --help >/dev/null
+
+step "8/8 Desktop shortcut & system Startup setup"
+CREATED_DESKTOP=0
+CREATED_STARTUP=0
+ICON_PATH="$INSTALL_DIR/brand/logo-light-transparent.png"
+
+write_linux_desktop_entry() {
+    local out_file="$1"
+    local autostart_flag="${2:-0}"
+    mkdir -p "$(dirname "$out_file")"
+    {
+        echo "[Desktop Entry]"
+        echo "Version=1.0"
+        echo "Type=Application"
+        echo "Name=PASADHI Work"
+        echo "Comment=Sovereign Offline AI & Virtual Distributed Compute"
+        echo "Exec=\"$INSTALL_DIR/start-pasadhi.sh\""
+        echo "Path=$INSTALL_DIR"
+        if [[ -f "$ICON_PATH" ]]; then
+            echo "Icon=$ICON_PATH"
+        fi
+        echo "Terminal=false"
+        echo "Categories=Development;Utility;Network;"
+        echo "StartupNotify=true"
+        if [[ "$autostart_flag" == "1" ]]; then
+            echo "X-GNOME-Autostart-enabled=true"
+        fi
+    } > "$out_file"
+    chmod 755 "$out_file"
+}
+
+if [[ "$IS_ANDROID" == "1" ]]; then
+    if ask_yes_no "Create an Android Home Screen shortcut (Termux:Widget) for PASADHI Work?" "$DESKTOP_SHORTCUT_OPT"; then
+        mkdir -p "$HOME/.shortcuts" "$HOME/.shortcuts/icons"
+        SHORTCUT_FILE="$HOME/.shortcuts/PASADHI Work"
+        cat > "$SHORTCUT_FILE" <<EOF
+#!/data/data/com.termux/files/usr/bin/bash
+set -e
+"$INSTALL_DIR/start-pasadhi.sh" --android || "$INSTALL_DIR/start-pasadhi.sh" --browser
+EOF
+        chmod 700 "$SHORTCUT_FILE"
+        if [[ -f "$ICON_PATH" ]]; then
+            cp -f "$ICON_PATH" "$HOME/.shortcuts/icons/PASADHI Work.png"
+        fi
+        CREATED_DESKTOP=1
+        echo "  [ok] Android Home Screen shortcut created: $SHORTCUT_FILE (add via Termux:Widget)"
+    else
+        echo "  [skip] Android Home Screen shortcut not created."
+    fi
+
+    if ask_yes_no "Add PASADHI Work to Android Startup on boot (Termux:Boot)?" "$STARTUP_OPT"; then
+        mkdir -p "$HOME/.termux/boot"
+        BOOT_FILE="$HOME/.termux/boot/start-pasadhi.sh"
+        cat > "$BOOT_FILE" <<EOF
+#!/data/data/com.termux/files/usr/bin/bash
+command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock
+nohup "$INSTALL_DIR/start-pasadhi.sh" --no-browser >> "$HOME/.pasadhi-boot.log" 2>&1 &
+EOF
+        chmod 700 "$BOOT_FILE"
+        CREATED_STARTUP=1
+        echo "  [ok] Android Startup script created: $BOOT_FILE (runs on boot via Termux:Boot)"
+    else
+        echo "  [skip] Android Startup script not created."
+    fi
+elif [[ "$OS" == "linux" ]]; then
+    if ask_yes_no "Create a Desktop shortcut for PASADHI Work?" "$DESKTOP_SHORTCUT_OPT"; then
+        DESKTOP_DIR=""
+        if command -v xdg-user-dir >/dev/null 2>&1; then
+            DESKTOP_DIR="$(xdg-user-dir DESKTOP 2>/dev/null || true)"
+        fi
+        if [[ -z "$DESKTOP_DIR" || "$DESKTOP_DIR" == "$HOME" ]]; then
+            DESKTOP_DIR="$HOME/Desktop"
+        fi
+        mkdir -p "$DESKTOP_DIR"
+        DESKTOP_FILE="$DESKTOP_DIR/pasadhi-work.desktop"
+        write_linux_desktop_entry "$DESKTOP_FILE" 0
+        if command -v gio >/dev/null 2>&1; then
+            gio set "$DESKTOP_FILE" metadata::trusted true 2>/dev/null || true
+        fi
+        APP_MENU_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/applications/pasadhi-work.desktop"
+        write_linux_desktop_entry "$APP_MENU_FILE" 0
+        CREATED_DESKTOP=1
+        echo "  [ok] Desktop shortcut created: $DESKTOP_FILE"
+        echo "  [ok] App menu entry created  : $APP_MENU_FILE"
+    else
+        echo "  [skip] Desktop shortcut not created."
+    fi
+
+    if ask_yes_no "Add PASADHI Work to Linux Startup (auto-start on login)?" "$STARTUP_OPT"; then
+        AUTOSTART_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/pasadhi-work.desktop"
+        write_linux_desktop_entry "$AUTOSTART_FILE" 1
+        CREATED_STARTUP=1
+        echo "  [ok] Linux Startup entry created: $AUTOSTART_FILE"
+    else
+        echo "  [skip] Linux Startup entry not created."
+    fi
+elif [[ "$OS" == "darwin" ]]; then
+    if ask_yes_no "Create a Desktop shortcut for PASADHI Work?" "$DESKTOP_SHORTCUT_OPT"; then
+        mkdir -p "$HOME/Desktop"
+        MAC_SHORTCUT="$HOME/Desktop/PASADHI Work.command"
+        cat > "$MAC_SHORTCUT" <<EOF
+#!/usr/bin/env bash
+exec "$INSTALL_DIR/start-pasadhi.sh" "\$@"
+EOF
+        chmod 755 "$MAC_SHORTCUT"
+        CREATED_DESKTOP=1
+        echo "  [ok] macOS Desktop shortcut created: $MAC_SHORTCUT"
+    else
+        echo "  [skip] macOS Desktop shortcut not created."
+    fi
+
+    if ask_yes_no "Add PASADHI Work to macOS Startup (LaunchAgent on login)?" "$STARTUP_OPT"; then
+        LAUNCH_DIR="$HOME/Library/LaunchAgents"
+        LOG_DIR="$HOME/Library/Logs"
+        mkdir -p "$LAUNCH_DIR" "$LOG_DIR"
+        PLIST_PATH="$LAUNCH_DIR/co.th.campong.pasadhi.work.plist"
+        "$INSTALL_DIR/.venv/bin/python" - "$PLIST_PATH" "$INSTALL_DIR/start-pasadhi.sh" "$INSTALL_DIR" "$LOG_DIR/pasadhi-work.log" <<'PYEOF'
+import pathlib, plistlib, sys
+plist_path, start_sh, work_dir, log_path = sys.argv[1:5]
+data = {
+    "Label": "co.th.campong.pasadhi.work",
+    "ProgramArguments": ["/bin/bash", start_sh],
+    "WorkingDirectory": work_dir,
+    "RunAtLoad": True,
+    "StandardOutPath": log_path,
+    "StandardErrorPath": log_path,
+}
+with pathlib.Path(plist_path).open("wb") as fh:
+    plistlib.dump(data, fh)
+PYEOF
+        launchctl unload "$PLIST_PATH" 2>/dev/null || true
+        launchctl bootstrap "gui/$(id -u)" "$PLIST_PATH" 2>/dev/null || launchctl load "$PLIST_PATH" 2>/dev/null || true
+        CREATED_STARTUP=1
+        echo "  [ok] macOS LaunchAgent Startup created: $PLIST_PATH"
+    else
+        echo "  [skip] macOS Startup LaunchAgent not created."
+    fi
+fi
 
 echo ""
 echo "=========================================================="
@@ -298,6 +484,12 @@ echo "  Location : $INSTALL_DIR"
 echo "  Run GUI  : $INSTALL_DIR/start-pasadhi.sh"
 echo "  Browser  : $INSTALL_DIR/start-pasadhi.sh --browser"
 echo "  Run CLI  : $INSTALL_DIR/start-pasadhi-cli.sh --help"
+if [[ "$CREATED_DESKTOP" == "1" ]]; then
+    echo "  Desktop  : Shortcut created"
+fi
+if [[ "$CREATED_STARTUP" == "1" ]]; then
+    echo "  Startup  : Auto-start enabled"
+fi
 echo "=========================================================="
 
 if [[ "$LAUNCH" == "1" ]]; then

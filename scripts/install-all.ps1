@@ -14,18 +14,22 @@
 # Optional environment variables before running:
 #   $env:PASADHI_DIR         = "$HOME\pasadhi"
 #   $env:PASADHI_REF         = "main"
-#   $env:PASADHI_WITH_DOCKER = "1"   # also install Docker Desktop for Offline AI VPS
-#   $env:PASADHI_LAUNCH      = "1"   # auto-launch PASADHI Work after install
+#   $env:PASADHI_WITH_DOCKER      = "1"   # also install Docker Desktop for Offline AI VPS
+#   $env:PASADHI_LAUNCH           = "1"   # auto-launch PASADHI Work after install
+#   $env:PASADHI_DESKTOP_SHORTCUT = "1"   # "1"=yes, "0"=no, "ask"=prompt (default)
+#   $env:PASADHI_STARTUP          = "1"   # "1"=yes, "0"=no, "ask"=prompt (default)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$InstallDir    = if ($env:PASADHI_DIR) { $env:PASADHI_DIR } else { Join-Path $HOME 'pasadhi' }
-$GitRef        = if ($env:PASADHI_REF) { $env:PASADHI_REF } else { 'main' }
-$WithDocker    = ($env:PASADHI_WITH_DOCKER -eq '1')
-$Launch        = ($env:PASADHI_LAUNCH -eq '1')
-$ToolchainRoot = Join-Path $env:LOCALAPPDATA 'pasadhi-toolchains'
+$InstallDir         = if ($env:PASADHI_DIR) { $env:PASADHI_DIR } else { Join-Path $HOME 'pasadhi' }
+$GitRef             = if ($env:PASADHI_REF) { $env:PASADHI_REF } else { 'main' }
+$WithDocker         = ($env:PASADHI_WITH_DOCKER -eq '1')
+$Launch             = ($env:PASADHI_LAUNCH -eq '1')
+$DesktopShortcutOpt = if ($env:PASADHI_DESKTOP_SHORTCUT) { $env:PASADHI_DESKTOP_SHORTCUT } else { 'ask' }
+$StartupOpt         = if ($env:PASADHI_STARTUP) { $env:PASADHI_STARTUP } else { 'ask' }
+$ToolchainRoot      = Join-Path $env:LOCALAPPDATA 'pasadhi-toolchains'
 $GoMinMinor    = 25
 $GoDirectVer   = '1.27.4'
 $PyDirectVer   = '3.12.10'
@@ -39,6 +43,40 @@ New-Item -ItemType Directory -Force -Path $ToolchainRoot | Out-Null
 function Write-Step([string]$Msg) {
     Write-Host ""
     Write-Host "==> $Msg" -ForegroundColor Cyan
+}
+
+function Confirm-YesNo([string]$Question, [string]$Override) {
+    $norm = if ($Override) { $Override.Trim().ToLowerInvariant() } else { 'ask' }
+    if ($norm -in @('1', 'y', 'yes', 'true'))  { return $true }
+    if ($norm -in @('0', 'n', 'no', 'false'))  { return $false }
+    $isCi = ($env:CI -or $env:GITHUB_ACTIONS -or $env:NONINTERACTIVE)
+    $isRedirected = $false
+    try { $isRedirected = [Console]::IsInputRedirected } catch { $isRedirected = $true }
+    if ($isCi -or -not [Environment]::UserInteractive -or $isRedirected) {
+        Write-Host "  [info] Non-interactive session detected; skipping prompt: $Question (set env override to enable)" -ForegroundColor DarkGray
+        return $false
+    }
+    try {
+        $ans = Read-Host "$Question [Y/n]"
+        if ([string]::IsNullOrWhiteSpace($ans)) { return $true }
+        return ($ans.Trim().ToLowerInvariant() -in @('y', 'yes', '1'))
+    } catch {
+        return $false
+    }
+}
+
+function New-PasadhiShortcut([string]$ShortcutPath, [string]$TargetPath, [string]$WorkDir, [string]$Description, [int]$WindowStyle = 1) {
+    $parent = Split-Path -Parent $ShortcutPath
+    if ($parent -and -not (Test-Path $parent)) {
+        New-Item -ItemType Directory -Force -Path $parent | Out-Null
+    }
+    $wsh = New-Object -ComObject WScript.Shell
+    $lnk = $wsh.CreateShortcut($ShortcutPath)
+    $lnk.TargetPath = $TargetPath
+    $lnk.WorkingDirectory = $WorkDir
+    $lnk.Description = $Description
+    $lnk.WindowStyle = $WindowStyle
+    $lnk.Save()
 }
 
 # Safe native wrappers: in Windows PowerShell 5.1, $ErrorActionPreference='Stop'
@@ -391,7 +429,7 @@ Write-Host "  Install Dir : $InstallDir" -ForegroundColor Gray
 Write-Host "  Toolchains  : $ToolchainRoot" -ForegroundColor Gray
 Write-Host "==================================================================" -ForegroundColor Magenta
 
-Write-Step "1/7 Ensuring Git, Python 3.11+, Go >= 1.$GoMinMinor, C++20, and WebView2"
+Write-Step "1/8 Ensuring Git, Python 3.11+, Go >= 1.$GoMinMinor, C++20, and WebView2"
 Ensure-Git $arch
 $pyExe = Ensure-Python $arch
 Ensure-Go $arch
@@ -409,10 +447,10 @@ if ($WithDocker) {
     }
 }
 
-Write-Step "2/7 Configuring Rust toolchain ($rustTriple - no Visual Studio required)"
+Write-Step "2/8 Configuring Rust toolchain ($rustTriple - no Visual Studio required)"
 Ensure-Rust $arch $rustTriple
 
-Write-Step "3/7 Cloning PASADHI (sparse checkout - skips ~1.3 GB legacy archives)"
+Write-Step "3/8 Cloning PASADHI (sparse checkout - skips ~1.3 GB legacy archives)"
 $repoUrl = 'https://github.com/camponggogo/pasadhi.git'
 $gitExe  = (Get-Command git -ErrorAction Stop).Source
 if (Test-Path (Join-Path $InstallDir '.git')) {
@@ -440,7 +478,7 @@ if (Test-Path (Join-Path $InstallDir '.git')) {
     }
 }
 
-Write-Step "4/7 Creating Python virtual environment & installing dependencies"
+Write-Step "4/8 Creating Python virtual environment & installing dependencies"
 $venvDir = Join-Path $InstallDir '.venv'
 $venvPy  = Join-Path $venvDir 'Scripts\python.exe'
 if (-not (Test-Path $venvPy)) {
@@ -461,7 +499,7 @@ if ((Invoke-Native $venvPy @('-m', 'pip', 'install', 'pywebview==6.2.1', 'pystra
     }
 }
 
-Write-Step "5/7 Compiling native Polyglot Hybrid Number-System engines locally (Rust, C++20, Go PQC)"
+Write-Step "5/8 Compiling native Polyglot Hybrid Number-System engines locally (Rust, C++20, Go PQC)"
 $nativeBinDir = Join-Path $InstallDir 'app\native-bin'
 $pqcBinDir    = Join-Path $InstallDir 'app\pqc-bin'
 New-Item -ItemType Directory -Force -Path $nativeBinDir, $pqcBinDir | Out-Null
@@ -503,7 +541,7 @@ try {
     Pop-Location
 }
 
-Write-Step "6/7 Creating ready-to-run launchers (uses PSF-signed python.exe)"
+Write-Step "6/8 Creating ready-to-run launchers (uses PSF-signed python.exe)"
 $bootstrapPy = @'
 """Folder-name-independent launcher for PASADHI Work GUI and CLI."""
 from pathlib import Path
@@ -531,31 +569,62 @@ $startCli  = "@echo off`r`ncd /d `"%~dp0`"`r`n`".venv\Scripts\python.exe`" pasad
 [System.IO.File]::WriteAllText((Join-Path $InstallDir 'start-pasadhi.cmd'), $startWork, $utf8NoBom)
 [System.IO.File]::WriteAllText((Join-Path $InstallDir 'start-pasadhi-cli.cmd'), $startCli, $utf8NoBom)
 
-try {
-    $desktop = [Environment]::GetFolderPath('Desktop')
-    if ($desktop -and (Test-Path $desktop)) {
-        $wsh = New-Object -ComObject WScript.Shell
-        $lnk = $wsh.CreateShortcut((Join-Path $desktop 'PASADHI Work.lnk'))
-        $lnk.TargetPath = Join-Path $InstallDir 'start-pasadhi.cmd'
-        $lnk.WorkingDirectory = $InstallDir
-        $lnk.Description = 'PASADHI Work v1.1.1 - Sovereign Offline AI & Local Compute'
-        $lnk.Save()
-    }
-} catch { }
-
-Write-Step "7/7 Running native engine self-tests & CLI smoke check"
+Write-Step "7/8 Running native engine self-tests & CLI smoke check"
 if ((Invoke-Native (Join-Path $nativeBinDir "pasadhi-core-windows-$arch.exe") @('version')) -ne 0) { throw 'Rust core version check failed' }
 if ((Invoke-Native (Join-Path $nativeBinDir "pasadhi-core-windows-$arch.exe") @('sexa-split', '--workers', '12')) -ne 0) { throw 'Rust sexa-split check failed' }
 if ((Invoke-Native (Join-Path $nativeBinDir "pasadhi-kernel-windows-$arch.exe") @('self-test')) -ne 0) { throw 'C++20 self-test failed' }
 $cliCheck = Invoke-NativeQuiet $venvPy @((Join-Path $InstallDir 'pasadhi_run.py'), 'cli', '--help')
 if ($cliCheck.ExitCode -ne 0) { throw 'PASADHI CLI smoke check failed' }
 
+Write-Step "8/8 Desktop shortcut & Windows Startup setup"
+$createdDesktop = $false
+$createdStartup = $false
+$targetCmd = Join-Path $InstallDir 'start-pasadhi.cmd'
+
+if (Confirm-YesNo 'Create a Desktop shortcut for PASADHI Work?' $DesktopShortcutOpt) {
+    try {
+        $desktopDir = [Environment]::GetFolderPath('Desktop')
+        if ($desktopDir -and (Test-Path $desktopDir)) {
+            $desktopLnk = Join-Path $desktopDir 'PASADHI Work.lnk'
+            New-PasadhiShortcut $desktopLnk $targetCmd $InstallDir 'PASADHI Work v1.1.1 - Sovereign Offline AI & Local Compute' 1
+            $createdDesktop = $true
+            Write-Host "  [ok] Desktop shortcut created: $desktopLnk" -ForegroundColor Green
+        } else {
+            Write-Host "  [warn] Desktop folder not found; skipped Desktop shortcut." -ForegroundColor Yellow
+        }
+    } catch {
+        Write-Host "  [warn] Could not create Desktop shortcut: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+} else {
+    Write-Host "  [skip] Desktop shortcut not created." -ForegroundColor DarkGray
+}
+
+if (Confirm-YesNo 'Add PASADHI Work to Windows Startup (auto-start on login)?' $StartupOpt) {
+    try {
+        $startupDir = [Environment]::GetFolderPath('Startup')
+        if ($startupDir) {
+            $startupLnk = Join-Path $startupDir 'PASADHI Work.lnk'
+            New-PasadhiShortcut $startupLnk $targetCmd $InstallDir 'PASADHI Work v1.1.1 - Auto-start on login' 7
+            $createdStartup = $true
+            Write-Host "  [ok] Startup shortcut created: $startupLnk" -ForegroundColor Green
+        } else {
+            Write-Host "  [warn] Windows Startup folder unavailable; skipped." -ForegroundColor Yellow
+        }
+    } catch {
+        Write-Host "  [warn] Could not create Windows Startup shortcut: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+} else {
+    Write-Host "  [skip] Windows Startup entry not created." -ForegroundColor DarkGray
+}
+
 Write-Host ""
 Write-Host "==================================================================" -ForegroundColor Green
 Write-Host "  PASADHI v1.1.1 is installed and verified!" -ForegroundColor Green
 Write-Host "  Location : $InstallDir" -ForegroundColor White
-Write-Host "  Run GUI  : $InstallDir\start-pasadhi.cmd  (or Desktop shortcut)" -ForegroundColor White
+Write-Host "  Run GUI  : $InstallDir\start-pasadhi.cmd" -ForegroundColor White
 Write-Host "  Run CLI  : $InstallDir\start-pasadhi-cli.cmd --help" -ForegroundColor White
+if ($createdDesktop) { Write-Host "  Desktop  : PASADHI Work.lnk (ready)" -ForegroundColor White }
+if ($createdStartup) { Write-Host "  Startup  : Windows Startup enabled (zero-admin)" -ForegroundColor White }
 Write-Host "==================================================================" -ForegroundColor Green
 
 if ($Launch) {

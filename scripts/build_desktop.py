@@ -35,7 +35,7 @@ def write_zip(stage, output):
         for path in sorted(stage.rglob('*')):
             if path.is_file():
                 relative = path.relative_to(stage)
-                if 'pqc-bin' in relative.parts:
+                if 'pqc-bin' in relative.parts or relative.suffix == '.sh':
                     item = zipfile.ZipInfo.from_file(path, relative)
                     item.create_system = 3
                     item.external_attr = 0o100755 << 16
@@ -83,6 +83,9 @@ def build_source(stage, output, pqc_binaries=None):
         '#!/bin/sh\nset -eu\ncd "$(dirname "$0")"\n'
         'exec python3 work_gui_launcher.py --no-browser "$@"\n',
         encoding='utf-8', newline='\n')
+    android_setup = ROOT / 'scripts' / 'setup-android-shortcuts.sh'
+    if android_setup.is_file():
+        shutil.copy2(android_setup, stage / 'setup-android-shortcuts.sh')
     write_zip(stage, output / f'PASADHI-{VERSION}-android-termux.zip')
 
 
