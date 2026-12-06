@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-12-06 12:02 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** จัดเรียง `README.md` ฉบับอัปเกรด Major Version (`v1.0.0` → `v1.1.0`) โดยขึ้นคำอธิบายการเปลี่ยนแปลงหลักและประวัติ top-up เวอร์ชันใหม่ไว้ด้านบน คงตาราง Release/Downloads ครบ และย้าย Story เดิมไว้ด้านล่างสุด
+- **วิธีแก้ไข:**
+  - ปรับโครงสร้าง `README.md` เป็นลำดับ: (1) Major Version Upgrade (`v0.2.x` → `v1.0.0` → `v1.1.0`: What Changed — อธิบาย Polyglot Core, Hybrid Number-System Core, Thai LLM VPS, Private Memory และ UI ใหม่), (2) ตาราง Version History & Top-Up Highlights เรียงใหม่สุดบนสุด (`v1.1.0` → `v1.0.0` → `v0.2.25` → `v0.2.24` → `v0.2.21`), (3) White Papers, PASADHI Work, Quick Start & Downloads (คง markers `PASADHI QUICK START` และ `PASADHI DOWNLOADS` ครบ), (4) คง Project Story เดิมทั้งหมดไว้ด้านล่างสุดพร้อมอัปเดต Research timeline
+- **วันเวลา:** 2026-12-06 12:02 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `python scripts/prepare_website_release.py --check`: ผ่าน (`Verified 24 download versions, download tables and latest v0.2.25.`)
+  - Commit และ push ขึ้น branch `gBrnach` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - หากพร้อมปล่อย Release `v1.1.0` ขึ้น `main` แจ้งให้รัน `/full-push-github` ได้ทันที
+
+---
+
 ## 2026-12-06 11:57 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** ปรับ Minor Version เป็น `1.1.0` บน branch `gBrnach` — พัฒนา **Hybrid Number-System Core** (Fixed-Point Sexagesimal L3 + Bit-Sliced/LUT-5 Trit L4 + Binary PQC L1/L2/L5) พร้อม White Paper `v1.1`
 - **วิธีแก้ไข:**
