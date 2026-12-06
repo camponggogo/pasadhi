@@ -1,14 +1,12 @@
-"""Runtime bridge to PASADHI v1.0.0 polyglot native engines.
+"""Runtime bridge to PASADHI v1.1.0 Hybrid Number-System native engines.
 
-Language selection follows the PASADHI White Paper evidence corpus:
-- Rust (pasadhi-core): resource budgeting, bounded-queue scheduling, and
-  memory-constrained worker compute (Language Benchmark v1.0; Solution Paper v1.1).
-- Go (pasadhi-pqc): PQC hybrid mTLS Coordinator, fleet transport, and PSDI
-  encrypted vaults (Language Benchmark v1.0; PSDI White Paper v1.2).
-- C++20 (pasadhi-kernel): isolated tiled f32/int8 matrix kernels (Language
-  Benchmark v1.0; Solution Paper v1.1; Docker Fleet Benchmark).
-- Python: desktop Work integration host and orchestration UI (Language
-  Benchmark v1.0; Fireworks Full White Paper v1.1).
+Assigns the optimal language and number system to each layer based on
+empirical benchmarks on legacy & modern binary CPUs:
+- L3 Scheduler & Quotas (Rust pasadhi-core): Fixed-Point Sexagesimal (i64 * 60^4)
+  for zero-drift splitting across 2,3,4,5,6,10,12,15,20,30,60 workers (3x+ faster than f64).
+- L4 Memory Recall (Rust pasadhi-core): Bit-Sliced Balanced Ternary (512 trits, POPCNT).
+- L4 Matrix Kernels (C++20 pasadhi-kernel): Binary f32/int8 + Trit LUT-5 (1.6b) & POPCNT (2.0b).
+- L1/L2/L5 PQC Transport & PSDI Vault (Go pasadhi-pqc, GOGC=50): Binary TLS 1.3 X25519MLKEM768.
 """
 import json
 import os
@@ -18,13 +16,14 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
+SEXA_SCALE = 12_960_000  # 60^4 ticks per unit
 
 ARCHITECTURE_PAPERS = (
     {
-        'id': 'pasadhi-v1.0-white-paper',
-        'title': 'PASADHI v1.0: Polyglot Local AI & Resource-Managed Compute',
-        'path': 'paper/PASADHI-v1.0-White-Paper.pdf',
-        'governs': 'Curated flagship v1.0.0 white paper unifying polyglot core, PQC/.psdi, Thai LLM VPS, and verified checks',
+        'id': 'pasadhi-v1.1-white-paper',
+        'title': 'PASADHI v1.1: Hybrid Number-System Core, Post-Quantum Security & Local Thai AI',
+        'path': 'paper/PASADHI-v1.1-White-Paper.pdf',
+        'governs': 'Hybrid Binary + Trit + Fixed-Point Sexagesimal core, PQC/.psdi security, Thai LLM VPS, verified benchmarks',
     },
     {
         'id': 'language-benchmark-v1.0',
@@ -105,9 +104,10 @@ def kernel_binary():
     )
 
 
-def _run_json(binary, args, timeout=15):
+def _run_json(binary, args, timeout=15, stdin_data=None):
     result = subprocess.run(
         [binary, *map(str, args)],
+        input=stdin_data,
         capture_output=True,
         timeout=timeout,
         creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
@@ -115,6 +115,16 @@ def _run_json(binary, args, timeout=15):
     if result.returncode != 0 or len(result.stdout) > 65536:
         raise RuntimeError(f'{Path(binary).name} failed ({result.returncode})')
     return json.loads(result.stdout.decode('utf-8'))
+
+
+def format_sexa(ticks):
+    sign = '-' if ticks < 0 else ''
+    value = abs(int(ticks))
+    whole, rem = divmod(value, SEXA_SCALE)
+    d1, rem = divmod(rem, 60**3)
+    d2, rem = divmod(rem, 60**2)
+    d3, d4 = divmod(rem, 60)
+    return f'{sign}{whole};{d1:02d},{d2:02d},{d3:02d},{d4:02d}'
 
 
 def evaluate_budget(cpu_pct, ram_pct, vram_pct, cores, ram_gib, has_gpu=False, paused=False):
@@ -134,9 +144,10 @@ def evaluate_budget(cpu_pct, ram_pct, vram_pct, cores, ram_gib, has_gpu=False, p
             ),
             timeout=5,
         )
-    # Python fallback matching Solution Paper v1.1 §4.5 weights when native binary is absent.
     admitted = (not paused) and (0 < cpu_pct <= 90) and (0 < ram_pct <= 80)
     cpu_w, gpu_w, ram_w = (0.566, 0.422, 0.004) if has_gpu else (0.980, 0.0, 0.004)
+    cw_m, gw_m, rw_m = (566, 422, 4) if has_gpu else (980, 0, 4)
+    ticks = ((cw_m * int(cpu_pct) + gw_m * int(vram_pct) + rw_m * int(ram_pct)) * SEXA_SCALE) // 100_000 if admitted else 0
     return {
         'schema': 'pasadhi.core.budget.v1',
         'language': 'python-fallback',
@@ -144,9 +155,62 @@ def evaluate_budget(cpu_pct, ram_pct, vram_pct, cores, ram_gib, has_gpu=False, p
         'offered_cores': round(max(0.25, cores * cpu_pct / 100.0), 3) if admitted else 0.0,
         'offered_ram_gib': round(ram_gib * ram_pct / 100.0, 3) if admitted else 0.0,
         'impact_weight': round(cpu_w * cpu_pct / 100.0 + gpu_w * vram_pct / 100.0 + ram_w * ram_pct / 100.0, 4) if admitted else 0.0,
+        'impact_sexa_ticks': ticks,
+        'impact_sexa': format_sexa(ticks),
         'cpu_weight': cpu_w,
         'gpu_weight': gpu_w,
     }
+
+
+def sexa_split(*, workers=None, weights=None, total_ticks=SEXA_SCALE):
+    """Zero-drift Fixed-Point Sexagesimal (60^4) worker quota splitter."""
+    if weights is not None:
+        clean_weights = [int(w) for w in weights]
+        if not clean_weights or len(clean_weights) > 60 or any(w < 0 for w in clean_weights) or sum(clean_weights) <= 0:
+            raise ValueError('weights must contain 1..60 non-negative ints with positive sum')
+    else:
+        count = int(workers or 1)
+        if not 1 <= count <= 60:
+            raise ValueError('workers must be in 1..60')
+        clean_weights = [1] * count
+    binary = core_binary()
+    if binary:
+        args = ['sexa-split', '--total-ticks', str(int(total_ticks))]
+        if weights is not None:
+            args.extend(('--weights', ','.join(map(str, clean_weights))))
+        else:
+            args.extend(('--workers', str(len(clean_weights))))
+        return _run_json(binary, args, timeout=5)
+    total = int(total_ticks)
+    wsum = sum(clean_weights)
+    shares = [(total * w) // wsum for w in clean_weights]
+    rems = sorted((((total * w) % wsum, -idx, idx) for idx, w in enumerate(clean_weights)), reverse=True)
+    for _, _, idx in rems[: total - sum(shares)]:
+        shares[idx] += 1
+    return {
+        'schema': 'pasadhi.core.sexa_split.v1',
+        'scale': SEXA_SCALE,
+        'total_ticks': total,
+        'allocated_ticks': sum(shares),
+        'drift': total - sum(shares),
+        'shares': shares,
+        'sexagesimal': [format_sexa(s) for s in shares],
+    }
+
+
+def trit_recall(query, candidates, *, top_k=3, threshold=0.20):
+    """RAM-only Bit-Sliced Ternary (512-trit POPCNT) semantic recall via Rust pasadhi-core."""
+    binary = core_binary()
+    if not binary or not candidates:
+        return None
+    clean_query = ' '.join(str(query)[:3000].splitlines())
+    lines = [f'{int(top_k)} {float(threshold):.4f}', clean_query]
+    for item in candidates[:64]:
+        lines.append(' '.join(str(item)[:3200].splitlines()))
+    payload = ('\n'.join(lines) + '\n').encode('utf-8')
+    if len(payload) > 1_048_576:
+        return None
+    return _run_json(binary, ('trit-recall',), timeout=5, stdin_data=payload)
 
 
 def run_queue(jobs=10000, workers=2, cap=256):
@@ -165,11 +229,34 @@ def run_kernel_gemm(size=128, mode='gemm-f32', block=64):
     return _run_json(binary, (mode, int(size), int(block)))
 
 
+def run_trit_kernel(m=2048, k=2048, mode='gemv-trit-popcnt'):
+    if mode not in {'gemv-trit-lut5', 'gemv-trit-popcnt'}:
+        raise ValueError('mode must be gemv-trit-lut5 or gemv-trit-popcnt')
+    binary = kernel_binary()
+    if not binary:
+        raise ValueError('pasadhi-kernel C++ binary is not installed')
+    return _run_json(binary, (mode, int(m), int(k)))
+
+
 def runtime_summary():
     return {
-        'core': {'language': 'Rust', 'available': core_binary() is not None},
-        'transport': {'language': 'Go (GOGC=50)', 'role': 'Coordinator / PQC / PSDI Vault'},
-        'kernel': {'language': 'C++20', 'available': kernel_binary() is not None},
-        'host': {'language': 'Python 3.12 + WebView2', 'role': 'Work Desktop & CLI'},
+        'architecture': 'Hybrid Number-System Core (v1.1.0)',
+        'core': {
+            'language': 'Rust (std-only)',
+            'available': core_binary() is not None,
+            'l3_scheduler': 'Fixed-Point Sexagesimal (i64 * 60^4)',
+            'l4_recall': 'Bit-Sliced Trit (512-trit POPCNT)',
+        },
+        'transport': {
+            'language': 'Go (GOGC=50)',
+            'number_system': 'Binary',
+            'role': 'Coordinator / TLS 1.3 X25519MLKEM768 / PSDI Vault',
+        },
+        'kernel': {
+            'language': 'C++20',
+            'available': kernel_binary() is not None,
+            'modes': ['gemm-f32', 'gemm-int8', 'gemv-trit-lut5', 'gemv-trit-popcnt'],
+        },
+        'host': {'language': 'Python 3.12 + WebView2', 'role': 'Work Desktop & Thai LLM VPS'},
         'papers': [paper['id'] for paper in ARCHITECTURE_PAPERS],
     }

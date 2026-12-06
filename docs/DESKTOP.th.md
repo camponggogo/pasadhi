@@ -179,3 +179,13 @@ PASADHI v1.0.0 ปรับโครงสร้างเป็นสถาป�
 - **Coordinator, PQC Transport และคลัง `.psdi` (`transport/pqc` -> `pasadhi-pqc`):** ใช้ **Go** ปรับจูน `GOGC=50` (ลด Peak RAM ลง 23.6% คงค่า p95 ต่ำสุด 673 ms และรองรับ `X25519MLKEM768` / `ML-KEM-768` ตาม [PSDI White Paper v1.2](../paper/PSDI-White-Paper-v1.2.pdf)) พร้อมส่งต่องานคำนวณให้ Rust core ได้เมื่อติดตั้งไบนารี
 - **Native Matrix Kernel (`core/cpp` -> `pasadhi-kernel`):** พัฒนาด้วย **C++20** สำหรับงานคูณเมทริกซ์แบบแบ่งบล็อก `f32`/`int8` พร้อม self-test ตาม [Solution Paper v1.1](../paper/SOLUTION.md) และ [Docker Fleet Benchmark](../output/pdf/PASADHI-docker-fleet-benchmark.pdf)
 - **แอปเดสก์ท็อป Work, VPS โมเดลไทย และการรายงานผล (`app/`):** คง **Python + WebView2** สำหรับเชื่อม UI/VPS/เสียง/สื่อ และยึดหลักแยกอัตราสำเร็จจริงออกจากข้อผิดพลาดและ p95 ตาม [Fireworks Full White Paper v1.1](../paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md) พร้อมปรับโทนสี UI ให้เข้มและคมชัดขึ้นรับการปรับ Major Version 1.0.0 และเพิ่มแค็ตตาล็อกโมเดลภาษาไทย (**OpenThaiGPT**, **Typhoon**, **Pathumma**, **ThaiLLM**, **THaLLE**) สำหรับรันออฟไลน์ใน Docker/Ollama VPS อ่านสรุปฉบับเต็มเฉพาะฟีเจอร์ที่มีจริงในรุ่นนี้ได้ที่ [PASADHI v1.0 White Paper](../paper/PASADHI-v1.0-White-Paper.pdf)
+
+
+## Hybrid Number-System Core (v1.1.0)
+
+รุ่น **v1.1.0** ต่อยอดสถาปัตยกรรมหลายภาษาด้วย **ระบบเลขผสม (Hybrid Number-System Core)** เพื่อรีดประสิทธิภาพสูงสุดบนคอมพิวเตอร์รุ่นเก่าและคงมาตรฐานความปลอดภัย PQC ([รายละเอียดการออกแบบ](HYBRID-NUMBER-SYSTEM-v1.1.md) · [White Paper v1.1](../paper/PASADHI-v1.1-White-Paper.pdf)):
+
+- **L3 Scheduler & โควตาทรัพยากร — Fixed-Point Sexagesimal (`i64 × 60^4 = 12,960,000`):** แบ่งงาน/โควตา/เวลาให้ `2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60` Workers ลงตัวเป๊ะ (`drift = 0`) เร็วกว่า `double` 3.1×–3.6× บนทั้งเครื่อง SSE2 เก่าและ AVX2
+- **L4 ค้นคืนความจำส่วนตัว — Bit-Sliced Trit (512-trit POPCNT):** Rust `pasadhi-core trit-recall` เข้ารหัสข้อความไทย/อังกฤษเป็นเวกเตอร์ 128 ไบต์และคำนวณความคล้ายผ่าน `AND`/`OR` + `POPCNT` ใน RAM ล้วน ๆ
+- **L4 Matrix Kernel — Balanced Ternary Trit (`LUT-5` / `POPCNT`) + Binary (`f32`/`int8`):** C++20 `pasadhi-kernel` เพิ่ม `gemv-trit-lut5` (ลด RAM 5× ชนะ INT8 บน SSE2 เก่า) และ `gemv-trit-popcnt` (119.7 GOPS, เร็วกว่า AVX2 INT8 5.3×) ควบคู่กับ `Q4_K_M`/`INT8` สำหรับโมเดลไทยปกติ
+- **L1/L2/L5 ความปลอดภัย — Binary PQC (Go `GOGC=50`):** คง `TLS 1.3 X25519MLKEM768`, `ML-KEM-768` และ `.psdi` RAM-only vault เป็นฐาน 2 ล้วนตามมาตรฐานสากล

@@ -123,3 +123,9 @@ def native_kernel_gemm(size: int = 128, mode: str = 'gemm-f32', block: int = 64)
             'gflops': round(gflops(size, elapsed), 6),
             'checksum': float(out.sum()),
         }
+
+
+def native_trit_gemv(m: int = 2048, k: int = 2048, mode: str = 'gemv-trit-popcnt') -> dict:
+    """Run the C++20 Balanced Ternary (Trit) L4 kernel (LUT-5 1.6b or Bit-Sliced POPCNT 2.0b)."""
+    from pasadhi.app import core_runtime
+    return core_runtime.run_trit_kernel(m=m, k=k, mode=mode)

@@ -101,7 +101,9 @@ class Workspace:
         )
         return {'offered': {'cpu_cores': limits['cpu_cores'], 'ram_gib': limits['ram_gb'],
                             'gpu_vram_gib': limits['vram_gb'], 'disk_gib': round(disk / 1024**3, 2),
-                            'impact_weight': core_budget['impact_weight']},
+                            'impact_weight': core_budget['impact_weight'],
+                            'impact_sexa_ticks': core_budget['impact_sexa_ticks'],
+                            'impact_sexa': core_budget['impact_sexa']},
                 'runtime': core_runtime.runtime_summary()}
 
     def directory_vault(self, kind, data):

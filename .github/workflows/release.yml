@@ -49,6 +49,7 @@ jobs:
           cargo build --release
           ./target/release/pasadhi-core version
           ./target/release/pasadhi-core prime-range 2 10000
+          ./target/release/pasadhi-core sexa-split --workers 12
       - name: Build and self-test C++20 matrix kernel (pasadhi-kernel)
         working-directory: core/cpp
         run: |
@@ -56,6 +57,8 @@ jobs:
           ./pasadhi-kernel version
           ./pasadhi-kernel self-test
           ./pasadhi-kernel gemm-f32 128 64
+          ./pasadhi-kernel gemv-trit-lut5 512 512
+          ./pasadhi-kernel gemv-trit-popcnt 512 512
       - uses: actions/upload-artifact@v4
         with:
           name: PASADHI-native-linux

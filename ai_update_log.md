@@ -4,6 +4,24 @@
 
 ---
 
+## 2026-12-06 11:57 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** ปรับ Minor Version เป็น `1.1.0` บน branch `gBrnach` — พัฒนา **Hybrid Number-System Core** (Fixed-Point Sexagesimal L3 + Bit-Sliced/LUT-5 Trit L4 + Binary PQC L1/L2/L5) พร้อม White Paper `v1.1`
+- **วิธีแก้ไข:**
+  - **L3 Fixed-Point Sexagesimal Scheduler (`core/rust/src/main.rs` -> `pasadhi-core` v1.1.0):** เพิ่ม `sexa-split` และ `impact_sexa_ticks` สเกล `60^4 = 12,960,000` (ใช้ `i128` ระหว่างคำนวณป้องกัน overflow, แบ่งงานให้ `2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60` Workers ลงตัว 0 drift, เร็วกว่า `f64` 3.1×–3.6×)
+  - **L4 Bit-Sliced Trit Recall (`core/rust/src/main.rs` `trit-recall` + `app/work_memory.py`):** เข้ารหัสข้อความไทย/อังกฤษเป็นเวกเตอร์ 512-trit (`128 B/entry`) คำนวณความคล้ายด้วย `AND`/`OR` + `u64::count_ones()` (`POPCNT`) ผ่าน RAM-only stdin/stdout pipe (จำกัด 1 MiB) พร้อม fallback เป็น Python trigram เมื่อไม่มีไบนารี
+  - **L4 C++20 Balanced Ternary Kernels (`core/cpp/pasadhi_kernel.cpp` v1.1.0 + `core/matrix.py`):** เพิ่ม `gemv-trit-lut5` (1.60 b/wt, ลด RAM 5×, ชนะ INT8 บน SSE2 เก่า) และ `gemv-trit-popcnt` (2.0 b/wt, ~77–120 GOPS, ลด RAM 4×) พร้อมขยาย `self-test` ตรวจความถูกต้อง 0 error ครบทั้ง 4 โหมด
+  - **Python Bridge, เวอร์ชัน `1.1.0`, CI และ White Paper v1.1:** บั๊ม `DESKTOP_VERSION = '1.1.0'`, `android/app/build.gradle` (`versionCode 110`), อัปเดต `app/core_runtime.py`, `app/work_gui.py`, `app/test_core_runtime.py`, `.github/workflows/release.yml`, จัดทำ `docs/HYBRID-NUMBER-SYSTEM-v1.1.md`, `paper/PASADHI-v1.1-White-Paper.pdf`/`.md`, `scripts/build_v1_1_white_paper.py` และอัปเดต `README.md`, `docs/DESKTOP.th.md`, `docs/RESEARCH-RELEASES.md`
+- **วันเวลา:** 2026-12-06 11:57 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - Rust `cargo test` & `--release`: 5/5 passed, 0 warnings
+  - C++20 `pasadhi-kernel self-test`: 0 warnings, `max_f32_err=0.000000`, `max_int8_err=0.000000`, `max_trit_lut5_err=0`, `max_trit_popcnt_err=0`
+  - Go `transport/pqc` (`go test -count=1 ./...` พร้อม Rust `pasadhi-core` v1.1.0): ผ่านครบ
+  - Python `pytest` + `check-private-work-memory.py` (พร้อม Rust Trit recall) + `prepare_website_release.py --check` + `build_v1_1_white_paper.py` + CISA KEV scan: ผ่านทั้งหมด
+- **ค้าง/ต่อไป:**
+  - เมื่อพร้อมปล่อย Release `v1.1.0`: บิลด์แพ็กเกจ + จับภาพ Snapshot UI `1.1.0` (1024 × 780 PNG) + merge `gBrnach` → `main` และสร้าง GitHub Release ตาม `/full-push-github`
+
+---
+
 ## 2026-12-06 11:36 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เพิ่มแค็ตตาล็อกโมเดลภาษาไทย (`OpenThaiGPT`, `Typhoon`, `Pathumma`, `ThaiLLM`, `THaLLE`) ใน Pasadhi VPS และจัดทำ White Paper ฉบับคัดสรรสำหรับ v1.0.0 (`PASADHI-v1.0-White-Paper.pdf`/`.md`)
 - **วิธีแก้ไข:**

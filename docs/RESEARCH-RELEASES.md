@@ -2,6 +2,14 @@
 
 Research versions are per document series and are independent of application versions.
 
+## PASADHI v1.1 Hybrid Number-System White Paper — 6 December 2026
+
+- Documents the implemented v1.1.0 Hybrid Number-System Core combining Fixed-Point
+  Sexagesimal (`i64 × 60^4`) L3 scheduling, Bit-Sliced Trit (512-trit POPCNT)
+  private memory recall, C++20 Trit (`LUT-5` 1.6b & `POPCNT` 2.0b) + Binary L4 kernels,
+  tuned Go `GOGC=50` PQC transport, and the 20-model offline Thai/global VPS catalog.
+- Publishes `paper/PASADHI-v1.1-White-Paper.pdf`, `.md`, and `docs/HYBRID-NUMBER-SYSTEM-v1.1.md`.
+
 ## PASADHI v1.0 Technical White Paper — 6 December 2026
 
 - Curated 4-page flagship white paper covering exclusively the implemented v1.0.0

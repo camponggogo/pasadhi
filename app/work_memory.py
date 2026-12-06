@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from . import identity, work_fleet
+from . import core_runtime, identity, work_fleet
 
 
 def vector(text):
@@ -53,6 +53,19 @@ class Memory:
         return result.stdout
 
     def recall(self, prompt):
+        if not self.entries:
+            return []
+        # Prefer RAM-only Rust Bit-Sliced Ternary (512-trit POPCNT) recall when available.
+        try:
+            candidates = [row['text'] for row in self.entries]
+            trit_res = core_runtime.trit_recall(prompt, candidates, top_k=3, threshold=0.20)
+            if trit_res is not None and isinstance(trit_res.get('matches'), list):
+                hits = [self.entries[item['index']]['text'] for item in trit_res['matches']
+                        if 0 <= item.get('index', -1) < len(self.entries)]
+                if hits:
+                    return hits
+        except (OSError, RuntimeError, ValueError, KeyError, TypeError):
+            pass
         query = vector(prompt[:3000])
         ranked = sorted(((similarity(query, row['vector']), row) for row in self.entries),
                         key=lambda item: item[0], reverse=True)
