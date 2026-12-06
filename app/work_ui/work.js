@@ -230,6 +230,15 @@ function addActiveVps() {
 
 function renderCatalog(data, selectActive = false) {
   vpsCatalog = data;
+  const rt = data.runtime || {};
+  if ($('vps-runtime-info')) {
+    const modeLabel = rt.mode === 'docker'
+      ? 'โหมด Docker VPS (แยกเครือข่าย --network none)'
+      : rt.mode === 'native-ollama'
+        ? 'โหมด Native Ollama บนเครื่อง (พร้อมใช้งานทันที · ไม่ต้องเปิด Docker)'
+        : 'ยังไม่เปิด Docker — กด Install โมเดลเพื่อดาวน์โหลด Native Ollama Runtime อัตโนมัติ (ไม่ต้องใช้ Docker/Admin)';
+    $('vps-runtime-info').textContent = modeLabel + ' · กด Install เพื่อติดตั้งโมเดล แล้วกด Activate เพื่อใช้ในแชต';
+  }
   const previous = modelPicker.value;
   addActiveVps();
   modelPicker.value = data.active && (selectActive || !previous || previous.startsWith(vpsPrefix))

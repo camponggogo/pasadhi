@@ -75,3 +75,49 @@ def test_thai_llm_catalog_models_are_allowlisted():
         assert work_vps.published_model(tag) == tag
         assert work_vps.CATALOG[tag]['thai'] is True
         assert work_vps.CATALOG[tag]['label']
+
+
+def test_docker_npipe_unavailable_falls_back_to_native_ollama(monkeypatch, tmp_path):
+    from contextlib import contextmanager
+
+    def broken_docker():
+        def run(*args, **kwargs):
+            raise RuntimeError(
+                'failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; '
+                'open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.'
+            )
+        return run
+
+    pulled = []
+
+    @contextmanager
+    def fake_native_runtime(directory, status, *, install=False):
+        assert install is True
+
+        def fake_request(endpoint, payload=None, **kwargs):
+            if endpoint == '/api/pull':
+                pulled.append(payload['model'])
+                return b'{"status":"success"}'
+            if endpoint == '/api/show':
+                return b'{}'
+            return b'{"version":"0.40.21"}'
+
+        yield fake_request
+
+    monkeypatch.setattr(work_vps, '_docker', broken_docker)
+    monkeypatch.setattr(work_vps, '_native_ollama_runtime', fake_native_runtime)
+    monkeypatch.setattr(work_vps.shared_ai, 'psutil', object())
+    monkeypatch.setattr(work_vps.shared_ai, 'share_policy', lambda _: (25, 2 * 1024**3))
+
+    work_vps.install_model(tmp_path, 'scb10x/typhoon2.1-gemma3-4b:latest', lambda _: None)
+    assert pulled == ['scb10x/typhoon2.1-gemma3-4b:latest']
+
+
+def test_ollama_zip_extract_blocks_path_traversal(tmp_path):
+    import zipfile
+
+    bad_zip = tmp_path / 'evil.zip'
+    with zipfile.ZipFile(bad_zip, 'w') as zf:
+        zf.writestr('../escape.exe', b'MZ')
+    with pytest.raises(ValueError, match='ไม่ปลอดภัย'):
+        work_vps._safe_extract_zip(bad_zip, tmp_path / 'out')

@@ -1,16 +1,23 @@
-"""Local Docker VPS for published Ollama models."""
+"""Local Docker VPS or Dockerless native Ollama runtime for published AI models."""
 from contextlib import contextmanager
 import hashlib
-from http.client import HTTPResponse
+from http.client import HTTPConnection, HTTPResponse
 from io import BytesIO
 import json
 import os
+from pathlib import Path
+import platform
 import re
 import shutil
+import socket
 import subprocess
+import tarfile
 import tempfile
 from threading import Event, Thread
 import time
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+import zipfile
 
 from . import shared_ai
 
@@ -41,6 +48,306 @@ CATALOG = {
 }
 _HTTP = 'exec 3<>/dev/tcp/127.0.0.1/11434; cat >&3; cat <&3'
 _ROUTES = {'/api/version', '/api/show', '/api/chat', '/api/pull'}
+_OLLAMA_API = 'https://api.github.com/repos/ollama/ollama/releases/latest'
+_OLLAMA_HOSTS = {'api.github.com', 'github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'}
+
+
+class _OllamaRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        url = urlsplit(newurl)
+        if (url.scheme != 'https' or url.hostname not in _OLLAMA_HOSTS
+                or url.username is not None or url.password is not None or url.port not in (None, 443)):
+            raise ValueError('ปลายทางดาวน์โหลด Ollama ไม่ได้รับอนุญาต')
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OLLAMA_HTTP = build_opener(_OllamaRedirect())
+
+
+def _is_docker_daemon_unavailable(error):
+    text = str(error).lower()
+    markers = (
+        'dockerdesktoplinuxengine',
+        'npipe://',
+        'cannot connect to the docker daemon',
+        'failed to connect to the docker api',
+        'is the docker daemon running',
+        'the system cannot find the file specified',
+        'ติดตั้งและเปิด docker',
+        'error during connect',
+    )
+    return any(marker in text for marker in markers)
+
+
+def find_ollama_binary(directory=None):
+    """Locate an installed or PASADHI-bundled native Ollama binary (no Docker needed)."""
+    candidates = []
+    if directory is not None:
+        base = Path(directory) / 'ollama-runtime'
+        candidates.extend((base / 'ollama.exe', base / 'bin' / 'ollama', base / 'ollama'))
+    which = shutil.which('ollama')
+    if which:
+        candidates.append(Path(which))
+    if platform.system() == 'Windows':
+        local_app = os.environ.get('LOCALAPPDATA', '')
+        if local_app:
+            candidates.extend((
+                Path(local_app) / 'Programs' / 'Ollama' / 'ollama.exe',
+                Path(local_app) / 'pasadhi-toolchains' / 'ollama' / 'ollama.exe',
+            ))
+        candidates.append(Path(r'C:\Program Files\Ollama\ollama.exe'))
+    else:
+        candidates.extend((
+            Path.home() / '.local' / 'bin' / 'ollama',
+            Path('/usr/local/bin/ollama'),
+            Path('/opt/homebrew/bin/ollama'),
+        ))
+    for path in candidates:
+        try:
+            if path.is_file() and not path.is_symlink():
+                return str(path.resolve())
+        except OSError:
+            continue
+    return None
+
+
+def docker_ready():
+    try:
+        docker = _docker()
+        docker('info', '--format', '{{.ServerVersion}}', timeout=4)
+        return True
+    except (OSError, RuntimeError, subprocess.SubprocessError):
+        return False
+
+
+def runtime_status(directory=None):
+    has_docker = docker_ready()
+    ollama_bin = find_ollama_binary(directory)
+    if has_docker:
+        mode = 'docker'
+    elif ollama_bin:
+        mode = 'native-ollama'
+    else:
+        mode = 'auto-provision'
+    return {
+        'mode': mode,
+        'docker_ready': has_docker,
+        'ollama_ready': bool(ollama_bin),
+        'ollama_path': ollama_bin or '',
+    }
+
+
+def _ollama_asset_name():
+    system = platform.system()
+    arch = {'x86_64': 'amd64', 'amd64': 'amd64', 'aarch64': 'arm64', 'arm64': 'arm64'}.get(platform.machine().lower())
+    if not arch:
+        return None
+    if system == 'Windows':
+        return f'ollama-windows-{arch}.zip'
+    if system == 'Darwin':
+        return 'ollama-darwin.tgz'
+    if system == 'Linux':
+        return f'ollama-linux-{arch}.tar.zst'
+    return None
+
+
+def _safe_extract_zip(archive_path, target_dir):
+    target_root = target_dir.resolve()
+    with zipfile.ZipFile(archive_path) as zf:
+        for info in zf.infolist():
+            name = info.filename.replace('\\', '/')
+            if not name or name.startswith('/') or '..' in Path(name).parts:
+                raise ValueError('โครงสร้างไฟล์ ZIP ของ Ollama ไม่ปลอดภัย')
+            dest = (target_root / name).resolve()
+            if not dest.is_relative_to(target_root):
+                raise ValueError('โครงสร้างไฟล์ ZIP ของ Ollama ไม่ปลอดภัย')
+            if info.is_dir():
+                dest.mkdir(parents=True, exist_ok=True)
+            else:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(info) as src, dest.open('wb') as dst:
+                    shutil.copyfileobj(src, dst)
+
+
+def provision_native_ollama(directory, status):
+    """Download & SHA-256 verify the official portable Ollama runtime into <config_dir>/ollama-runtime."""
+    existing = find_ollama_binary(directory)
+    if existing:
+        return existing
+    asset_name = _ollama_asset_name()
+    if not asset_name:
+        raise RuntimeError('ยังไม่รองรับการติดตั้ง Ollama อัตโนมัติบนสถาปัตยกรรมนี้ กรุณาติดตั้งจาก https://ollama.com')
+    status(f'ไม่พบ Docker Desktop ที่เปิดอยู่ — กำลังดาวน์โหลด Ollama Runtime ({asset_name}) แบบไม่ต้องใช้ Docker…')
+    req = Request(_OLLAMA_API, headers={'User-Agent': 'PASADHI Work', 'Accept': 'application/vnd.github+json'})
+    with _OLLAMA_HTTP.open(req, timeout=20) as resp:
+        release = json.loads(resp.read(2 * 1024**2))
+    assets = {a.get('name'): a for a in release.get('assets', []) if isinstance(a, dict)}
+    row = assets.get(asset_name)
+    if not row or not isinstance(row.get('browser_download_url'), str):
+        raise RuntimeError(f'ไม่พบไฟล์ {asset_name} บน GitHub Releases ของ Ollama')
+    url = row['browser_download_url']
+    expected_sha = ''
+    digest_field = row.get('digest')
+    if isinstance(digest_field, str) and re.fullmatch(r'sha256:[a-f0-9]{64}', digest_field):
+        expected_sha = digest_field[7:]
+
+    target_dir = Path(directory) / 'ollama-runtime'
+    target_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='pasadhi-ollama-dl-') as tmp:
+        archive = Path(tmp) / asset_name
+        hasher = hashlib.sha256()
+        dl_req = Request(url, headers={'User-Agent': 'PASADHI Work'})
+        total_mb = round((row.get('size') or 0) / (1024 * 1024))
+        downloaded = 0
+        last_report = 0.0
+        with _OLLAMA_HTTP.open(dl_req, timeout=60) as resp, archive.open('wb') as out:
+            while chunk := resp.read(512 * 1024):
+                out.write(chunk)
+                hasher.update(chunk)
+                downloaded += len(chunk)
+                now = time.monotonic()
+                if now - last_report >= 2.0:
+                    last_report = now
+                    got_mb = downloaded // (1024 * 1024)
+                    status(f'กำลังดาวน์โหลด Ollama Runtime… {got_mb}/{total_mb or "?"} MB')
+        if expected_sha and hasher.hexdigest() != expected_sha:
+            raise RuntimeError('SHA-256 ของ Ollama Runtime ไม่ตรงกับ GitHub Releases')
+
+        status('กำลังแตกไฟล์ Ollama Runtime (ไม่ต้องใช้สิทธิ์ Admin หรือ Docker)…')
+        staging = Path(tmp) / 'extract'
+        staging.mkdir()
+        if asset_name.endswith('.zip'):
+            _safe_extract_zip(archive, staging)
+        elif asset_name.endswith('.tgz'):
+            with tarfile.open(archive, 'r:gz') as tf:
+                tf.extractall(staging, filter='data')
+        elif asset_name.endswith('.tar.zst'):
+            tar_exe = shutil.which('tar')
+            if not tar_exe:
+                raise RuntimeError('ต้องมีคำสั่ง tar (รองรับ zstd) หรือติดตั้ง Ollama ด้วยคำสั่ง curl -fsSL https://ollama.com/install.sh | sh')
+            res = subprocess.run([tar_exe, '--zstd', '-xf', str(archive), '-C', str(staging)],
+                                 capture_output=True, text=True, timeout=180)
+            if res.returncode != 0:
+                raise RuntimeError('แตกไฟล์ tar.zst ไม่สำเร็จ กรุณาติดตั้ง Ollama ด้วยคำสั่ง: curl -fsSL https://ollama.com/install.sh | sh')
+        # Move extracted runtime into place cleanly.
+        if target_dir.exists():
+            shutil.rmtree(target_dir, ignore_errors=True)
+        shutil.move(str(staging), str(target_dir))
+
+    binary = find_ollama_binary(directory)
+    if not binary:
+        raise RuntimeError('ติดตั้ง Ollama Runtime ไม่พบไฟล์ executable หลังแตกไฟล์')
+    if platform.system() != 'Windows':
+        try:
+            os.chmod(binary, 0o755)
+        except OSError:
+            pass
+    status('พร้อมใช้งาน Ollama Runtime บนเครื่องแล้ว (ไม่ต้องใช้ Docker)')
+    return binary
+
+
+@contextmanager
+def _native_ollama_runtime(directory, status, *, install=False):
+    """Run an isolated loopback-only native Ollama server under PASADHI share policy (zero Docker)."""
+    policy = shared_ai.share_policy(directory)
+    cpu, _memory = policy
+    binary = find_ollama_binary(directory)
+    if not binary:
+        if install:
+            binary = provision_native_ollama(directory, status)
+        else:
+            raise RuntimeError('ยังไม่พบ Ollama Runtime บนเครื่อง — กด Install โมเดลเพื่อให้ PASADHI ติดตั้งให้อัตโนมัติ (ไม่ต้องใช้ Docker)')
+
+    models_dir = Path(directory) / 'vps-models'
+    models_dir.mkdir(parents=True, exist_ok=True)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(('127.0.0.1', 0))
+        port = probe.getsockname()[1]
+
+    threads = max(1, int((os.cpu_count() or 2) * cpu / 100))
+    env = {
+        **os.environ,
+        'OLLAMA_HOST': f'127.0.0.1:{port}',
+        'OLLAMA_MODELS': str(models_dir.resolve()),
+        'OLLAMA_NO_CLOUD': '1',
+        'OLLAMA_NUM_PARALLEL': '1',
+        'OLLAMA_NUM_THREADS': str(threads),
+    }
+    status('กำลังเปิด Ollama Runtime บนเครื่อง (127.0.0.1 · ไม่ต้องใช้ Docker)…')
+    process = subprocess.Popen(
+        [binary, 'serve'],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        env=env,
+        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+    )
+    stop = Event()
+    revoked = Event()
+
+    def terminate():
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=4)
+            except subprocess.TimeoutExpired:
+                process.kill()
+
+    def monitor():
+        while not stop.wait(0.5):
+            try:
+                if shared_ai.share_policy(directory) == policy:
+                    continue
+            except (OSError, ValueError, TypeError):
+                pass
+            revoked.set()
+            terminate()
+            return
+
+    def request(endpoint, payload=None, timeout=180, limit=32 * 1024**2, memory_only=False):
+        if revoked.is_set():
+            raise PermissionError('Share Resource ถูกพักหรือมีการเปลี่ยนโควตา')
+        if endpoint not in _ROUTES or (endpoint == '/api/pull' and not install):
+            raise ValueError('VPS API operation is not enabled')
+        data = b'' if payload is None else json.dumps(payload).encode('utf-8')
+        method = 'GET' if payload is None else 'POST'
+        conn = HTTPConnection('127.0.0.1', port, timeout=timeout)
+        try:
+            conn.request(method, endpoint, body=data or None,
+                         headers={'Host': f'127.0.0.1:{port}', 'Content-Type': 'application/json'})
+            resp = conn.getresponse()
+            body = resp.read(limit + 1)
+            if resp.status != 200:
+                if memory_only:
+                    raise RuntimeError(f'Local Ollama HTTP {resp.status}')
+                raise RuntimeError(f'Local Ollama HTTP {resp.status}: {body[:500].decode("utf-8", "replace")}')
+        finally:
+            conn.close()
+        if len(body) > limit:
+            raise RuntimeError('ผลตอบกลับ Ollama มีขนาดเกินกำหนด')
+        return body
+
+    watcher = Thread(target=monitor, daemon=True)
+    watcher.start()
+    try:
+        for _ in range(40):
+            if process.poll() is not None:
+                raise RuntimeError('Ollama Runtime หยุดทำงานระหว่างเริ่มต้น')
+            try:
+                request('/api/version', timeout=2, limit=8192)
+                break
+            except (OSError, RuntimeError):
+                if revoked.is_set():
+                    raise PermissionError('Share Resource ถูกพักหรือมีการเปลี่ยนโควตา')
+                time.sleep(0.3)
+        else:
+            raise RuntimeError('Ollama Runtime บนเครื่องยังไม่พร้อมทำงาน')
+        yield request
+        if revoked.is_set():
+            raise PermissionError('Share Resource ถูกพักหรือมีการเปลี่ยนโควตา')
+    finally:
+        stop.set()
+        terminate()
+        watcher.join(6)
 
 
 def published_model(tag):
@@ -133,24 +440,34 @@ def runtime(directory, status, *, install=False):
     cpu, memory = policy
     if memory < 256 * 1024**2:
         raise ValueError('โควตา RAM สำหรับ VPS ต้องไม่น้อยกว่า 256 MiB')
-    docker = _docker()
     name = 'pasadhi-work-' + hashlib.sha256(str(directory.resolve()).encode()).hexdigest()[:12]
-    status('กำลังเตรียม Pasadhi VPS · Docker')
-    container = docker(
-        'run', '--detach', '--rm', '--name', name,
-        '--pull', 'missing' if install else 'never',
-        '--network', 'bridge' if install else 'none',
-        '--security-opt', 'no-new-privileges', '--cap-drop', 'ALL', '--read-only',
-        '--pids-limit', '256', '--tmpfs', '/tmp:rw,nosuid,nodev,size=512m',
-        '--cpus', str(max(.01, (os.cpu_count() or 1) * cpu / 100)),
-        '--memory', str(memory), '--memory-swap', str(memory),
-        '--log-driver', 'none',
-        '--mount', f'type=volume,src={name}-models,dst=/models',
-        '-e', 'HOME=/tmp', '-e', 'OLLAMA_MODELS=/models',
-        '-e', 'OLLAMA_HOST=127.0.0.1:11434', '-e', 'OLLAMA_NO_CLOUD=1',
-        '-e', 'OLLAMA_NUM_PARALLEL=1', IMAGE, 'serve',
-        timeout=600 if install else 25,
-    ).decode().strip()
+    docker = None
+    container = None
+    try:
+        docker = _docker()
+        status('กำลังเตรียม Pasadhi VPS · Docker')
+        container = docker(
+            'run', '--detach', '--rm', '--name', name,
+            '--pull', 'missing' if install else 'never',
+            '--network', 'bridge' if install else 'none',
+            '--security-opt', 'no-new-privileges', '--cap-drop', 'ALL', '--read-only',
+            '--pids-limit', '256', '--tmpfs', '/tmp:rw,nosuid,nodev,size=512m',
+            '--cpus', str(max(.01, (os.cpu_count() or 1) * cpu / 100)),
+            '--memory', str(memory), '--memory-swap', str(memory),
+            '--log-driver', 'none',
+            '--mount', f'type=volume,src={name}-models,dst=/models',
+            '-e', 'HOME=/tmp', '-e', 'OLLAMA_MODELS=/models',
+            '-e', 'OLLAMA_HOST=127.0.0.1:11434', '-e', 'OLLAMA_NO_CLOUD=1',
+            '-e', 'OLLAMA_NUM_PARALLEL=1', IMAGE, 'serve',
+            timeout=600 if install else 25,
+        ).decode().strip()
+    except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+        if not _is_docker_daemon_unavailable(error):
+            raise
+        # Docker Desktop / Engine is not running — seamlessly fall back to native loopback Ollama.
+        with _native_ollama_runtime(directory, status, install=install) as native_request:
+            yield native_request
+        return
     if not re.fullmatch(r'[a-f0-9]{64}', container):
         raise RuntimeError('Docker ไม่ได้ส่งรหัสคอนเทนเนอร์ที่ถูกต้อง')
     stop = Event()

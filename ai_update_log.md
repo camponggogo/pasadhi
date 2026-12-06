@@ -4,6 +4,26 @@
 
 ---
 
+## 2026-12-07 03:11 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** แก้ error `failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine` ตอนกด **Install AI Model** ใน `v1.1.3` — เพิ่ม **Dockerless Native Ollama Runtime & Auto-Provisioner** (ติดตั้งและรันโมเดล AI ทั้ง 20 รุ่นบนเครื่องได้ทันทีโดย **ไม่ต้องเปิดหรือติดตั้ง Docker Desktop**)
+- **วิธีแก้ไข:**
+  - `app/work_vps.py`:
+    - เพิ่ม `_is_docker_daemon_unavailable()` ตรวจจับเมื่อ Docker Desktop/Engine ไม่ได้เปิด (`dockerDesktopLinuxEngine`, `npipe://`, `Cannot connect to the Docker daemon`) แล้ว fallback อัตโนมัติไปใช้ `_native_ollama_runtime()`
+    - เพิ่ม `find_ollama_binary()` ค้นหา Ollama บนเครื่อง (PATH, `%LOCALAPPDATA%\Programs\Ollama`, `<config_dir>/ollama-runtime`, `/usr/local/bin/ollama`)
+    - เพิ่ม `provision_native_ollama()` ดาวน์โหลด Ollama portable archive ทางการจาก `ollama/ollama` GitHub Releases (ตรวจ allowlist HTTPS + ตรวจ SHA-256 + `_safe_extract_zip()` ป้องกัน zip-slip) ลง `<config_dir>/ollama-runtime/` โดย **ไม่ต้องใช้สิทธิ์ Admin หรือ Docker**
+    - รัน `ollama serve` บน `127.0.0.1:<ephemeral>` เท่านั้น (`OLLAMA_NO_CLOUD=1`, `OLLAMA_MODELS=<config_dir>/vps-models`, คุมโควตา `OLLAMA_NUM_THREADS` ตาม Share Policy และปิดโปรเซสสะอาดใน `finally`)
+  - `app/work_gui.py`, `app/work_ui/index.html`, `app/work_ui/work.js`: ส่ง `runtime` status (`docker` / `native-ollama` / `auto-provision`) มาแสดงในหน้าตั้งค่า **ติดตั้ง AI Model บน PASADHI**
+  - `app/test_work_vps.py`: เพิ่ม unit test `test_docker_npipe_unavailable_falls_back_to_native_ollama` และ `test_ollama_zip_extract_blocks_path_traversal`
+- **วันเวลา:** 2026-12-07 03:11 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work_vps.py app/test_work.py app/test_work_update.py app/test_core_runtime.py -v`: **37 passed in 15.00s**
+  - `node --check app/work_ui/work.js`: **OK**
+  - Push `main` และอัปเดต tag `v1.1.3` ขึ้น GitHub เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง (กด Update ในแอป หรือรันคำสั่งอัปเดต แล้วกด **Install** โมเดลไทย/สากลได้เลยทันทีโดยไม่ต้องเปิด Docker)
+
+---
+
 ## 2026-12-07 03:07 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เพิ่มหน้า **Interactive Resource Dashboard** (แสดงทรัพยากรรวมทั้งระบบ Pool + ทรัพยากรเครื่องนี้ที่แชร์ พร้อม **SVG Radial Gauges แบบ Interactive** + สไลเดอร์ปรับโควตาสด + **Live Graphs บน HTML5 Canvas**) และอัปเวอร์ชันระบบทั้งหมดเป็น **`v1.1.3`** พร้อมติด tag `v1.1.3`
 - **วิธีแก้ไข:**

@@ -208,7 +208,8 @@ class Workspace:
         installed = state.get('installed', [])
         return {'models': [{'id': name, **details, 'installed': name in installed}
                            for name, details in work_vps.CATALOG.items()],
-                'active': state.get('active') if state.get('active') in installed else None}
+                'active': state.get('active') if state.get('active') in installed else None,
+                'runtime': work_vps.runtime_status(self.config.parent)}
 
     def worker_resources(self):
         _, share = self.read_settings()
