@@ -11,13 +11,25 @@
     supportEmail: 'hello@pasadhi.tech',
     orderEndpoint: '',
     gatewayCheckoutEndpoint: '',
+    stripeProducts: {
+      starter: 'prod_VlGaS1DOQYQZ2G',
+      pro: 'prod_VlGb0QJ3ibquPl',
+      team: 'prod_VlGdvc2x7541d1',
+      enterprise: 'prod_VlGh8rH7xwcYMS',
+    },
+    stripePaymentLinks: {
+      starter: '',
+      pro: '',
+      team: '',
+      enterprise: '',
+    },
   }, window.PASADHI_PAYMENT_CONFIG || {});
 
   const PLANS = {
-    starter: {label: 'Starter', thb: 300, credits: 300},
-    pro: {label: 'Pro (+10%)', thb: 1490, credits: 1640},
-    team: {label: 'Team (+20%)', thb: 4900, credits: 5880},
-    enterprise: {label: 'Enterprise (+30%)', thb: 18900, credits: 24570},
+    starter: {label: 'Starter (รายเดือน)', thb: 300, credits: 300, interval: 'month', stripeProduct: cfg.stripeProducts?.starter || 'prod_VlGaS1DOQYQZ2G'},
+    pro: {label: 'Pro (+10% · รายเดือน)', thb: 1490, credits: 1640, interval: 'month', stripeProduct: cfg.stripeProducts?.pro || 'prod_VlGb0QJ3ibquPl'},
+    team: {label: 'Team / Business (+20% · รายเดือน)', thb: 4900, credits: 5880, interval: 'month', stripeProduct: cfg.stripeProducts?.team || 'prod_VlGdvc2x7541d1'},
+    enterprise: {label: 'Enterprise / Org (+30% · รายเดือน)', thb: 18900, credits: 24570, interval: 'month', stripeProduct: cfg.stripeProducts?.enterprise || 'prod_VlGh8rH7xwcYMS'},
   };
 
   const I18N = {
@@ -46,7 +58,7 @@
       step3: 'ช่องทางชำระเงิน',
       tabPromptPay: 'Thai QR PromptPay',
       tabBank: 'โอนบัญชีธนาคาร',
-      tabCard: 'บัตรเครดิต / Gateway',
+      tabCard: 'Stripe Subscription (รายเดือน)',
       merchantLabel: 'ชื่อผู้รับเงิน:',
       ppIdLabel: 'หมายเลขพร้อมเพย์:',
       refLabel: 'รหัสอ้างอิงคำสั่งซื้อ:',
@@ -55,9 +67,9 @@
       bankNameLabel: 'ธนาคาร:',
       bankAccNameLabel: 'ชื่อบัญชี:',
       bankAccNoLabel: 'เลขที่บัญชี:',
-      cardTitle: 'ชำระผ่าน Payment Gateway (PCI-DSS Safe)',
-      cardNote: 'เพื่อความปลอดภัยสูงสุด หน้าเว็บนี้จะไม่รับหรือจัดเก็บหมายเลขบัตรเครดิตโดยตรง เมื่อตั้งค่า Payment Gateway (Omise / Stripe / 2C2P) ใน payment-config.js ระบบจะส่งต่อไปยังหน้าชำระเงินที่เข้ารหัสของ Gateway โดยตรง',
-      cardGo: 'ไปที่หน้าชำระเงิน Gateway ↗',
+      cardTitle: 'Stripe Subscription รายเดือน (Recurring · PCI-DSS Safe)',
+      cardNote: 'เพื่อความปลอดภัยสูงสุด หน้าเว็บนี้จะไม่จัดเก็บหมายเลขบัตรเครดิตโดยตรง เมื่อตั้งค่า Stripe Payment Link (https://buy.stripe.com/...) หรือ Checkout Endpoint ใน payment-config.js ระบบจะพาไปยังหน้าชำระเงิน Stripe โดยตรง',
+      cardGo: 'สมัครสมาชิกผ่าน Stripe (รายเดือน) ↗',
       slipLabel: 'แนบสลิปการโอนเงิน (PNG / JPG / WebP · ไม่เกิน 5 MB)',
       submitBtn: 'ยืนยันคำสั่งซื้อและรับเครดิต',
       copySummaryBtn: 'คัดลอกสรุปคำสั่งซื้อ',
@@ -98,7 +110,7 @@
       step3: 'Payment Method',
       tabPromptPay: 'Thai QR PromptPay',
       tabBank: 'Bank Transfer',
-      tabCard: 'Card / Gateway',
+      tabCard: 'Stripe Subscription (Monthly)',
       merchantLabel: 'Recipient:',
       ppIdLabel: 'PromptPay ID:',
       refLabel: 'Order Reference:',
@@ -107,9 +119,9 @@
       bankNameLabel: 'Bank:',
       bankAccNameLabel: 'Account Name:',
       bankAccNoLabel: 'Account No.:',
-      cardTitle: 'Hosted Payment Gateway (PCI-DSS Safe)',
-      cardNote: 'For security, this page never collects raw card numbers. Configure a server-side Payment Gateway (Omise / Stripe / 2C2P) in payment-config.js to redirect to hosted checkout.',
-      cardGo: 'Continue to Hosted Checkout ↗',
+      cardTitle: 'Stripe Monthly Subscription (Recurring · PCI-DSS Safe)',
+      cardNote: 'For security, this page never stores raw card numbers. Add your Stripe Payment Links (https://buy.stripe.com/...) or Checkout Session endpoint in payment-config.js to redirect directly to Stripe.',
+      cardGo: 'Subscribe via Stripe (Monthly) ↗',
       slipLabel: 'Attach transfer slip (PNG / JPG / WebP · max 5 MB)',
       submitBtn: 'Confirm Order & Submit',
       copySummaryBtn: 'Copy Order Summary',
@@ -159,13 +171,56 @@
       const bonus = customThb >= 18900 ? 1.3 : customThb >= 4900 ? 1.2 : customThb >= 1490 ? 1.1 : 1.0;
       return {
         plan: 'custom',
-        label: lang === 'th' ? 'กำหนดเอง' : 'Custom',
+        label: lang === 'th' ? 'กำหนดเอง (ครั้งเดียว)' : 'Custom (One-time)',
         thb: customThb,
         credits: Math.round(customThb * bonus),
+        interval: 'once',
+        stripeProduct: '-',
       };
     }
     const p = PLANS[activePlanKey] || PLANS.pro;
-    return {plan: activePlanKey, label: p.label, thb: p.thb, credits: p.credits};
+    return {
+      plan: activePlanKey,
+      label: p.label,
+      thb: p.thb,
+      credits: p.credits,
+      interval: p.interval || 'month',
+      stripeProduct: p.stripeProduct || '-',
+    };
+  }
+
+  function validStripePaymentLink(planKey) {
+    const raw = cfg.stripePaymentLinks && typeof cfg.stripePaymentLinks[planKey] === 'string'
+      ? cfg.stripePaymentLinks[planKey].trim() : '';
+    if (!raw || !raw.startsWith('https://buy.stripe.com/')) return '';
+    try {
+      const parsed = new URL(raw);
+      return parsed.origin === 'https://buy.stripe.com' ? parsed.toString() : '';
+    } catch {
+      return '';
+    }
+  }
+
+  function syncStripeCheckoutButton(sel) {
+    const gwBtn = $('gateway-checkout-btn');
+    const hint = $('stripe-link-hint');
+    const prodEl = $('stripe-product-id');
+    if (prodEl) prodEl.textContent = sel.stripeProduct || '-';
+    const directLink = validStripePaymentLink(sel.plan);
+    const hasEndpoint = typeof cfg.gatewayCheckoutEndpoint === 'string' && cfg.gatewayCheckoutEndpoint.startsWith('https://');
+    if (directLink || hasEndpoint) {
+      gwBtn.hidden = false;
+      if (hint) hint.textContent = '';
+    } else {
+      gwBtn.hidden = true;
+      if (hint) {
+        hint.textContent = sel.stripeProduct && sel.stripeProduct !== '-'
+          ? (lang === 'th'
+            ? `พร้อมเชื่อม Stripe Product ${sel.stripeProduct} — สร้าง Payment Link (buy.stripe.com/...) ใน Stripe Dashboard แล้ววางใน payment-config.js`
+            : `Ready for Stripe Product ${sel.stripeProduct} — paste your buy.stripe.com Payment Link in payment-config.js.`)
+          : '';
+      }
+    }
   }
 
   function updateSummary() {
@@ -173,11 +228,15 @@
     const needVat = $('need-tax-invoice').checked;
     const vat = needVat ? Math.round(sel.thb * 7) / 100 : 0;
     const total = sel.thb + vat;
+    const perMonth = sel.interval === 'month' ? (lang === 'th' ? ' / เดือน' : ' / mo') : '';
     $('sum-plan').textContent = sel.label;
-    $('sum-credits').textContent = sel.credits.toLocaleString('en-US') + ' Credits';
-    $('sum-subtotal').textContent = formatThb(sel.thb);
+    const sumStripe = $('sum-stripe-product');
+    if (sumStripe) sumStripe.textContent = sel.stripeProduct || '-';
+    $('sum-credits').textContent = sel.credits.toLocaleString('en-US') + ' Credits' + perMonth;
+    $('sum-subtotal').textContent = formatThb(sel.thb) + perMonth;
     $('sum-vat').textContent = formatThb(vat);
-    $('sum-total').textContent = formatThb(total);
+    $('sum-total').textContent = formatThb(total) + perMonth;
+    syncStripeCheckoutButton(sel);
     return {...sel, needVat, vat, total};
   }
 
@@ -207,7 +266,8 @@
     return [
       `PASADHI Global Center Credit Order`,
       `Order Ref: ${orderRef}`,
-      `Package: ${s.label} (${s.credits.toLocaleString('en-US')} Credits)`,
+      `Package: ${s.label} (${s.credits.toLocaleString('en-US')} Credits${s.interval === 'month' ? '/month' : ''})`,
+      `Stripe Product ID: ${s.stripeProduct || '-'}`,
       `Subtotal: ${formatThb(s.thb)} | VAT: ${formatThb(s.vat)} | Total: ${formatThb(s.total)}`,
       `Payment Method: ${activeMethod.toUpperCase()}`,
       `Buyer: ${$('buyer-name').value.trim() || '-'} (${$('buyer-email').value.trim() || '-'})`,
@@ -245,25 +305,50 @@
     qrImg.src = cfg.promptPayQrImage;
   }
 
-  // Enable hosted Payment Gateway button only if configured with HTTPS URL
-  if (typeof cfg.gatewayCheckoutEndpoint === 'string' && cfg.gatewayCheckoutEndpoint.startsWith('https://')) {
-    const gwBtn = $('gateway-checkout-btn');
-    gwBtn.hidden = false;
-    gwBtn.addEventListener('click', () => {
-      const s = updateSummary();
+  // Handle Stripe Payment Link (https://buy.stripe.com/...) or hosted Checkout Session endpoint
+  $('gateway-checkout-btn').addEventListener('click', () => {
+    const s = updateSummary();
+    const email = $('buyer-email').value.trim();
+    const directLink = validStripePaymentLink(s.plan);
+    if (directLink) {
+      const target = new URL(directLink);
+      target.searchParams.set('client_reference_id', orderRef);
+      if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        target.searchParams.set('prefilled_email', email);
+      }
+      window.location.assign(target.toString());
+      return;
+    }
+    if (typeof cfg.gatewayCheckoutEndpoint === 'string' && cfg.gatewayCheckoutEndpoint.startsWith('https://')) {
       const target = new URL(cfg.gatewayCheckoutEndpoint);
       target.searchParams.set('ref', orderRef);
       target.searchParams.set('amount_thb', String(s.total));
       target.searchParams.set('plan', s.plan);
+      target.searchParams.set('billing', s.interval || 'month');
+      if (s.stripeProduct && s.stripeProduct !== '-') {
+        target.searchParams.set('product', s.stripeProduct);
+      }
       window.location.assign(target.toString());
-    });
-  }
+    }
+  });
 
-  // Safely read optional query params (?plan=pro&source=pasadhi-work&v=1.1.0&device=...)
+  // Safely read optional query params (?plan=pro&billing=monthly&method=stripe&product=prod_...&source=pasadhi-work&v=1.1.2)
   const params = new URLSearchParams(window.location.search);
   const urlPlan = params.get('plan');
   if (urlPlan && Object.prototype.hasOwnProperty.call(PLANS, urlPlan)) {
     selectPlan(urlPlan);
+  }
+  if (params.get('method') === 'stripe' || params.get('method') === 'card') {
+    activeMethod = 'card';
+    document.querySelectorAll('.method-tab').forEach(t => {
+      const on = t.dataset.method === 'card';
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    $('pane-promptpay').hidden = true;
+    $('pane-bank').hidden = true;
+    $('pane-card').hidden = false;
+    $('slip-section').hidden = true;
   }
   const urlDevice = params.get('device');
   if (urlDevice && /^[A-Za-z0-9._-]{1,64}$/.test(urlDevice)) {

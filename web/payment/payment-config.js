@@ -22,4 +22,19 @@ window.PASADHI_PAYMENT_CONFIG = {
   // Optional HTTPS server-side Checkout Session endpoint (e.g., Omise / Stripe / 2C2P).
   // Must be https:// on your own domain.
   gatewayCheckoutEndpoint: '',
+  // Official PASADHI Stripe Recurring Monthly Subscription Product IDs (1 unit = 1 Credit):
+  stripeProducts: {
+    starter: 'prod_VlGaS1DOQYQZ2G',     // ฿300 / month · 300 Credits (units)
+    pro: 'prod_VlGb0QJ3ibquPl',         // ฿1,490 / month · 1,640 Credits (units)
+    team: 'prod_VlGdvc2x7541d1',        // ฿4,900 / month · 5,880 Credits (units)
+    enterprise: 'prod_VlGh8rH7xwcYMS',  // ฿18,900 / month · 24,570 Credits (units)
+  },
+  // Paste your 4 Stripe Payment Link URLs (https://buy.stripe.com/...) from Stripe Dashboard:
+  // Product -> Pricing -> "..." -> Create payment link
+  stripePaymentLinks: {
+    starter: '',
+    pro: '',
+    team: '',
+    enterprise: '',
+  },
 };

@@ -121,8 +121,17 @@ def test_global_center_payment_url_allowlist():
 
     base = work_gui.payment_url('')
     assert base.startswith('https://campong.co.th/project/pasadhi/payment?')
-    pro = work_gui.payment_url('pro')
-    assert 'plan=pro' in pro and pro.startswith('https://campong.co.th/project/pasadhi/payment?')
+    assert 'billing=monthly' in base and 'method=stripe' in base
+    expected_products = {
+        'starter': 'prod_VlGaS1DOQYQZ2G',
+        'pro': 'prod_VlGb0QJ3ibquPl',
+        'team': 'prod_VlGdvc2x7541d1',
+        'enterprise': 'prod_VlGh8rH7xwcYMS',
+    }
+    for plan, prod_id in expected_products.items():
+        url = work_gui.payment_url(plan)
+        assert url.startswith('https://campong.co.th/project/pasadhi/payment?')
+        assert f'plan={plan}' in url and f'product={prod_id}' in url and 'billing=monthly' in url
     for bad in ('https://evil.example', 'pro&redirect=evil', '../admin', 123):
         with pytest.raises(ValueError):
             work_gui.payment_url(bad)

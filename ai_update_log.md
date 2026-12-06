@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-12-07 02:11 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เชื่อมต่อ **Stripe Monthly Recurring Subscription** ทั้ง 4 แพ็กเกจ (`prod_VlGaS1DOQYQZ2G`, `prod_VlGb0QJ3ibquPl`, `prod_VlGdvc2x7541d1`, `prod_VlGh8rH7xwcYMS`) ลงในแอป PASADHI Work (`app/work_gui.py`, `app/work_ui/index.html`) และหน้าชำระเงิน `web/payment/` พร้อมรองรับ `https://buy.stripe.com/...` Payment Links แบบปลอดภัย
+- **วิธีแก้ไข:**
+  - `app/work_gui.py`: เพิ่ม `STRIPE_SUBSCRIPTION_PLANS` (allowlist ครบทั้ง 4 Stripe Product ID รายเดือน: Starter ฿300/300 Credits, Pro ฿1,490/1,640 Credits, Team ฿4,900/5,880 Credits, Enterprise ฿18,900/24,570 Credits) และส่ง `?plan=...&billing=monthly&method=stripe&product=prod_...` ไปยัง `https://campong.co.th/project/pasadhi/payment`
+  - `app/work_ui/index.html`: อัปเดตหน้า **ซื้อเครดิต · Global Center** ให้แสดงราคาแบบรายเดือน (`/ เดือน`), จำนวน Credits (1 unit = 1 Credit) และ Stripe Product ID ทั้ง 4 แพ็กเกจ
+  - `web/payment/payment-config.js`, `web/payment/index.html`, `web/payment/payment.js`: เพิ่ม `stripeProducts` ทั้ง 4 รหัส + ช่อง `stripePaymentLinks` (ตรวจ origin เข้มงวดเฉพาะ `https://buy.stripe.com` ป้องกัน open redirect), แสดง Stripe Product ID ในสรุปรายการ, เปิดแท็บ Stripe อัตโนมัติเมื่อรับ `?method=stripe` และส่ง `client_reference_id` + `prefilled_email` ไป Stripe Checkout
+  - `app/test_work.py`: อัปเดต `test_global_center_payment_url_allowlist` ให้ตรวจครบทั้ง 4 Stripe Product ID และ `billing=monthly`
+- **วันเวลา:** 2026-12-07 02:11 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work.py app/test_core_runtime.py -v`: **21 passed in 6.48s**
+  - `node --check web/payment/payment-config.js` & `web/payment/payment.js`: **OK**
+  - Push ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ใน Stripe Dashboard ของแต่ละ Product กด `... → Create payment link` แล้วนำ URL `https://buy.stripe.com/...` ทั้ง 4 ลิงก์มาวางใน `web/payment/payment-config.js` (หรือส่งมาให้ผมใส่และ push ให้ทันที)
+
+---
+
 ## 2026-12-07 01:40 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** อัปเวอร์ชันระบบเป็น **`v1.1.2`** ครบทุกแพลตฟอร์ม (`app/__init__.py`, `android/app/build.gradle`, `core/rust`, `scripts/install-all.*`, `README.md`, `docs/OS-COMPATIBILITY-MATRIX.md`) พร้อม push `main` และติด tag `v1.1.2` ให้ GitHub Actions สร้าง Release อัตโนมัติ
 - **วิธีแก้ไข:**

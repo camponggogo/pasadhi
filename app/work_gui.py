@@ -29,7 +29,13 @@ if not LOGO.is_file():
 UPLOADS = {'.png', '.jpg', '.jpeg', '.webp', '.wav', '.mp3', '.m4a', '.flac', '.ogg', '.webm', '.json'}
 MAX_BODY = 20 * 1024 * 1024
 GLOBAL_CENTER_PAYMENT_URL = 'https://campong.co.th/project/pasadhi/payment'
-PAYMENT_PLANS = {'', 'starter', 'pro', 'team', 'enterprise'}
+STRIPE_SUBSCRIPTION_PLANS = {
+    'starter': {'product_id': 'prod_VlGaS1DOQYQZ2G', 'thb': 300, 'credits': 300, 'interval': 'month'},
+    'pro': {'product_id': 'prod_VlGb0QJ3ibquPl', 'thb': 1490, 'credits': 1640, 'interval': 'month'},
+    'team': {'product_id': 'prod_VlGdvc2x7541d1', 'thb': 4900, 'credits': 5880, 'interval': 'month'},
+    'enterprise': {'product_id': 'prod_VlGh8rH7xwcYMS', 'thb': 18900, 'credits': 24570, 'interval': 'month'},
+}
+PAYMENT_PLANS = {'', *STRIPE_SUBSCRIPTION_PLANS}
 
 
 def payment_url(plan=''):
@@ -38,8 +44,12 @@ def payment_url(plan=''):
     if not isinstance(plan, str) or plan not in PAYMENT_PLANS:
         raise ValueError('แพ็กเกจเครดิตไม่ถูกต้อง')
     if plan:
-        return f'{GLOBAL_CENTER_PAYMENT_URL}?plan={plan}&source=pasadhi-work&v={DESKTOP_VERSION}'
-    return f'{GLOBAL_CENTER_PAYMENT_URL}?source=pasadhi-work&v={DESKTOP_VERSION}'
+        product_id = STRIPE_SUBSCRIPTION_PLANS[plan]['product_id']
+        return (
+            f'{GLOBAL_CENTER_PAYMENT_URL}?plan={plan}&billing=monthly&method=stripe'
+            f'&product={product_id}&source=pasadhi-work&v={DESKTOP_VERSION}'
+        )
+    return f'{GLOBAL_CENTER_PAYMENT_URL}?billing=monthly&method=stripe&source=pasadhi-work&v={DESKTOP_VERSION}'
 
 
 class Workspace:
