@@ -30,7 +30,7 @@ jobs:
             arch="${target#*/}"
             suffix=
             if [[ "$os" == windows ]]; then suffix=.exe; fi
-            GOOS="$os" GOARCH="$arch" go build -trimpath -o "../../pqc-bin/pasadhi-pqc-$os-$arch$suffix" .
+            GOOS="$os" GOARCH="$arch" go build -buildvcs=false -trimpath -o "../../pqc-bin/pasadhi-pqc-$os-$arch$suffix" .
           done
       - uses: actions/upload-artifact@v4
         with:
@@ -101,6 +101,22 @@ jobs:
       - name: Install Linux Python bindings
         if: runner.os == 'Linux'
         run: python -m pip install PyGObject pycairo
+      - name: Build native Rust & C++20 engines (Linux/macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          (cd core/rust && cargo build --release)
+          (cd core/cpp && c++ -O3 -std=c++20 -Wall -Wextra -o pasadhi-kernel pasadhi_kernel.cpp && ./pasadhi-kernel self-test)
+      - name: Build native Rust & C++20 engines (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Push-Location core/rust; cargo build --release; Pop-Location
+          Push-Location core/cpp
+          if (Get-Command clang++ -ErrorAction SilentlyContinue) { clang++ -O3 -std=c++20 -Wall -Wextra -o pasadhi-kernel.exe pasadhi_kernel.cpp }
+          elseif (Get-Command g++ -ErrorAction SilentlyContinue) { g++ -O3 -std=c++20 -Wall -Wextra -o pasadhi-kernel.exe pasadhi_kernel.cpp }
+          if (Test-Path pasadhi-kernel.exe) { ./pasadhi-kernel.exe self-test }
+          Pop-Location
       - name: Build native desktop app
         run: python scripts/build_desktop.py native --output out --pqc-binaries pqc-bin
       - uses: actions/upload-artifact@v4

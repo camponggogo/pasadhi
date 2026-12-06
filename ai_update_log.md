@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-12-06 15:41 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** บิลด์แพ็กเกจ **`v1.1.1`** ครบทุก OS (Windows x64, Linux, macOS, Android, PQC 6 แพลตฟอร์ม), stage ลง `web/download/v1.1.1/` + `latest/`, อัปเดต CI `.github/workflows/release.yml` ให้ฝัง Rust + C++20 ลง native desktop ทุก OS, และ push + tag `v1.1.1` สร้าง GitHub Release ล่าสุด
+- **วิธีแก้ไข:**
+  - ปรับเวอร์ชันเป็น `1.1.1` ใน `app/__init__.py`, `android/app/build.gradle` (`versionCode 111`), `app/test_core_runtime.py` และเพิ่มการคอมไพล์ Rust `pasadhi-core` + C++20 `pasadhi-kernel` พร้อม `-buildvcs=false` ใน `.github/workflows/release.yml` เพื่อให้ CI บิลด์ native app ครบทุก OS (Windows x64, Linux x64 native, macOS arm64 `.app`, Android debug APK + Termux, PQC 6 แพลตฟอร์ม)
+  - บิลด์และทดสอบในเครื่องครบ: Rust (`5 passed`), C++20 `self-test` (`0 error`), Go PQC (`ok` + cross-compile 6 เป้าหมาย), `pytest` (`22 passed`), `pasadhi-cli.exe --help` (`OK`) และแพ็ก `PASADHI-1.1.1-windows-x64.zip` (ฝัง PE VersionInfo + Rust/C++20/Go PQC + เมนูซื้อเครดิต Global Center), `PASADHI-Desktop-1.1.1-{linux,macos}-source.tar.gz`, `PASADHI-1.1.1-android-termux.zip`, `PASADHI-1.1.1-PQC.{zip,tar.gz}`
+  - รัน `scripts/prepare_website_release.py --version 1.1.1 --verify` และ `--check` อัปเดต `web/download/v1.1.1/`, `web/download/latest/`, `README.md`, `web/index.html`, `web/th/index.html`
+  - Push `main` + tag `v1.1.1` ขึ้น GitHub เพื่อรัน workflow `build` สร้าง native build ทุก OS และเผยแพร่ GitHub Release `v1.1.1`
+- **วันเวลา:** 2026-12-06 15:41 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `prepare_website_release.py --check`: `Verified 26 download versions, download tables and latest v1.1.1.`
+  - `pytest`: **22 passed** · Rust: **5 passed** · C++20: **0 error** · Go PQC: **ok (6 OS/arch)**
+- **ค้าง/ต่อไป:**
+  - รอ GitHub Actions workflow `build` บน tag `v1.1.1` เสร็จสิ้น (~6–8 นาที) เพื่อแนบ native Linux x64, native macOS arm64 `.app` และ Android debug APK บน GitHub Release `v1.1.1` โดยอัตโนมัติ
+
+---
+
 ## 2026-12-06 15:18 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** แก้บั๊ก 2 จุดจากผลทดสอบจริงของสคริปต์ติดตั้ง One-Line (`scripts/install-all.ps1` และ `scripts/install-all.sh`): ลบ UTF-8 BOM ที่ทำให้ `irm | iex` แครช (`x64 is not recognized`) และเพิ่ม `-buildvcs=false` ให้ `go build` ผ่านเมื่อโฟลเดอร์แม่มี VCS อื่น (`.hg`)
 - **วิธีแก้ไข:**
