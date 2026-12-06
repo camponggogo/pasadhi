@@ -1436,10 +1436,10 @@ function applyDashScope() {
   if (nodesPanel) nodesPanel.hidden = dashScope === 'local';
 }
 
-function sizeCanvas(canvas) {
+function sizeCanvas(canvas, explicitHeight = 0) {
   const rect = canvas.getBoundingClientRect();
   const w = Math.max(240, Math.round(rect.width || 420));
-  const h = Math.max(160, Math.round(rect.height || 220));
+  const h = explicitHeight > 0 ? Math.max(160, Math.round(explicitHeight)) : Math.max(160, Math.round(rect.height || 220));
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
     canvas.width = Math.round(w * dpr);
@@ -1569,33 +1569,39 @@ function drawTimeSeriesGraph() {
 function drawNodesGraph() {
   const canvas = $('dash-nodes-canvas');
   if (!canvas || $('dashboard').hidden || !dashLastData) return;
-  const {ctx, w, h} = sizeCanvas(canvas);
+  const allNodes = [...(dashLastData.pool?.nodes || [])];
+  allNodes.sort((a, b) => {
+    if (a.is_self !== b.is_self) return a.is_self ? -1 : 1;
+    if (a.online !== b.online) return a.online ? -1 : 1;
+    return (Number(b[dashNodeMetric]) || 0) - (Number(a[dashNodeMetric]) || 0);
+  });
+  const padL = 132, padR = 88, padT = 14, padB = 14;
+  const rowH = 30;
+  const dynamicHeight = Math.max(196, padT + padB + Math.max(1, allNodes.length) * rowH);
+  const {ctx, w, h} = sizeCanvas(canvas, dynamicHeight);
   ctx.clearRect(0, 0, w, h);
-  const nodes = (dashLastData.pool?.nodes || []).slice(0, 8);
   const units = {cpu_cores: 'คอร์', ram_gib: 'GiB', gpu_vram_gib: 'GiB', disk_gib: 'GiB'};
   const unit = units[dashNodeMetric] || '';
-  if (!nodes.length) {
+  if (!allNodes.length) {
     ctx.fillStyle = '#7c7194';
     ctx.font = '12px system-ui, sans-serif';
     ctx.fillText('ยังไม่มีข้อมูลเครื่องในเครือข่าย', 18, h / 2);
     return;
   }
-  const vals = nodes.map(n => (n.online ? Number(n[dashNodeMetric]) || 0 : 0));
+  const vals = allNodes.map(n => (n.online ? Number(n[dashNodeMetric]) || 0 : 0));
   const total = vals.reduce((a, b) => a + b, 0);
   const maxV = Math.max(1, ...vals);
-  const padL = 132, padR = 76, padT = 16, padB = 14;
-  const rowH = Math.min(36, Math.max(22, (h - padT - padB) / nodes.length));
   ctx.font = '11.5px system-ui, sans-serif';
 
-  nodes.forEach((node, idx) => {
+  allNodes.forEach((node, idx) => {
     const y = padT + idx * rowH;
-    const barH = Math.max(12, rowH - 10);
+    const barH = Math.max(14, rowH - 10);
     const val = vals[idx];
     const barW = Math.max(val > 0 ? 6 : 0, ((w - padL - padR) * val) / maxV);
     const shortName = node.id.length > 20 ? node.id.slice(0, 19) + '…' : node.id;
 
     ctx.fillStyle = node.online ? '#1b182e' : '#9c93ad';
-    ctx.fillText(shortName, 10, y + barH - 2);
+    ctx.fillText(shortName, 10, y + barH - 3);
 
     ctx.fillStyle = '#ece6f8';
     ctx.fillRect(padL, y, w - padL - padR, barH);
@@ -1605,14 +1611,15 @@ function drawNodesGraph() {
 
     const pct = total > 0 ? Math.round((val / total) * 100) : 0;
     ctx.fillStyle = '#4a3d66';
-    ctx.fillText(`${val.toFixed(1)} ${unit} (${pct}%)`, w - padR + 6, y + barH - 2);
+    ctx.fillText(`${val.toFixed(1)} ${unit} (${pct}%)`, w - padR + 6, y + barH - 3);
   });
 
   if ($('dash-nodes-summary')) {
-    const selfTotal = nodes.filter(n => n.is_self && n.online).reduce((s, n) => s + (Number(n[dashNodeMetric]) || 0), 0);
+    const onlineCount = allNodes.filter(n => n.online).length;
+    const selfTotal = allNodes.filter(n => n.is_self && n.online).reduce((s, n) => s + (Number(n[dashNodeMetric]) || 0), 0);
     const selfPct = total > 0 ? Math.round((selfTotal / total) * 100) : 0;
     $('dash-nodes-summary').textContent =
-      `รวมทั้งระบบ ${total.toFixed(2)} ${unit} · เครื่องนี้มีส่วนร่วม ${selfTotal.toFixed(2)} ${unit} (${selfPct}%) · สีม่วง = เครื่องนี้ · สีเขียว = เครื่องอื่นใน LAN`;
+      `ทั้งหมด ${allNodes.length} เครื่อง (ออนไลน์ ${onlineCount} เครื่อง · ไม่จำกัดจำนวน) · รวม ${total.toFixed(2)} ${unit} · เครื่องนี้ ${selfTotal.toFixed(2)} ${unit} (${selfPct}%) · สีม่วง = เครื่องนี้ · สีเขียว = เครื่องอื่นในเครือข่าย`;
   }
 }
 

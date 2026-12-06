@@ -251,7 +251,9 @@ input.sr-only { width: 1px; padding: 0; }
 .dash-slider { width: 100%; accent-color: var(--brand); cursor: pointer; }
 .dash-charts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .canvas-box { position: relative; width: 100%; height: 220px; }
+.canvas-box-scroll { height: auto; max-height: 280px; overflow-y: auto; }
 .canvas-box canvas { width: 100%; height: 100%; display: block; border-radius: 10px; background: #faf8fe; border: 1px solid var(--line); }
+.canvas-box-scroll canvas { height: auto; min-height: 196px; }
 .dash-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .78rem; color: var(--muted); }
 .dash-legend span { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .dash-legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }

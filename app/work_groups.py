@@ -394,12 +394,11 @@ def discover_lan_groups(timeout: float = 1.2, udp_port: int = UDP_DISCOVERY_PORT
             return
         key = (entry['id'], entry['host'], int(entry['port']))
         with lock:
-            if key in found or len(found) < 64:
-                merged = dict(entry)
-                existing_via = set(found.get(key, {}).get('via', []))
-                existing_via.add(via)
-                merged['via'] = sorted(existing_via)
-                found[key] = merged
+            merged = dict(entry)
+            existing_via = set(found.get(key, {}).get('via', []))
+            existing_via.add(via)
+            merged['via'] = sorted(existing_via)
+            found[key] = merged
 
     threads = []
     if use_mdns:
@@ -494,7 +493,7 @@ def discover_lan_groups(timeout: float = 1.2, udp_port: int = UDP_DISCOVERY_PORT
 LAN_FLEET_SCHEMA = 'pasadhi.lan.fleet.v1'
 PEER_ONLINE_TTL = 35.0
 PEER_PRUNE_TTL = 180.0
-MAX_LAN_WORKERS = 64
+MAX_LAN_WORKERS = None  # Unlimited machines per group
 
 
 def _is_lan_or_loopback(raw_ip: str) -> bool:
@@ -680,9 +679,11 @@ class LanGroupServer:
             if group not in self._groups:
                 raise ValueError('Unknown group on this coordinator')
             bucket = self._peers.setdefault(group, {})
-            if worker_id not in bucket and len(bucket) >= MAX_LAN_WORKERS:
-                raise ValueError('Group worker limit reached')
-            bucket[worker_id] = {
+            stale = [k for k, v in bucket.items() if now - v['seen_at'] > PEER_PRUNE_TTL]
+            for k in stale:
+                bucket.pop(k, None)
+            peer_key = f'{worker_id}@{peer_ip}'
+            bucket[peer_key] = {
                 'id': worker_id,
                 'host': peer_ip,
                 'offered': offered,
@@ -718,8 +719,8 @@ class LanGroupServer:
                 'resource': local_res,
             })
 
-        for peer in sorted(peers_copy, key=lambda item: item['id']):
-            if peer['id'] == local_id:
+        for peer in sorted(peers_copy, key=lambda item: (item['id'], item['host'])):
+            if peer['id'] == local_id and peer['host'] in (meta_copy.get('host', ''), '127.0.0.1'):
                 continue
             online = (now - peer['seen_at']) <= PEER_ONLINE_TTL
             workers.append({
@@ -796,7 +797,7 @@ def fetch_lan_fleet(host: str, port: int, group: str, *, timeout: float = 2.5, a
         method='GET',
     )
     with urlopen(req, timeout=timeout) as resp:
-        data = json.loads(resp.read(262144).decode('utf-8'))
+        data = json.loads(resp.read(16 * 1024 * 1024).decode('utf-8'))
     if not isinstance(data, dict) or data.get('schema') != LAN_FLEET_SCHEMA:
         raise ValueError('รูปแบบข้อมูล LAN Coordinator ไม่ถูกต้อง')
     return data

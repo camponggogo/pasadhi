@@ -621,3 +621,47 @@ def test_multi_drive_and_nas_storage_status_and_reservation(tmp_path, monkeypatc
         assert nas_img.is_file()
     finally:
         ws.close()
+
+
+def test_unlimited_machines_in_lan_group_including_duplicate_hostnames():
+    from pasadhi.app import work_groups
+
+    assert work_groups.MAX_LAN_WORKERS is None
+    srv = work_groups.LanGroupServer(
+        local_worker_provider=lambda: {'offered': {'cpu_cores': 4.0, 'ram_gib': 8.0, 'gpu_vram_gib': 4.0, 'disk_gib': 20.0}},
+        bind_host='127.0.0.1',
+    )
+    try:
+        srv._groups['big-pool'] = {
+            'id': 'big-pool',
+            'label': 'Big Pool',
+            'coordinator': 'coordinator:main',
+            'host': '192.168.1.10',
+            'port': 9443,
+            'pqc': 'TLS1.3-X25519MLKEM768',
+            'fingerprint': 'grp_bigpool00000001',
+        }
+        # Register 120 distinct LAN machines (well above old 64 cap), including two sharing the same hostname.
+        for i in range(118):
+            res = srv.record_heartbeat(
+                {'group': 'big-pool', 'worker_id': f'worker:node-{i:03d}', 'offered': {'cpu_cores': 2, 'ram_gib': 4, 'gpu_vram_gib': 0, 'disk_gib': 10}},
+                f'192.168.10.{i + 2}',
+            )
+            assert res['ok'] is True
+        srv.record_heartbeat(
+            {'group': 'big-pool', 'worker_id': 'worker:shared-name', 'offered': {'cpu_cores': 2, 'ram_gib': 4, 'gpu_vram_gib': 0, 'disk_gib': 10}},
+            '192.168.20.50',
+        )
+        srv.record_heartbeat(
+            {'group': 'big-pool', 'worker_id': 'worker:shared-name', 'offered': {'cpu_cores': 2, 'ram_gib': 4, 'gpu_vram_gib': 0, 'disk_gib': 10}},
+            '192.168.20.51',
+        )
+
+        snap = srv.fleet_snapshot('big-pool')
+        assert snap is not None
+        assert len(snap['workers']) == 121  # Coordinator + 120 workers
+        assert all(w['online'] for w in snap['workers'])
+        shared = [w for w in snap['workers'] if 'shared-name' in w['id']]
+        assert len(shared) == 2
+    finally:
+        srv.close()

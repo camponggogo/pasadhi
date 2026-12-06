@@ -640,7 +640,7 @@ class Workspace:
                     except Exception as error:
                         raise ValueError(
                             f'เชื่อมต่อ Coordinator {host}:{port} ไม่ได้ ({error}) · '
-                            f'ตรวจไฟร์วอลล์เปิดพอร์ต TCP {port} บนเครื่อง Coordinator หรืออัปเดตทั้ง 2 เครื่องเป็นเวอร์ชันล่าสุด'
+                            f'ตรวจไฟร์วอลล์เปิดพอร์ต TCP {port} บนเครื่อง Coordinator หรืออัปเดตทุกเครื่องในกลุ่มเป็นเวอร์ชันล่าสุด'
                         ) from None
         data = work_fleet.query(self.config.parent, group=group)
         data['group'] = group

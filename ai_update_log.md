@@ -4,6 +4,28 @@
 
 ---
 
+## 2026-12-07 03:37 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** ปลดล็อกจำนวนเครื่องในกลุ่มเป็น **ไม่จำกัดจำนวนเครื่อง** (ลบ limit เดิม 64 เครื่องใน backend และลบการตัดที่ 8 เครื่องบนกราฟ Dashboard) พร้อมแก้ข้อความ UI ที่เคยเขียน `"ทั้ง 2 เครื่อง"` / `"เทียบทั้ง 2 ฝั่ง"`
+- **วิธีแก้ไข:**
+  - `app/work_groups.py`:
+    - ปลดล็อก `MAX_LAN_WORKERS = None` (รองรับเครื่องเข้าร่วมกลุ่มได้ไม่จำกัดจำนวน และเก็บเฉพาะเครื่องที่ยัง active โดย prune เครื่องที่ขาดการติดต่อเกิน `PEER_PRUNE_TTL` อัตโนมัติ)
+    - เปลี่ยนคีย์เก็บ peer เป็น `f'{worker_id}@{peer_ip}'` เพื่อให้หลายเครื่องที่มีชื่อ hostname ซ้ำกันบน IP คนละเบอร์เข้าร่วมกลุ่มพร้อมกันได้ไม่ทับกัน
+    - ลบเพดาน 64 รายการใน `discover_lan_groups()` และขยายบัฟเฟอร์อ่าน `fetch_lan_fleet()` เป็น `16 MiB` เพื่อรองรับรายการเครื่องจำนวนมาก
+  - `app/work_gui.py`: แก้ข้อความแจ้งเตือนเชื่อมต่อ Coordinator จาก `"อัปเดตทั้ง 2 เครื่องเป็นเวอร์ชันล่าสุด"` → `"อัปเดตทุกเครื่องในกลุ่มเป็นเวอร์ชันล่าสุด"`
+  - `app/work_ui/index.html`, `app/work_ui/work.js`, `app/work_ui/work.css`:
+    - แก้ปุ่มสลับมุมมองบน Dashboard จาก `"เทียบทั้ง 2 ฝั่ง"` → `"ภาพรวมทั้งหมด"`
+    - ลบ `.slice(0, 8)` ใน `drawNodesGraph()` เพื่อให้กราฟแท่งแสดง **ทุกเครื่องในเครือข่าย** พร้อมคำนวณยอดรวมจากทุกเครื่องจริง และขยายความสูง canvas อัตโนมัติแบบเลื่อนดูได้ (`canvas-box-scroll`, CSP-safe ไม่มี inline style)
+  - `app/test_work.py`: เพิ่ม unit test `test_unlimited_machines_in_lan_group_including_duplicate_hostnames` ทดสอบเชื่อมต่อ 121 เครื่องพร้อมกัน (รวมกรณี hostname ซ้ำต่าง IP)
+- **วันเวลา:** 2026-12-07 03:37 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work_vps.py app/test_work.py app/test_work_update.py app/test_core_runtime.py -v`: **40 passed in 15.66s**
+  - `node --check app/work_ui/work.js`: **OK**
+  - Push `main` และอัปเดต tag `v1.1.3` ขึ้น GitHub เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง (หากเครื่องอื่นขึ้น `<urlopen error timed out>` ให้เปิดพอร์ต TCP `9443` ในไฟร์วอลล์ของเครื่อง Coordinator)
+
+---
+
 ## 2026-12-07 03:18 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** อัปเกรด `v1.1.3` รองรับการแชร์พื้นที่เก็บข้อมูล **ทุกไดรฟ์ในเครื่อง + External USB + Mapped Network Drive + NAS / Share Drive ข้ามทุก OS** (Windows, Linux, macOS, Android/Termux)
 - **วิธีแก้ไข:**
