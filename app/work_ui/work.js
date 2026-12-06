@@ -1149,6 +1149,8 @@ function applyCreditsState(info) {
   if ($('billing-beta-banner')) $('billing-beta-banner').hidden = enabled;
   if ($('machine-device-id')) $('machine-device-id').textContent = info.device_id || '-';
   if ($('machine-binding-token')) $('machine-binding-token').textContent = info.machine_token || '-';
+  if ($('machine-pqc-suite')) $('machine-pqc-suite').textContent = info.pqc_suite || 'ML-KEM-768+AES-256-GCM';
+  if ($('machine-pqc-fp')) $('machine-pqc-fp').textContent = info.pqc_pub_fp || 'กำลังเตรียม pasadhi-pqc';
   const labels = {
     starter: 'สมัคร Starter (Stripe) ↗',
     pro: 'สมัคร Pro (Stripe) ↗',
@@ -1163,8 +1165,9 @@ function applyCreditsState(info) {
       : (plan ? 'ปิดชั่วคราว (ช่วงทดสอบฟรี)' : 'เปิดหน้าเลือกแพ็กเกจเครดิต (ปิดชั่วคราว · ช่วงทดสอบฟรี)');
   }
   if ($('pool-token-state')) {
+    const pqcTag = info.pool_token_pqc_verified ? ' · ถอดรหัส ML-KEM-768 สำเร็จ' : '';
     $('pool-token-state').textContent = info.pool_token_configured
-      ? `ผูก Internet Pool Token แล้ว (${info.pool_token_masked}) · พร้อมเชื่อมต่อทรัพยากรออนไลน์เข้าสู่ Internet Pool`
+      ? `ผูก Internet Pool Token แล้ว (${info.pool_token_masked}${pqcTag}) · พร้อมเชื่อมต่อทรัพยากรออนไลน์เข้าสู่ Internet Pool`
       : 'ยังไม่ได้ผูก Internet Pool Token · ช่วงทดสอบสามารถใช้งานบนเครื่องและ LAN ได้ฟรีทั้งหมด';
   }
 }

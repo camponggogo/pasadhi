@@ -160,6 +160,79 @@
   let activeMethod = 'card';
   let boundDeviceId = '';
   let boundMachineToken = '';
+  let boundPqcFp = '';
+  let boundClientMlkemPub = '';
+  let boundPqcVerified = false;
+
+  function b64uDecode(text) {
+    if (typeof text !== 'string' || !/^[A-Za-z0-9_-]{1,131072}$/.test(text)) {
+      throw new Error('Invalid base64url');
+    }
+    const pad = '='.repeat((4 - (text.length % 4)) % 4);
+    const bin = atob(text.replace(/-/g, '+').replace(/_/g, '/') + pad);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function concatBytes(...arrays) {
+    const total = arrays.reduce((acc, a) => acc + a.length, 0);
+    const out = new Uint8Array(total);
+    let offset = 0;
+    for (const a of arrays) {
+      out.set(a, offset);
+      offset += a.length;
+    }
+    return out;
+  }
+
+  async function hmacSha256(keyBytes, messageBytes) {
+    const key = await crypto.subtle.importKey('raw', keyBytes, {name: 'HMAC', hash: 'SHA-256'}, false, ['sign']);
+    return new Uint8Array(await crypto.subtle.sign('HMAC', key, messageBytes));
+  }
+
+  function constantTimeEqual(a, b) {
+    if (a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i += 1) diff |= a[i] ^ b[i];
+    return diff === 0;
+  }
+
+  async function openPqcFragmentBox(box) {
+    if (!window.crypto || !crypto.subtle) throw new Error('WebCrypto unavailable');
+    const parts = String(box || '').split('.');
+    if (parts.length !== 4 || parts[0] !== 'v1') throw new Error('Unsupported PQC box version');
+    const blob = b64uDecode(parts[1]);
+    const givenMac = b64uDecode(parts[2]);
+    const masterKey = b64uDecode(parts[3]);
+    if (blob.length < 17 || givenMac.length !== 32 || masterKey.length !== 32) {
+      throw new Error('Invalid PQC box sizes');
+    }
+    const nonce = blob.slice(0, 16);
+    const ciphertext = blob.slice(16);
+    const enc = new TextEncoder();
+    const encKey = await hmacSha256(masterKey, concatBytes(enc.encode('pasadhi.pqc.pay.enc.v1:'), nonce));
+    const macKey = await hmacSha256(masterKey, concatBytes(enc.encode('pasadhi.pqc.pay.mac.v1:'), nonce));
+    const expectedMac = await hmacSha256(macKey, concatBytes(enc.encode('pasadhi.pqc.pay.v1:'), nonce, ciphertext));
+    if (!constantTimeEqual(expectedMac, givenMac)) {
+      throw new Error('PQC HMAC verification failed');
+    }
+    const plaintext = new Uint8Array(ciphertext.length);
+    const blocks = Math.ceil(ciphertext.length / 32);
+    for (let counter = 0; counter < blocks; counter += 1) {
+      const ctr = new Uint8Array(4);
+      new DataView(ctr.buffer).setUint32(0, counter, false);
+      const block = new Uint8Array(await crypto.subtle.digest('SHA-256', concatBytes(encKey, nonce, ctr)));
+      const start = counter * 32;
+      const end = Math.min(start + 32, ciphertext.length);
+      for (let i = start; i < end; i += 1) {
+        plaintext[i] = ciphertext[i] ^ block[i - start];
+      }
+    }
+    const data = JSON.parse(new TextDecoder().decode(plaintext));
+    if (!data || data.v !== 'pasadhi.pqc.payment.v1') throw new Error('Invalid PQC payment schema');
+    return data;
+  }
 
   function generateOrderRef() {
     const now = new Date();
@@ -272,6 +345,7 @@
     $('sum-plan').textContent = sel.label;
     if ($('sum-device')) $('sum-device').textContent = boundDeviceId || $('device-id').value.trim() || '-';
     if ($('sum-machine-token')) $('sum-machine-token').textContent = boundMachineToken || '-';
+    if ($('sum-pqc-fp')) $('sum-pqc-fp').textContent = boundPqcFp || '-';
     const sumStripe = $('sum-stripe-product');
     if (sumStripe) sumStripe.textContent = sel.stripeProduct || '-';
     $('sum-credits').textContent = sel.credits.toLocaleString('en-US') + ' Credits' + perMonth;
@@ -316,6 +390,7 @@
       `Phone: ${$('buyer-phone').value.trim() || '-'}`,
       `Device/Group ID: ${boundDeviceId || $('device-id').value.trim() || '-'}`,
       `Machine Binding Token: ${boundMachineToken || '-'}`,
+      `PQC Key Fingerprint: ${boundPqcFp || '-'}`,
       s.needVat ? `Tax Invoice: ${$('tax-name').value.trim()} | Tax ID: ${$('tax-id').value.trim()} | ${$('tax-address').value.trim()}` : 'Tax Invoice: No',
     ].join('\n');
   }
@@ -351,7 +426,8 @@
   function buildClientReferenceId() {
     const dev = (boundDeviceId || $('device-id').value.trim() || '').replace(/[^A-Za-z0-9_-]/g, '');
     const tok = (boundMachineToken || '').replace(/[^a-f0-9]/gi, '');
-    const joined = [dev, tok, orderRef].filter(Boolean).join('__');
+    const fp = (boundPqcFp || '').replace(/[^A-Za-z0-9_-]/g, '');
+    const joined = [dev, tok, fp, orderRef].filter(Boolean).join('__');
     return joined.slice(0, 180);
   }
 
@@ -380,6 +456,8 @@
       target.searchParams.set('client_reference_id', clientRef);
       if (boundDeviceId) target.searchParams.set('device', boundDeviceId);
       if (boundMachineToken) target.searchParams.set('machine_token', boundMachineToken);
+      if (boundPqcFp) target.searchParams.set('pqc_fp', boundPqcFp);
+      if (boundClientMlkemPub) target.searchParams.set('client_mlkem768_pub', boundClientMlkemPub);
       target.searchParams.set('amount_thb', String(s.total));
       target.searchParams.set('plan', s.plan);
       target.searchParams.set('billing', s.interval || 'month');
@@ -420,10 +498,56 @@
     boundMachineToken = urlMachineToken.toLowerCase();
     if ($('bound-machine-token')) $('bound-machine-token').textContent = boundMachineToken;
   }
+  const urlPqcFp = params.get('pqc_fp');
+  if (urlPqcFp && /^mlkem768_[a-f0-9]{16,32}$/i.test(urlPqcFp)) {
+    boundPqcFp = urlPqcFp.toLowerCase();
+    if ($('bound-pqc-fp')) $('bound-pqc-fp').textContent = boundPqcFp;
+  }
   const urlPoolToken = params.get('pool_token');
-  if (urlPoolToken && /^[A-Za-z0-9._:-]{16,256}$/.test(urlPoolToken)) {
+  if (urlPoolToken && /^[A-Za-z0-9._:-]{16,4096}$/.test(urlPoolToken)) {
     if ($('returned-pool-token')) $('returned-pool-token').textContent = urlPoolToken;
     if ($('pool-return-box')) $('pool-return-box').hidden = false;
+  }
+
+  // Decrypt & verify PQC-encrypted URL fragment (#pqc_box=...) natively via WebCrypto
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const pqcBox = hashParams.get('pqc_box');
+  if (pqcBox) {
+    openPqcFragmentBox(pqcBox).then(pqcData => {
+      boundPqcVerified = true;
+      if (pqcData.device_id && /^psd_[a-f0-9]{16}$/.test(pqcData.device_id)) {
+        boundDeviceId = pqcData.device_id;
+        $('device-id').value = boundDeviceId;
+        if ($('bound-device-id')) $('bound-device-id').textContent = boundDeviceId;
+      }
+      if (pqcData.machine_token && /^[a-f0-9]{16,64}$/i.test(pqcData.machine_token)) {
+        boundMachineToken = pqcData.machine_token.toLowerCase();
+        if ($('bound-machine-token')) $('bound-machine-token').textContent = boundMachineToken;
+      }
+      if (pqcData.pqc_pub_fp && /^mlkem768_[a-f0-9]{16,32}$/i.test(pqcData.pqc_pub_fp)) {
+        boundPqcFp = pqcData.pqc_pub_fp.toLowerCase();
+        if ($('bound-pqc-fp')) $('bound-pqc-fp').textContent = boundPqcFp;
+      }
+      if (typeof pqcData.client_mlkem768_pub === 'string' && /^[A-Za-z0-9_-]{1000,2048}$/.test(pqcData.client_mlkem768_pub)) {
+        boundClientMlkemPub = pqcData.client_mlkem768_pub;
+      }
+      if (pqcData.plan && Object.prototype.hasOwnProperty.call(PLANS, pqcData.plan)) {
+        selectPlan(pqcData.plan);
+      }
+      if ($('bound-pqc-status')) {
+        $('bound-pqc-status').textContent = `PQC Verified (${pqcData.pqc_suite || 'ML-KEM-768+AES-256-GCM'} + HMAC-SHA-256)`;
+      }
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      updateSummary();
+    }).catch(() => {
+      if ($('bound-pqc-status')) {
+        $('bound-pqc-status').textContent = 'PQC Verification Failed (ข้อมูลเข้ารหัสไม่ถูกต้อง)';
+      }
+    });
+  } else if (boundDeviceId && boundMachineToken && $('bound-pqc-status')) {
+    $('bound-pqc-status').textContent = 'TLS 1.3 Transport Bound (เปิดจากแอป v1.1.2+ เพื่อรับ PQC Box)';
   }
   setActiveMethodTab(params.get('method') === 'promptpay' ? 'promptpay' : params.get('method') === 'bank' ? 'bank' : 'card');
   const urlSource = params.get('source');

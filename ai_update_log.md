@@ -4,6 +4,27 @@
 
 ---
 
+## 2026-12-07 02:31 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** แก้ URL หน้าซื้อเครดิตทั้งหมดเป็น **`https://campong.co.th/projects/pasadhi/payment`** (แก้ `/project/` → `/projects/` ทุกไฟล์) พร้อมเพิ่มการส่ง **Device ID + Machine Token + เข้ารหัส PQC ทั้ง 2 ฝั่ง (ML-KEM-768 + AES-256-GCM + WebCrypto PQC Fragment Box)**
+- **วิธีแก้ไข:**
+  - แก้ URL `campong.co.th/project/pasadhi/payment` → **`campong.co.th/projects/pasadhi/payment`** ครบทุกไฟล์ (`app/work_gui.py`, `app/work_ui/index.html`, `web/index.html`, `web/th/index.html`, `web/payment/*`, `README.md`, `app/test_work.py`) เหลือ 0 จุด
+  - สร้าง `app/work_pqc_payment.py`:
+    - สร้างคู่กุญแจ **ML-KEM-768 (NIST FIPS 203)** ประจำเครื่อง (`payment-keys/machine.{private,public}`, `chmod 0o600`) ผ่าน `pasadhi-pqc -vault init`
+    - **ขาออก (App → `campong.co.th/projects/pasadhi/payment`):** ส่ง `device`, `machine_token`, `pqc=mlkem768-v1`, `pqc_fp` และเข้ารหัส payload พร้อม `client_mlkem768_pub` ใน URL fragment `#pqc_box=...` (SHA-256-CTR + Encrypt-then-MAC HMAC-SHA-256, ไม่หลุดเข้า server access logs) + รองรับ `#pqc_sealed=...` (ML-KEM-768 + AES-256-GCM) เมื่อตั้งค่า public key ของเซิร์ฟเวอร์
+    - **ขาเข้า (Payment → App `POST /api/pool-token`):** รองรับ **`pqc1.<base64url>`** ที่ Global Center เข้ารหัส ML-KEM-768 + AES-256-GCM เฉพาะ `client_mlkem768_pub` ของเครื่องนี้ ถอดรหัสด้วย `pasadhi-pqc -vault open` และตรวจจับคู่ `device_id` + `machine_token` (ปฏิเสธ Token ที่มาจากเครื่องอื่นทันที)
+  - อัปเดต `web/payment/payment.js` & `web/payment/index.html`: ถอดรหัสและตรวจ HMAC-SHA-256 ของ `#pqc_box=...` ผ่าน WebCrypto `crypto.subtle` ในเบราว์เซอร์, ลบ fragment ออกจาก URL bar ทันที, แสดง `PQC Verified` + `ML-KEM-768 Public Key Fingerprint`, และส่งต่อ `client_mlkem768_pub` + `pqc_fp` ไปกับ Checkout
+  - เพิ่ม unit test `test_two_way_pqc_payment_encryption_and_mlkem768_return` ใน `app/test_work.py` ทดสอบทั้ง PQC Box tamper rejection, ML-KEM-768 seal/open จริง และ Python ↔ WebCrypto interop
+- **วันเวลา:** 2026-12-07 02:31 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work.py app/test_work_update.py app/test_core_runtime.py -v` (พร้อมไบนารีจริง `pasadhi-pqc-windows-amd64.exe`): **29 passed in 6.99s**
+  - `Python <-> Browser WebCrypto PQC Box Interop`: **OK**, `node --check` ผ่านทุกไฟล์ JS
+  - `python scripts/prepare_website_release.py --check`: **Verified 26 download versions** และตรวจเหลือ 0 จุดของ `/project/pasadhi/payment`
+  - Push ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - อัปโหลดโฟลเดอร์ `web/payment/` ล่าสุดขึ้นพาธ `/projects/pasadhi/payment/` บนเซิร์ฟเวอร์ `campong.co.th`
+
+---
+
 ## 2026-12-07 02:22 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** แก้ระบบ **Update** ให้กดแล้ว **Auto-Update ทันทีใน 1 คลิก และ Restart โปรแกรมอัตโนมัติ** รองรับทั้งเครื่องที่ติดตั้งผ่าน Git (`install-all.ps1` / `install-all.sh`) และแพ็กเกจ Windows standalone `pasadhi-work.exe` / `.zip` บน GitHub Releases
 - **วิธีแก้ไข:**

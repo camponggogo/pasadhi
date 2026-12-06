@@ -18,7 +18,7 @@ import time
 from urllib.parse import urlsplit
 import webbrowser
 
-from pasadhi.app import DESKTOP_VERSION, budget, core_runtime, identity, probe, shared_ai, work_agent, work_fleet, work_groups, work_media, work_memory, work_presets, work_storage, work_update, work_vps
+from pasadhi.app import DESKTOP_VERSION, budget, core_runtime, identity, probe, shared_ai, work_agent, work_fleet, work_groups, work_media, work_memory, work_pqc_payment, work_presets, work_storage, work_update, work_vps
 
 
 ASSETS = Path(__file__).with_name('work_ui')
@@ -28,7 +28,7 @@ if not LOGO.is_file():
     LOGO = ASSETS.parents[1] / 'brand' / LOGO_NAME
 UPLOADS = {'.png', '.jpg', '.jpeg', '.webp', '.wav', '.mp3', '.m4a', '.flac', '.ogg', '.webm', '.json'}
 MAX_BODY = 20 * 1024 * 1024
-GLOBAL_CENTER_PAYMENT_URL = 'https://campong.co.th/project/pasadhi/payment'
+GLOBAL_CENTER_PAYMENT_URL = 'https://campong.co.th/projects/pasadhi/payment'
 BILLING_ENABLED = os.environ.get('PASADHI_BILLING_ENABLED') == '1'
 STRIPE_SUBSCRIPTION_PLANS = {
     'starter': {'product_id': 'prod_VlGaS1DOQYQZ2G', 'thb': 300, 'credits': 300, 'interval': 'month'},
@@ -39,7 +39,7 @@ STRIPE_SUBSCRIPTION_PLANS = {
 PAYMENT_PLANS = {'', *STRIPE_SUBSCRIPTION_PLANS}
 
 
-def payment_url(plan='', *, device_id='', machine_token=''):
+def payment_url(plan='', *, device_id='', machine_token='', pqc_fp='', pqc_fragment=''):
     if plan is None:
         plan = ''
     if not isinstance(plan, str) or plan not in PAYMENT_PLANS:
@@ -48,7 +48,7 @@ def payment_url(plan='', *, device_id='', machine_token=''):
     if plan:
         params.append(f'plan={plan}')
         params.append(f'product={STRIPE_SUBSCRIPTION_PLANS[plan]["product_id"]}')
-    params.extend(('billing=monthly', 'method=stripe', 'source=pasadhi-work', f'v={DESKTOP_VERSION}'))
+    params.extend(('billing=monthly', 'method=stripe', 'pqc=mlkem768-v1', 'source=pasadhi-work', f'v={DESKTOP_VERSION}'))
     if device_id:
         if not isinstance(device_id, str) or not re.fullmatch(r'psd_[a-f0-9]{16}', device_id):
             raise ValueError('รหัสเครื่องไม่ถูกต้อง')
@@ -57,7 +57,16 @@ def payment_url(plan='', *, device_id='', machine_token=''):
         if not isinstance(machine_token, str) or not re.fullmatch(r'[a-f0-9]{16,64}', machine_token):
             raise ValueError('Machine Token ไม่ถูกต้อง')
         params.append(f'machine_token={machine_token}')
-    return f'{GLOBAL_CENTER_PAYMENT_URL}?' + '&'.join(params)
+    if pqc_fp:
+        if not isinstance(pqc_fp, str) or not re.fullmatch(r'mlkem768_[a-f0-9]{16,32}', pqc_fp):
+            raise ValueError('PQC Key Fingerprint ไม่ถูกต้อง')
+        params.append(f'pqc_fp={pqc_fp}')
+    url = f'{GLOBAL_CENTER_PAYMENT_URL}?' + '&'.join(params)
+    if pqc_fragment:
+        if not isinstance(pqc_fragment, str) or not re.fullmatch(r'[A-Za-z0-9_.=&-]{1,131072}', pqc_fragment):
+            raise ValueError('รูปแบบข้อมูลเข้ารหัส PQC ไม่ถูกต้อง')
+        url += '#' + pqc_fragment
+    return url
 
 
 class Workspace:
@@ -180,6 +189,7 @@ class Workspace:
 
     def credits_status(self):
         device_id, machine_token = self.machine_binding()
+        pqc_key = work_pqc_payment.ensure_machine_mlkem_keypair(self.config.parent)
         config, _ = self.read_settings()
         pool_token = str(config.get('internet_pool_token') or '').strip()
         masked = (pool_token[:8] + '••••' + pool_token[-4:]) if len(pool_token) >= 16 else ''
@@ -188,8 +198,12 @@ class Workspace:
             'free_testing': not BILLING_ENABLED,
             'device_id': device_id,
             'machine_token': machine_token,
+            'pqc_ready': bool(pqc_key.get('available')),
+            'pqc_suite': pqc_key.get('suite', 'SHA256-CTR-HMAC256'),
+            'pqc_pub_fp': pqc_key.get('fingerprint', ''),
             'pool_token_configured': bool(pool_token),
             'pool_token_masked': masked,
+            'pool_token_pqc_verified': bool(config.get('internet_pool_pqc_verified')),
         }
 
     def save_pool_token(self, token_value):
@@ -197,17 +211,42 @@ class Workspace:
             token_value = ''
         if not isinstance(token_value, str):
             raise ValueError('รูปแบบ Internet Pool Token ไม่ถูกต้อง')
-        cleaned = token_value.strip()
-        if cleaned and not re.fullmatch(r'[A-Za-z0-9._:-]{16,256}', cleaned):
-            raise ValueError('Internet Pool Token ต้องยาว 16–256 ตัวอักษร (ตัวอักษร ตัวเลข หรือ . _ : -)')
+        device_id, machine_token = self.machine_binding()
+        unwrapped = work_pqc_payment.unwrap_pool_token(
+            self.config.parent,
+            token_value,
+            expected_device_id=device_id,
+            expected_machine_token=machine_token,
+        )
+        cleaned = unwrapped['pool_token']
         with self.config_lock:
             config, _ = self.read_settings()
             if cleaned:
                 config['internet_pool_token'] = cleaned
+                config['internet_pool_pqc_verified'] = bool(unwrapped['pqc_verified'])
             else:
                 config.pop('internet_pool_token', None)
+                config.pop('internet_pool_pqc_verified', None)
             self.write_config(config)
         return self.credits_status()
+
+    def build_payment_launch_url(self, plan=''):
+        device_id, machine_token = self.machine_binding()
+        product_id = STRIPE_SUBSCRIPTION_PLANS[plan]['product_id'] if plan in STRIPE_SUBSCRIPTION_PLANS else ''
+        pqc = work_pqc_payment.build_pqc_payment_fragment(
+            self.config.parent,
+            device_id=device_id,
+            machine_token=machine_token,
+            plan=plan or '',
+            product_id=product_id,
+        )
+        return payment_url(
+            plan,
+            device_id=device_id,
+            machine_token=machine_token,
+            pqc_fp=pqc['pqc_pub_fp'],
+            pqc_fragment=pqc['fragment'],
+        )
 
     def fleet_group(self):
         return self.read_settings()[0].get('work_fleet_group', 'default')
@@ -703,8 +742,7 @@ class WorkRequest(BaseHTTPRequestHandler):
             elif self.path == '/api/pool-token':
                 self.respond(200, state.save_pool_token(payload.get('token', '')))
             elif self.path == '/api/open-payment':
-                device_id, machine_token = state.machine_binding()
-                target = payment_url(payload.get('plan', ''), device_id=device_id, machine_token=machine_token)
+                target = state.build_payment_launch_url(payload.get('plan', ''))
                 if not BILLING_ENABLED:
                     self.respond(200, {
                         'ok': False,

@@ -216,11 +216,13 @@
             <p class="device-note">ระบบปิดการกดปุ่มซื้อเครดิตชั่วคราวในช่วงทดสอบ เพื่อให้ใช้งานฟรีจนกว่าจะมีการแจ้งอัปเดตเวอร์ชันถัดไป</p>
           </div>
           <div class="plate form-stack">
-            <h2>รหัสประจำเครื่องสำหรับผูกสิทธิ์เครดิต (Machine Token)</h2>
-            <p class="device-note">เมื่อเปิดระบบชำระเงิน แอปจะส่งค่า Device ID และ Machine Token ประจำเครื่องนี้ไปที่หน้าเลือกแพ็กเกจโดยอัตโนมัติ เพื่อให้ระบบจดจำการชำระของเครื่องนี้ได้ถูกต้อง</p>
+            <h2>รหัสประจำเครื่องและกุญแจ PQC (ML-KEM-768 · เข้ารหัสทั้ง 2 ฝั่ง)</h2>
+            <p class="device-note">เมื่อเปิดหน้า <strong>campong.co.th/projects/pasadhi/payment</strong> แอปจะเข้ารหัส Device ID, Machine Token และ ML-KEM-768 Public Key ประจำเครื่องส่งไปใน PQC Fragment เพื่อผูกการชำระและเข้ารหัส Internet Pool Token กลับมาให้เฉพาะเครื่องนี้เท่านั้น</p>
             <div class="token-meta">
               <div><small>Device ID</small><code id="machine-device-id">กำลังโหลด…</code></div>
               <div><small>Machine Binding Token</small><code id="machine-binding-token">กำลังโหลด…</code></div>
+              <div><small>PQC Suite (2-Way)</small><code id="machine-pqc-suite">ML-KEM-768 + AES-256-GCM</code></div>
+              <div><small>ML-KEM-768 Public Key Fingerprint</small><code id="machine-pqc-fp">กำลังสร้างกุญแจ…</code></div>
             </div>
           </div>
           <div class="plate form-stack">
@@ -260,8 +262,8 @@
           <form id="pool-token-form" class="plate form-stack">
             <h2>Internet Pool Token (เชื่อมต่อทรัพยากรออนไลน์เข้า Internet Pool)</h2>
             <p class="device-note" id="pool-token-state">ยังไม่ได้ผูก Internet Pool Token · ช่วงทดสอบสามารถใช้งานบนเครื่องและ LAN ได้ฟรีทั้งหมด</p>
-            <label>วาง Internet Pool Token ที่ได้รับหลังชำระเงิน
-              <input id="pool-token-input" type="password" autocomplete="off" maxlength="256" placeholder="เช่น pool_xxxxxxxxxxxxxxxxxxxx">
+            <label>วาง Internet Pool Token (รองรับ PQC <code>pqc1.…</code> ที่เข้ารหัส ML-KEM-768 เฉพาะเครื่องนี้)
+              <input id="pool-token-input" type="password" autocomplete="off" maxlength="4096" placeholder="วาง pqc1.xxxx หรือ pool_xxxx ที่ได้รับหลังชำระเงิน">
             </label>
             <div class="actions">
               <button type="submit" class="primary" id="save-pool-token">บันทึก Pool Token</button>

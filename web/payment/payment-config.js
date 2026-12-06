@@ -1,7 +1,7 @@
 /**
  * PASADHI Global Center Payment Configuration
  * Edit these merchant details BEFORE uploading web/payment/ to:
- *   https://campong.co.th/project/pasadhi/payment/
+ *   https://campong.co.th/projects/pasadhi/payment/
  *
  * SECURITY NOTE:
  * - Never put secret API keys (Stripe secret, Omise secret, DB tokens) in this file.

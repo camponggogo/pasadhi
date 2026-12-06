@@ -120,8 +120,8 @@ def test_global_center_payment_url_allowlist():
     from pasadhi.app import work_gui
 
     base = work_gui.payment_url('')
-    assert base.startswith('https://campong.co.th/project/pasadhi/payment?')
-    assert 'billing=monthly' in base and 'method=stripe' in base
+    assert base.startswith('https://campong.co.th/projects/pasadhi/payment?')
+    assert 'billing=monthly' in base and 'method=stripe' in base and 'pqc=mlkem768-v1' in base
     expected_products = {
         'starter': 'prod_VlGaS1DOQYQZ2G',
         'pro': 'prod_VlGb0QJ3ibquPl',
@@ -129,10 +129,17 @@ def test_global_center_payment_url_allowlist():
         'enterprise': 'prod_VlGh8rH7xwcYMS',
     }
     for plan, prod_id in expected_products.items():
-        url = work_gui.payment_url(plan, device_id='psd_0123456789abcdef', machine_token='a' * 32)
-        assert url.startswith('https://campong.co.th/project/pasadhi/payment?')
+        url = work_gui.payment_url(
+            plan,
+            device_id='psd_0123456789abcdef',
+            machine_token='a' * 32,
+            pqc_fp='mlkem768_' + 'b' * 20,
+            pqc_fragment='pqc_box=v1.abc.def.ghi',
+        )
+        assert url.startswith('https://campong.co.th/projects/pasadhi/payment?')
         assert f'plan={plan}' in url and f'product={prod_id}' in url and 'billing=monthly' in url
         assert 'device=psd_0123456789abcdef' in url and f'machine_token={"a" * 32}' in url
+        assert f'pqc_fp=mlkem768_{"b" * 20}' in url and '#pqc_box=v1.abc.def.ghi' in url
     for bad in ('https://evil.example', 'pro&redirect=evil', '../admin', 123):
         with pytest.raises(ValueError):
             work_gui.payment_url(bad)
@@ -140,6 +147,62 @@ def test_global_center_payment_url_allowlist():
         work_gui.payment_url('pro', device_id='bad&evil=1')
     with pytest.raises(ValueError):
         work_gui.payment_url('pro', machine_token='not-hex!')
+
+
+def test_two_way_pqc_payment_encryption_and_mlkem768_return(tmp_path, monkeypatch):
+    from pasadhi.app import identity, work_fleet, work_groups, work_gui, work_pqc_payment
+
+    # 1. Verify outbound PQC fragment box round-trip and HMAC tamper rejection
+    payload = {
+        'v': work_pqc_payment.PQC_PAYMENT_SCHEMA,
+        'device_id': 'psd_0123456789abcdef',
+        'machine_token': 'f' * 32,
+        'plan': 'pro',
+    }
+    box = work_pqc_payment.seal_fragment_box(payload)
+    assert work_pqc_payment.open_fragment_box(box) == payload
+    parts = box.split('.')
+    tampered = '.'.join((parts[0], ('A' if parts[1][0] != 'A' else 'B') + parts[1][1:], parts[2], parts[3]))
+    with pytest.raises(ValueError, match='HMAC'):
+        work_pqc_payment.open_fragment_box(tampered)
+
+    # 2. Verify full build_payment_launch_url includes projects/pasadhi/payment + device + machine_token + #pqc_box
+    monkeypatch.setattr(identity, 'config_dir', lambda: tmp_path)
+    ws = work_gui.Workspace(tmp_path / 'storage')
+    ws.broadcaster = work_groups.GroupBroadcaster(enable_mdns=False, enable_udp=False)
+    try:
+        launch_url = ws.build_payment_launch_url('starter')
+        assert launch_url.startswith('https://campong.co.th/projects/pasadhi/payment?')
+        assert 'device=psd_' in launch_url and 'machine_token=' in launch_url and '#pqc_box=v1.' in launch_url
+
+        # 3. Real ML-KEM-768 + AES-256-GCM two-way round-trip when pasadhi-pqc binary is available
+        try:
+            work_fleet.pqc_binary()
+            has_pqc = True
+        except ValueError:
+            has_pqc = False
+        if has_pqc:
+            dev_id, mach_tok = ws.machine_binding()
+            key_info = work_pqc_payment.ensure_machine_mlkem_keypair(tmp_path)
+            assert key_info['available'] is True and len(key_info['pub_b64']) > 1000
+            sealed_return = work_pqc_payment.seal_pool_token_for_client(
+                key_info['pub_b64'],
+                {'pool_token': 'pool_pqc_verified_token_123456', 'device_id': dev_id, 'machine_token': mach_tok, 'plan': 'pro', 'credits': 1640},
+            )
+            assert sealed_return.startswith('pqc1.')
+            saved = ws.save_pool_token(sealed_return)
+            assert saved['pool_token_configured'] is True
+            assert saved['pool_token_pqc_verified'] is True
+
+            # Reject PQC token sealed for a different device_id
+            wrong_device = work_pqc_payment.seal_pool_token_for_client(
+                key_info['pub_b64'],
+                {'pool_token': 'pool_pqc_verified_token_123456', 'device_id': 'psd_ffffffffffffffff', 'machine_token': mach_tok},
+            )
+            with pytest.raises(ValueError, match='Device ID'):
+                ws.save_pool_token(wrong_device)
+    finally:
+        ws.close()
 
 
 def test_workspace_machine_binding_and_pool_token_free_beta(tmp_path, monkeypatch):
