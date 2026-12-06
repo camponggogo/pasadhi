@@ -1,0 +1,429 @@
+'use strict';
+
+(() => {
+  const cfg = Object.assign({
+    merchantName: 'PASADHI Global Center',
+    promptPayId: '000-000-0000',
+    promptPayQrImage: './qr-promptpay.png',
+    bankName: '-',
+    bankAccountName: '-',
+    bankAccountNo: '-',
+    supportEmail: 'hello@pasadhi.tech',
+    orderEndpoint: '',
+    gatewayCheckoutEndpoint: '',
+  }, window.PASADHI_PAYMENT_CONFIG || {});
+
+  const PLANS = {
+    starter: {label: 'Starter', thb: 300, credits: 300},
+    pro: {label: 'Pro (+10%)', thb: 1490, credits: 1640},
+    team: {label: 'Team (+20%)', thb: 4900, credits: 5880},
+    enterprise: {label: 'Enterprise (+30%)', thb: 18900, credits: 24570},
+  };
+
+  const I18N = {
+    th: {
+      localFreeBadge: 'Local / LAN ฟรีเสมอ',
+      eyebrow: 'PASADHI GLOBAL CENTER · CREDIT TOP-UP',
+      title: 'ซื้อเครดิตสำหรับเชื่อมต่อทรัพยากร Global Center',
+      lead: 'การใช้งานบนเครื่องของคุณ (Offline) และภายในเครือข่าย LAN ฟรีตลอดเวลา เติมเครดิตเฉพาะเมื่อต้องการเชื่อมต่อออกภายนอกเพื่อเรียกใช้กำลังประมวลผลและโมเดลจาก PASADHI Global Center',
+      step1: 'เลือกแพ็กเกจเครดิต',
+      recommended: 'แนะนำ · โบนัส +10%',
+      starterDesc: 'เหมาะสำหรับทดลองเชื่อมต่อ Global Center และงาน burst ขนาดเล็ก',
+      proDesc: 'คุ้มค่าสำหรับการใช้งานต่อเนื่องรายเดือน (1–3 เครื่อง)',
+      teamDesc: 'รองรับหลายเครื่องในทีมและแบ่งโควตาแบบ Sexagesimal 60^4',
+      entDesc: 'สำหรับองค์กร/หน่วยงาน รองรับออกใบกำกับภาษีเต็มรูปแบบและ SLA',
+      customLabel: 'หรือระบุยอดเติมเครดิตเอง (บาท · ขั้นต่ำ ฿100)',
+      applyCustom: 'ใช้ยอดนี้',
+      step2: 'ข้อมูลผู้รับเครดิตและใบกำกับภาษี',
+      emailLabel: 'อีเมลรับรหัสเครดิต / ใบเสร็จ *',
+      nameLabel: 'ชื่อ-นามสกุล หรือ ชื่อองค์กร *',
+      deviceLabel: 'PASADHI Device / Group ID (ถ้ามี)',
+      phoneLabel: 'เบอร์โทรศัพท์ติดต่อ *',
+      taxToggle: 'ต้องการออกใบกำกับภาษีเต็มรูปแบบ (บวก VAT 7%)',
+      taxNameLabel: 'ชื่อนิติบุคคล / ผู้เสียภาษี',
+      taxIdLabel: 'เลขประจำตัวผู้เสียภาษี (13 หลัก)',
+      taxAddrLabel: 'ที่อยู่สำหรับออกใบกำกับภาษี',
+      step3: 'ช่องทางชำระเงิน',
+      tabPromptPay: 'Thai QR PromptPay',
+      tabBank: 'โอนบัญชีธนาคาร',
+      tabCard: 'บัตรเครดิต / Gateway',
+      merchantLabel: 'ชื่อผู้รับเงิน:',
+      ppIdLabel: 'หมายเลขพร้อมเพย์:',
+      refLabel: 'รหัสอ้างอิงคำสั่งซื้อ:',
+      copy: 'คัดลอก',
+      ppNote: 'กรุณาระบุรหัสอ้างอิงในบันทึกช่วยจำตอนโอน แล้วแนบสลิปด้านล่าง',
+      bankNameLabel: 'ธนาคาร:',
+      bankAccNameLabel: 'ชื่อบัญชี:',
+      bankAccNoLabel: 'เลขที่บัญชี:',
+      cardTitle: 'ชำระผ่าน Payment Gateway (PCI-DSS Safe)',
+      cardNote: 'เพื่อความปลอดภัยสูงสุด หน้าเว็บนี้จะไม่รับหรือจัดเก็บหมายเลขบัตรเครดิตโดยตรง เมื่อตั้งค่า Payment Gateway (Omise / Stripe / 2C2P) ใน payment-config.js ระบบจะส่งต่อไปยังหน้าชำระเงินที่เข้ารหัสของ Gateway โดยตรง',
+      cardGo: 'ไปที่หน้าชำระเงิน Gateway ↗',
+      slipLabel: 'แนบสลิปการโอนเงิน (PNG / JPG / WebP · ไม่เกิน 5 MB)',
+      submitBtn: 'ยืนยันคำสั่งซื้อและรับเครดิต',
+      copySummaryBtn: 'คัดลอกสรุปคำสั่งซื้อ',
+      summaryTitle: 'สรุปรายการสั่งซื้อ',
+      sumPlan: 'แพ็กเกจ',
+      sumCredits: 'เครดิตที่ได้รับ',
+      sumSubtotal: 'ยอดก่อนภาษี',
+      sumVat: 'ภาษีมูลค่าเพิ่ม (VAT 7%)',
+      sumTotal: 'ยอดชำระสุทธิ',
+      trustTitle: 'มาตรฐานความปลอดภัย PASADHI',
+      trust1: 'ใช้งาน Local / Offline และ LAN ฟรีตลอดชีพ ไม่ต้องเติมเครดิต',
+      trust2: 'เชื่อมต่อ Global Center ผ่าน TLS 1.3 Post-Quantum (X25519MLKEM768)',
+      trust3: 'ไม่เก็บข้อมูลบัตรเครดิตบนหน้าเว็บและไม่เปิดเผยข้อมูลแชตส่วนตัว',
+      supportLabel: 'ติดต่อฝ่ายสนับสนุน:',
+    },
+    en: {
+      localFreeBadge: 'Local / LAN Always Free',
+      eyebrow: 'PASADHI GLOBAL CENTER · CREDIT TOP-UP',
+      title: 'Buy Credits for External Global Center Resources',
+      lead: 'Local offline and LAN pool usage is always free. Top up credits only when connecting externally to burst workloads onto PASADHI Global Center.',
+      step1: 'Select a Credit Package',
+      recommended: 'Recommended · +10% Bonus',
+      starterDesc: 'Ideal for trying Global Center connectivity and small burst jobs.',
+      proDesc: 'Best value for regular monthly usage (1–3 machines).',
+      teamDesc: 'Multi-machine team workloads with zero-drift Sexagesimal 60^4 quotas.',
+      entDesc: 'Organizations & agencies with full VAT invoice and SLA options.',
+      customLabel: 'Or enter a custom top-up amount (THB · min ฿100)',
+      applyCustom: 'Apply amount',
+      step2: 'Recipient & Tax Invoice Details',
+      emailLabel: 'Email for Credit Key / Receipt *',
+      nameLabel: 'Full Name or Organization *',
+      deviceLabel: 'PASADHI Device / Group ID (optional)',
+      phoneLabel: 'Contact Phone *',
+      taxToggle: 'Request full Thai Tax Invoice (+7% VAT)',
+      taxNameLabel: 'Legal Entity / Taxpayer Name',
+      taxIdLabel: 'Tax ID (13 digits)',
+      taxAddrLabel: 'Registered Tax Address',
+      step3: 'Payment Method',
+      tabPromptPay: 'Thai QR PromptPay',
+      tabBank: 'Bank Transfer',
+      tabCard: 'Card / Gateway',
+      merchantLabel: 'Recipient:',
+      ppIdLabel: 'PromptPay ID:',
+      refLabel: 'Order Reference:',
+      copy: 'Copy',
+      ppNote: 'Include the Order Reference in your transfer memo and attach your slip below.',
+      bankNameLabel: 'Bank:',
+      bankAccNameLabel: 'Account Name:',
+      bankAccNoLabel: 'Account No.:',
+      cardTitle: 'Hosted Payment Gateway (PCI-DSS Safe)',
+      cardNote: 'For security, this page never collects raw card numbers. Configure a server-side Payment Gateway (Omise / Stripe / 2C2P) in payment-config.js to redirect to hosted checkout.',
+      cardGo: 'Continue to Hosted Checkout ↗',
+      slipLabel: 'Attach transfer slip (PNG / JPG / WebP · max 5 MB)',
+      submitBtn: 'Confirm Order & Submit',
+      copySummaryBtn: 'Copy Order Summary',
+      summaryTitle: 'Order Summary',
+      sumPlan: 'Package',
+      sumCredits: 'Credits',
+      sumSubtotal: 'Subtotal',
+      sumVat: 'VAT (7%)',
+      sumTotal: 'Total Due',
+      trustTitle: 'PASADHI Security Guarantees',
+      trust1: 'Local offline & LAN pool remain free forever — no credit required.',
+      trust2: 'Global Center links use TLS 1.3 Post-Quantum (X25519MLKEM768).',
+      trust3: 'No card data stored on static pages; private chat stays RAM-only.',
+      supportLabel: 'Support:',
+    },
+  };
+
+  const $ = id => document.getElementById(id);
+  let lang = 'th';
+  let activePlanKey = 'pro';
+  let customThb = null;
+  let activeMethod = 'promptpay';
+
+  function generateOrderRef() {
+    const now = new Date();
+    const ymd = String(now.getFullYear())
+      + String(now.getMonth() + 1).padStart(2, '0')
+      + String(now.getDate()).padStart(2, '0');
+    const bytes = new Uint8Array(3);
+    if (window.crypto && window.crypto.getRandomValues) {
+      window.crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < 3; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+    return `PSD-${ymd}-${hex}`;
+  }
+
+  const orderRef = generateOrderRef();
+
+  function formatThb(amount) {
+    return '฿' + Number(amount).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  }
+
+  function currentSelection() {
+    if (activePlanKey === 'custom' && customThb) {
+      const bonus = customThb >= 18900 ? 1.3 : customThb >= 4900 ? 1.2 : customThb >= 1490 ? 1.1 : 1.0;
+      return {
+        plan: 'custom',
+        label: lang === 'th' ? 'กำหนดเอง' : 'Custom',
+        thb: customThb,
+        credits: Math.round(customThb * bonus),
+      };
+    }
+    const p = PLANS[activePlanKey] || PLANS.pro;
+    return {plan: activePlanKey, label: p.label, thb: p.thb, credits: p.credits};
+  }
+
+  function updateSummary() {
+    const sel = currentSelection();
+    const needVat = $('need-tax-invoice').checked;
+    const vat = needVat ? Math.round(sel.thb * 7) / 100 : 0;
+    const total = sel.thb + vat;
+    $('sum-plan').textContent = sel.label;
+    $('sum-credits').textContent = sel.credits.toLocaleString('en-US') + ' Credits';
+    $('sum-subtotal').textContent = formatThb(sel.thb);
+    $('sum-vat').textContent = formatThb(vat);
+    $('sum-total').textContent = formatThb(total);
+    return {...sel, needVat, vat, total};
+  }
+
+  function selectPlan(planKey) {
+    activePlanKey = planKey;
+    document.querySelectorAll('.plan-card').forEach(card => {
+      const active = card.dataset.plan === planKey;
+      card.classList.toggle('active', active);
+      card.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    updateSummary();
+  }
+
+  function applyLanguage() {
+    const dict = I18N[lang];
+    document.documentElement.lang = lang;
+    $('lang-toggle').textContent = lang === 'th' ? 'EN' : 'TH';
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.dataset.i18n;
+      if (dict[key]) el.textContent = dict[key];
+    });
+    updateSummary();
+  }
+
+  function buildOrderSummaryText() {
+    const s = updateSummary();
+    return [
+      `PASADHI Global Center Credit Order`,
+      `Order Ref: ${orderRef}`,
+      `Package: ${s.label} (${s.credits.toLocaleString('en-US')} Credits)`,
+      `Subtotal: ${formatThb(s.thb)} | VAT: ${formatThb(s.vat)} | Total: ${formatThb(s.total)}`,
+      `Payment Method: ${activeMethod.toUpperCase()}`,
+      `Buyer: ${$('buyer-name').value.trim() || '-'} (${$('buyer-email').value.trim() || '-'})`,
+      `Phone: ${$('buyer-phone').value.trim() || '-'}`,
+      `Device/Group ID: ${$('device-id').value.trim() || '-'}`,
+      s.needVat ? `Tax Invoice: ${$('tax-name').value.trim()} | Tax ID: ${$('tax-id').value.trim()} | ${$('tax-address').value.trim()}` : 'Tax Invoice: No',
+    ].join('\n');
+  }
+
+  function setStatus(text, ok) {
+    const el = $('form-status');
+    el.textContent = text;
+    el.className = 'status-msg ' + (ok ? 'ok' : 'err');
+  }
+
+  // Hydrate merchant details safely via textContent
+  $('pp-name').textContent = cfg.merchantName;
+  $('pp-id').textContent = cfg.promptPayId;
+  $('bank-name').textContent = cfg.bankName;
+  $('bank-account-name').textContent = cfg.bankAccountName;
+  $('bank-account-no').textContent = cfg.bankAccountNo;
+  $('summary-ref').textContent = orderRef;
+  $('order-ref-inline').textContent = orderRef;
+  $('order-ref-bank').textContent = orderRef;
+  $('support-email').textContent = cfg.supportEmail;
+  $('support-email').href = 'mailto:' + cfg.supportEmail;
+
+  // Load optional PromptPay QR image if present
+  if (cfg.promptPayQrImage) {
+    const qrImg = $('qr-img');
+    qrImg.onload = () => {
+      qrImg.hidden = false;
+      $('qr-placeholder').hidden = true;
+    };
+    qrImg.src = cfg.promptPayQrImage;
+  }
+
+  // Enable hosted Payment Gateway button only if configured with HTTPS URL
+  if (typeof cfg.gatewayCheckoutEndpoint === 'string' && cfg.gatewayCheckoutEndpoint.startsWith('https://')) {
+    const gwBtn = $('gateway-checkout-btn');
+    gwBtn.hidden = false;
+    gwBtn.addEventListener('click', () => {
+      const s = updateSummary();
+      const target = new URL(cfg.gatewayCheckoutEndpoint);
+      target.searchParams.set('ref', orderRef);
+      target.searchParams.set('amount_thb', String(s.total));
+      target.searchParams.set('plan', s.plan);
+      window.location.assign(target.toString());
+    });
+  }
+
+  // Safely read optional query params (?plan=pro&source=pasadhi-work&v=1.1.0&device=...)
+  const params = new URLSearchParams(window.location.search);
+  const urlPlan = params.get('plan');
+  if (urlPlan && Object.prototype.hasOwnProperty.call(PLANS, urlPlan)) {
+    selectPlan(urlPlan);
+  }
+  const urlDevice = params.get('device');
+  if (urlDevice && /^[A-Za-z0-9._-]{1,64}$/.test(urlDevice)) {
+    $('device-id').value = urlDevice;
+  }
+  const urlSource = params.get('source');
+  const urlVersion = params.get('v');
+  if (urlSource === 'pasadhi-work') {
+    const verText = urlVersion && /^[0-9.]{1,16}$/.test(urlVersion) ? ` v${urlVersion}` : '';
+    $('source-banner').textContent = `Connected from PASADHI Work${verText}`;
+    $('source-banner').hidden = false;
+  }
+
+  // Event listeners
+  document.querySelectorAll('.plan-card').forEach(card => {
+    card.addEventListener('click', () => {
+      customThb = null;
+      $('custom-thb').value = '';
+      selectPlan(card.dataset.plan);
+    });
+  });
+
+  $('apply-custom').addEventListener('click', () => {
+    const val = Math.round(Number($('custom-thb').value));
+    if (!Number.isFinite(val) || val < 100 || val > 500000) {
+      setStatus(lang === 'th' ? 'กรุณาระบุจำนวนเงินระหว่าง ฿100 ถึง ฿500,000' : 'Enter an amount between ฿100 and ฿500,000.', false);
+      return;
+    }
+    customThb = val;
+    selectPlan('custom');
+    setStatus('', true);
+  });
+
+  $('need-tax-invoice').addEventListener('change', () => {
+    $('tax-fields').hidden = !$('need-tax-invoice').checked;
+    updateSummary();
+  });
+
+  document.querySelectorAll('.method-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      activeMethod = tab.dataset.method;
+      document.querySelectorAll('.method-tab').forEach(t => {
+        const on = t === tab;
+        t.classList.toggle('active', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      $('pane-promptpay').hidden = activeMethod !== 'promptpay';
+      $('pane-bank').hidden = activeMethod !== 'bank';
+      $('pane-card').hidden = activeMethod !== 'card';
+      $('slip-section').hidden = activeMethod === 'card';
+    });
+  });
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const target = $(btn.dataset.copy);
+      if (!target) return;
+      const orig = btn.textContent;
+      try {
+        await navigator.clipboard.writeText(target.textContent.trim());
+        btn.textContent = lang === 'th' ? 'คัดลอกแล้ว' : 'Copied';
+        setTimeout(() => { btn.textContent = orig; }, 1600);
+      } catch { /* ignore clipboard errors */ }
+    });
+  });
+
+  $('slip-file').addEventListener('change', () => {
+    const file = $('slip-file').files?.[0];
+    if (!file) { $('slip-info').textContent = ''; return; }
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      $('slip-file').value = '';
+      $('slip-info').textContent = lang === 'th' ? 'รองรับเฉพาะไฟล์ PNG, JPG หรือ WebP' : 'Only PNG, JPG, or WebP images are supported.';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      $('slip-file').value = '';
+      $('slip-info').textContent = lang === 'th' ? 'ไฟล์สลิปต้องมีขนาดไม่เกิน 5 MB' : 'Slip image must be 5 MB or smaller.';
+      return;
+    }
+    $('slip-info').textContent = `${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+  });
+
+  $('copy-summary-btn').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(buildOrderSummaryText());
+      setStatus(lang === 'th' ? `คัดลอกสรุปคำสั่งซื้อ (${orderRef}) แล้ว สามารถส่งพร้อมสลิปให้ทีมงานได้ทันที` : `Copied order summary (${orderRef}).`, true);
+    } catch {
+      setStatus(lang === 'th' ? 'ไม่สามารถคัดลอกอัตโนมัติได้ กรุณาบันทึกหน้าจอสรุปรายการ' : 'Clipboard unavailable.', false);
+    }
+  });
+
+  $('payment-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const email = $('buyer-email').value.trim();
+    const name = $('buyer-name').value.trim();
+    const phone = $('buyer-phone').value.trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setStatus(lang === 'th' ? 'กรุณากรอกอีเมลให้ถูกต้อง' : 'Please enter a valid email address.', false);
+      return;
+    }
+    if (!name || !phone) {
+      setStatus(lang === 'th' ? 'กรุณากรอกชื่อและเบอร์โทรศัพท์ติดต่อ' : 'Please enter your name and contact phone.', false);
+      return;
+    }
+    const needVat = $('need-tax-invoice').checked;
+    if (needVat && !/^\d{13}$/.test($('tax-id').value.trim())) {
+      setStatus(lang === 'th' ? 'กรุณากรอกเลขประจำตัวผู้เสียภาษี 13 หลัก' : 'Please enter a 13-digit Tax ID.', false);
+      return;
+    }
+
+    const summary = updateSummary();
+    if (typeof cfg.orderEndpoint === 'string' && cfg.orderEndpoint.startsWith('https://')) {
+      $('submit-btn').disabled = true;
+      try {
+        const fd = new FormData();
+        fd.append('order_ref', orderRef);
+        fd.append('plan', summary.plan);
+        fd.append('credits', String(summary.credits));
+        fd.append('subtotal_thb', String(summary.thb));
+        fd.append('vat_thb', String(summary.vat));
+        fd.append('total_thb', String(summary.total));
+        fd.append('method', activeMethod);
+        fd.append('email', email);
+        fd.append('name', name);
+        fd.append('phone', phone);
+        fd.append('device_id', $('device-id').value.trim());
+        fd.append('need_tax_invoice', needVat ? '1' : '0');
+        if (needVat) {
+          fd.append('tax_name', $('tax-name').value.trim());
+          fd.append('tax_id', $('tax-id').value.trim());
+          fd.append('tax_address', $('tax-address').value.trim());
+        }
+        const slip = $('slip-file').files?.[0];
+        if (slip) fd.append('slip', slip);
+        const resp = await fetch(cfg.orderEndpoint, {method: 'POST', body: fd, credentials: 'omit'});
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        setStatus(lang === 'th' ? `ส่งคำสั่งซื้อ ${orderRef} เรียบร้อยแล้ว ทีมงานจะยืนยันเครดิตทางอีเมล ${email}` : `Order ${orderRef} submitted. Credits will be confirmed via ${email}.`, true);
+      } catch (err) {
+        setStatus((lang === 'th' ? 'ส่งคำสั่งซื้อไม่สำเร็จ: ' : 'Submission failed: ') + err.message, false);
+      } finally {
+        $('submit-btn').disabled = false;
+      }
+    } else {
+      try { await navigator.clipboard.writeText(buildOrderSummaryText()); } catch { /* ignore */ }
+      const mailSubject = encodeURIComponent(`PASADHI Credit Order ${orderRef} (${formatThb(summary.total)})`);
+      const mailBody = encodeURIComponent(buildOrderSummaryText() + '\n\n(กรุณาแนบสลิปการโอนเงินในอีเมลนี้)');
+      setStatus(
+        lang === 'th'
+          ? `สร้างคำสั่งซื้อ ${orderRef} และคัดลอกสรุปแล้ว — ส่งสลิปพร้อมรหัสอ้างอิงมาที่ ${cfg.supportEmail}`
+          : `Order ${orderRef} prepared & copied — send your slip to ${cfg.supportEmail}.`,
+        true,
+      );
+      window.location.href = `mailto:${cfg.supportEmail}?subject=${mailSubject}&body=${mailBody}`;
+    }
+  });
+
+  $('lang-toggle').addEventListener('click', () => {
+    lang = lang === 'th' ? 'en' : 'th';
+    applyLanguage();
+  });
+
+  applyLanguage();
+})();

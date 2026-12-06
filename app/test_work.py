@@ -114,3 +114,15 @@ def test_comfy_returns_matching_video_file(tmp_path, monkeypatch):
     assert output.read_bytes() == b'video fixture'
     with pytest.raises(FileExistsError):
         work_media.generation('a second garden', graph, output)
+
+
+def test_global_center_payment_url_allowlist():
+    from pasadhi.app import work_gui
+
+    base = work_gui.payment_url('')
+    assert base.startswith('https://campong.co.th/project/pasadhi/payment?')
+    pro = work_gui.payment_url('pro')
+    assert 'plan=pro' in pro and pro.startswith('https://campong.co.th/project/pasadhi/payment?')
+    for bad in ('https://evil.example', 'pro&redirect=evil', '../admin', 123):
+        with pytest.raises(ValueError):
+            work_gui.payment_url(bad)

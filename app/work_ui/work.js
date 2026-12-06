@@ -12,7 +12,7 @@ if (location.hash) {
 let share, presets = {}, attachment, activeReview, currentTask, stopped = false;
 let recording = null, requestingMicrophone = false, capturingCamera = false;
 let conversation = [], conversationKey = '';
-const names = {chat: 'แชต', media: 'ภาพและวิดีโอ', settings: 'ตั้งค่าในเครื่อง', workers: 'Worker List', updates: 'Update'};
+const names = {chat: 'แชต', media: 'ภาพและวิดีโอ', settings: 'ตั้งค่าในเครื่อง', workers: 'Worker List', credits: 'ซื้อเครดิต · Global Center', updates: 'Update'};
 const settingIds = ['workspace', 'model', 'whisper-model', 'whisper', 'language'];
 const modelPicker = $('model');
 const refreshModelsButton = $('refresh-models');
@@ -991,6 +991,16 @@ function drawNeurons() {
   }
 }
 drawNeurons();
+for (const button of document.querySelectorAll('.buy-credit-btn')) {
+  button.addEventListener('click', handle(async () => {
+    const plan = button.dataset.plan || '';
+    const note = $('credits-status');
+    note.textContent = 'กำลังเปิดหน้าชำระเงิน campong.co.th/project/pasadhi/payment…';
+    const result = await api('open-payment', {plan});
+    note.textContent = 'เปิดหน้าชำระเงินแล้ว · ' + result.url;
+    status('เปิดหน้าซื้อเครดิต Global Center แล้ว');
+  }));
+}
 if (token) {
   void checkUpdates(false, true);
   api('settings').then(data => {

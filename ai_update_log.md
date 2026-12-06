@@ -4,6 +4,93 @@
 
 ---
 
+## 2026-12-06 15:02 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** แก้ไขตัวติดตั้ง Windows (`scripts/install-all.ps1`) ให้รองรับเครื่องใหม่เปล่าที่ไม่มีคอมโพเนนต์/ไม่มี winget/ไม่มีสิทธิ์ Admin, เพิ่ม WebView2 fallback, ฝัง Windows PE VersionInfo และสร้างระบบ Code Signing เพื่อแก้ปัญหา Windows SmartScreen Unknown Publisher
+- **วิธีแก้ไข:**
+  - **ยกเครื่อง `scripts/install-all.ps1` (Bare-PC & Zero-Admin Resilient):**
+    - เพิ่ม user-space toolchain root (`%LOCALAPPDATA%\pasadhi-toolchains\`) และตรวจ PATH ครบทุกตำแหน่งทั้ง machine/user scope
+    - เพิ่มระบบ fallback ดาวน์โหลดตรงจาก HTTPS ทางการครบทุกตัวเมื่อไม่มี `winget` หรือ `winget` ล้มเหลว: **MinGit portable**, **Python 3.12.10** (ลงนามโดย Python Software Foundation, user-scope), **Go 1.27.4 portable zip**, **LLVM-MinGW UCRT** (C++20 + lld ไม่ต้องลง Visual Studio 5–6 GB), และ **rustup-init.exe** ทางการพร้อมติดตั้ง `stable-*-pc-windows-gnullvm` ทันที (แก้บั๊ก `winget install Rustlang.Rustup` ที่ไม่ติดตั้ง toolchain)
+    - เพิ่มการตรวจ Microsoft Edge WebView2 Runtime, สร้าง Desktop shortcut `PASADHI Work.lnk`, และรันผ่าน `python.exe` ที่เซ็นชื่อทางการ + ไบนารี native ที่คอมไพล์บนเครื่องผู้ใช้เอง (ลดปัญหา Windows SmartScreen บล็อกไฟล์ `.exe` ที่ไม่ได้เซ็นชื่อ)
+  - **เพิ่ม Graceful WebView2 Fallback ใน `app/work_gui.py`:** หากเครื่อง Windows 10 เก่าไม่มี WebView2 Runtime ให้สลับไปเปิด UI ผ่านเบราว์เซอร์หลักอัตโนมัติแทนการแครช
+  - **เพิ่ม Windows PE `VersionInfo` ใน `scripts/build_desktop.py`** (`CompanyName`, `FileDescription`, `ProductName`, `ProductVersion`, `LegalCopyright`) พร้อมสร้างสคริปต์ **`scripts/sign_windows.ps1`** (SHA-256 Authenticode + RFC 3161 timestamp) และคู่มือ **`docs/WINDOWS-CODE-SIGNING.th.md`** (แนวทาง SignPath.io ฟรีสำหรับ MIT Open Source, Microsoft Trusted Signing, และ Microsoft Security Intelligence submission)
+- **วันเวลา:** 2026-12-06 15:02 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - PowerShell AST parser: `install-all.ps1` และ `sign_windows.ps1` ผ่าน **0 parse errors**
+  - `python -m py_compile app/work_gui.py scripts/build_desktop.py` ผ่าน
+  - `pytest` (`test_work.py`, `test_work_vps.py`, `test_work_update.py`, `test_core_runtime.py`): **22 passed**
+  - `prepare_website_release.py --check` ผ่าน และ push โค้ดตัวติดตั้ง/แอป/หน้าชำระเงินขึ้น `origin/main` เพื่อให้สคริปต์ One-Line ใช้งานได้จริงทันที
+- **ค้าง/ต่อไป:**
+  - สมัคร **SignPath Foundation (ฟรีสำหรับ MIT Open Source)** ที่ `https://signpath.org/` หรือ **Microsoft Trusted Signing** เพื่อเซ็นชื่อ `pasadhi-work.exe` ใน GitHub Actions Release รุ่นถัดไปให้ขึ้นชื่อ Publisher ทางการบน Windows 100%
+
+---
+
+## 2026-12-06 14:55 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** สร้างชุดข้อความโฆษณา/ชี้ชวนสำหรับแชร์บน LINE (`output/marketing/LINE-PROMO-COPY.th.md`) พร้อมภาพ Infographic ความละเอียดสูง (`output/marketing/PASADHI-v1.1-LINE-Infographic.png`)
+- **วิธีแก้ไข:**
+  - สร้างเทมเพลต `output/marketing/pasadhi-line-infographic.html` และเรนเดอร์เป็นภาพ PNG ความละเอียดสูง `2160 × 2700 px` (อัตราส่วน 4:5 เหมาะกับ LINE มือถือ, ฟอนต์ Noto Sans Thai) ใส่โลโก้จริง, ภาพหน้าจอจริง PASADHI Work `v1.1.0`, ตัวเลขวัดจริง (`4×–5× Trit RAM`, `119.7 GOPS`, `20 โมเดล`, `0 ช่องโหว่ CISA KEV`), แค็ตตาล็อก Thai LLM 5 ตระกูล, ลิงก์ `github.com/camponggogo/pasadhi` และอีเมล `campong@gmail.com`
+  - ตรวจสอบภาพผลลัพธ์ด้วยตาแล้วปรับแก้การตัดบรรทัดหัวเรื่องใน Hero และเรนเดอร์ซ้ำจนคมชัดไม่ล้นกรอบ
+  - เขียนชุดข้อความโปรโมตพร้อมคัดลอกส่ง LINE 3 รูปแบบ (สั้นกระชับสำหรับกลุ่ม/OpenChat, สาย Dev/IT, และองค์กร/SME ชวนร่วม PoC ฟรี) ใน `output/marketing/LINE-PROMO-COPY.th.md`
+- **วันเวลา:** 2026-12-06 14:55 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - ได้ภาพ `output/marketing/PASADHI-v1.1-LINE-Infographic.png` (2160 × 2700 px, 1.66 MB) ตรวจสอบด้วยตาแล้วคมชัดครบทุกองค์ประกอบ
+- **ค้าง/ต่อไป:**
+  - นำภาพและข้อความไปโพสต์ในกลุ่ม LINE / OpenChat / LINE OA เพื่อเก็บ engagement และยอดผู้ทดลองใช้งานจริง
+
+---
+
+## 2026-12-06 14:51 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เพิ่มเมนู **ซื้อเครดิต (Global Center)** ในแอป PASADHI Work ที่เชื่อมไปยัง `https://campong.co.th/project/pasadhi/payment` และสร้างหน้าเว็บรับชำระเงินแบบ Standalone (`web/payment/`) พร้อมอัปโหลดขึ้นเว็บ
+- **วิธีแก้ไข:**
+  - **ในแอป PASADHI Work (`app/work_ui/index.html`, `app/work_ui/work.js`, `app/work_ui/work.css`, `app/work_gui.py`):**
+    - เพิ่มเมนูแถบข้าง `✦ ซื้อเครดิต` และหน้าวิว `ซื้อเครดิต · Global Center` แสดง 4 แพ็กเกจ (Starter ฿300, Pro ฿1,490, Team ฿4,900, Enterprise ฿18,900+) พร้อมย้ำชัดเจนว่าการใช้งาน Local/Offline และ LAN ฟรีเสมอ
+    - เพิ่ม endpoint `POST /api/open-payment` ใน `app/work_gui.py` ที่บังคับ session guard และ allowlist เฉพาะปลายทาง `https://campong.co.th/project/pasadhi/payment` กับค่า `plan` ในชุดอนุญาตเท่านั้น (ป้องกัน CWE-601 Open Redirect) แล้วเปิดผ่านเบราว์เซอร์หลักของระบบ
+    - เพิ่ม unit test `test_global_center_payment_url_allowlist` ใน `app/test_work.py`
+  - **หน้าเว็บรับชำระเงินพร้อมอัปโหลด (`web/payment/`):**
+    - สร้างชุดไฟล์ Standalone (`index.html`, `payment.css`, `payment.js`, `payment-config.js`, `pasadhi-logo.png`, `README-DEPLOY.th.md`) รองรับ 2 ภาษา (TH/EN), อ่าน `?plan=` ที่ยิงมาจากแอปอัตโนมัติ, ตัวเลือกแพ็กเกจ + กรอกยอดเอง + คำนวณ VAT 7% ใบกำกับภาษี, สร้าง Order Ref (`PSD-YYYYMMDD-XXXXXX`), รองรับ Thai QR PromptPay / โอนธนาคาร + แนบสลิป (ตรวจชนิดไฟล์และขนาด ≤ 5 MB) / ช่องทาง Payment Gateway ฝั่ง server (PCI-DSS safe ไม่เก็บเลขบัตรบนหน้า static HTML) และแยกข้อมูลบัญชีไว้ใน `payment-config.js` โดยไม่ hardcode ข้อมูลจริงลงโค้ด
+- **วันเวลา:** 2026-12-06 14:51 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `node --check` ผ่านทั้ง 3 ไฟล์ (`app/work_ui/work.js`, `web/payment/payment.js`, `web/payment/payment-config.js`)
+  - `pytest` (`test_work.py`, `test_work_vps.py`, `test_work_update.py`, `test_core_runtime.py`): **22 passed in 2.25s**
+  - `python scripts/prepare_website_release.py --check`: `Verified 25 download versions, download tables and latest v1.1.0.`
+- **ค้าง/ต่อไป:**
+  - กรอกเลข PromptPay / เลขบัญชีจริงใน `web/payment/payment-config.js` (และวางไฟล์ `qr-promptpay.png` ถ้ามี) แล้วอัปโหลดโฟลเดอร์ `web/payment/` ขึ้น `https://campong.co.th/project/pasadhi/payment/`
+  - หากต้องการปล่อยขึ้น GitHub และบิลด์แพ็กเกจรุ่นถัดไป (`v1.1.1` / `v1.2.0`) สามารถสั่ง push/release ได้ทันที
+
+---
+
+## 2026-12-06 13:40 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** จัดทำชุดเอกสารยื่นขอรับทุน **NIA Open Innovation** และ **แบบฟอร์มใบลงนามขอร่วมทดสอบ PoC (LOI)** ครบชุดทั้ง Markdown และ Word (`.docx` ฟอนต์ TH Sarabun New) พร้อมสคริปต์สร้างเอกสาร (`scripts/build_nia_docs.py`)
+- **วิธีแก้ไข:**
+  - สร้าง `docs/nia/01-NIA-Open-Innovation-Proposal-PASADHI.md` และ `.docx`: ข้อเสนอโครงการนวัตกรรมแบบเปิด (Open Innovation — วงเงินรวม 2,000,000 บาท: ขอทุน NIA 75% = 1,500,000 บาท + สมทบ 25% = 500,000 บาท, ระยะเวลา 12 เดือน) ครอบคลุมครบ 5 เกณฑ์ประเมิน NIA (Innovation `v1.1.0 Hybrid Number-System Core`, TRL 5–6 → TRL 8, แผนงาน 4 ไตรมาส, งบประมาณ 4 หมวด, Unit Economics & Commercial Impact) พร้อมระบุชัดว่าผลทดสอบกับลูกค้าจริงอยู่ระหว่างดำเนินการและแนบ LOI ประกอบการพิจารณาเบื้องต้น
+  - สร้าง `docs/nia/02-PoC-LOI-Letter-of-Intent.th.md` และ `.docx`: หนังสือแสดงเจตจำนงเข้าร่วมทดสอบ PoC ฉบับทางการพร้อมพิมพ์ลงหัวจดหมายและลงนาม/ประทับตรา (ระบุปัญหาจริง, ขอบเขต 4 สัปดาห์ไม่มีค่าใช้จ่าย, การคุ้มครองข้อมูลความลับ PDPA/`--network none`, เกณฑ์ความสำเร็จ 3 ข้อ และเจตจำนงพิจารณาเช่าใช้เชิงพาณิชย์หากผ่านเกณฑ์)
+  - สร้าง `docs/nia/03-NIA-MIS-Submission-Checklist.th.md`: เช็กลิสต์เอกสารนิติบุคคลสำหรับระบบ `https://mis.nia.or.th/` และแนวทางตอบคำถามกรรมการกรณีส่ง LOI ก่อนผลทดสอบภาคสนามจริง
+  - สร้าง `scripts/build_nia_docs.py` เพื่อแปลงเอกสารเป็น `.docx` ขนาด A4 ฟอนต์ TH Sarabun New อัตโนมัติ (เก็บไว้ในเครื่องก่อน ยังไม่ push ขึ้น GitHub สาธารณะ)
+- **วันเวลา:** 2026-12-06 13:40 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - รัน `python scripts/build_nia_docs.py` และตรวจอ่านด้วย `python-docx` ผ่านทั้ง 2 ไฟล์: `01-NIA-Open-Innovation-Proposal-PASADHI.docx` (57 paragraphs, 4 tables) และ `02-PoC-LOI-Letter-of-Intent.docx` (34 paragraphs, 1 signature table)
+- **ค้าง/ต่อไป:**
+  - กรอกชื่อบริษัทผู้ยื่นขอรับทุน + เลขทะเบียน + ปรับสัดส่วนงบให้ตรงใบเสนอราคาใน `01-NIA-Open-Innovation-Proposal-PASADHI.docx`
+  - ส่ง `02-PoC-LOI-Letter-of-Intent.docx` ให้ลูกค้า/องค์กรพันธมิตรเป้าหมาย 1–3 แห่งลงนามและประทับตรา
+  - รวบรวมเอกสารนิติบุคคล (หนังสือรับรอง, บอจ.5 ≥ 51% ไทย, CV, ใบเสนอราคา) แล้วอัปโหลดผ่าน `https://mis.nia.or.th/`
+
+---
+
+## 2026-12-06 13:36 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** บันทึกกิจกรรมโครงการ **AiPASS 3.0: Developer Route** (`https://aipass.go.th/api-key`) และจัดทำแผนเตรียมความพร้อมเข้าแข่งขันระดับประเทศเพื่อต่อยอดทางธุรกิจ (`docs/AIPASS-NATIONAL-COMPETITION-2027.th.md`)
+- **วิธีแก้ไข:**
+  - ค้นข้อมูลทางการของ `https://aipass.go.th/api-key` (โครงการ TH-AI Passport / AiPASS 3.0: Developer Route โดย สดช. × NVIDIA แจก 50,000 API Keys โควตา 10M tokens/วัน นาน 3 เดือน 1 ก.พ.–30 เม.ย. 2570, คัดเลือก Max Key 30M tokens/วัน, National Hackathon พ.ค. 2570, Finals Day ก.ค. 2570)
+  - สร้างเอกสารแผนเตรียมความพร้อมฉบับสมบูรณ์ `docs/AIPASS-NATIONAL-COMPETITION-2027.th.md` ครอบคลุม: (1) กำหนดการสำคัญเริ่ม 4 ม.ค. 2570 และเงื่อนไข active ≤ 14 วัน, (2) สถาปัตยกรรมจุดขาย **Sovereign Hybrid AI** (Tier 0 Local Old-PC + PQC/Trit/Sexagesimal + Tier 1 AiPASS Thailand GPU Cloud), (3) แผนพัฒนา `app/aipass_provider.py` พร้อมกรอบ Security-by-Design (ห้าม hardcode key, domain allowlist `aipass.go.th`, PII redaction, 14-day keep-alive monitor), (4) แผนต่อยอดเชิงพาณิชย์เชื่อมตรงกับ `docs/BUSINESS.th.md` (Pilot ฿49,000 → Fleet → On-Prem Enterprise + ทุน DEPA/NIA/TED Fund/NVIDIA Inception)
+  - เก็บไว้ในเครื่องก่อน (ยังไม่ได้ push ขึ้น GitHub สาธารณะ รอการยืนยันจากผู้ใช้ว่าเป็นเอกสารภายในหรือสาธารณะ)
+- **วันเวลา:** 2026-12-06 13:36 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - สร้าง `docs/AIPASS-NATIONAL-COMPETITION-2027.th.md` สำเร็จและเชื่อมโยงข้อมูลครบกับ `v1.1.0` และ `docs/BUSINESS.th.md`
+- **ค้าง/ต่อไป:**
+  - ลงทะเบียนและเรียนหลักสูตรที่ `https://aipass.go.th/api-key` วันที่ **4 ม.ค. 2570** (ปิด 31 ม.ค. 2570)
+  - พัฒนา `app/aipass_provider.py` (BYOK Sovereign Adapter + PII filter + 14-day keep-alive alert) เป็นฐานสู่ `v1.2.0`
+  - ทำวิดีโอ Demo 3 นาที + One-Pager PDF + อัปเดต Pitch Deck ให้รวม `v1.1.0` และ AiPASS Hybrid
+
+---
+
 ## 2026-12-06 13:09 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** แปลข้อความภาษาไทยที่เหลือทั้งหมดใน `README.md` เป็นภาษาอังกฤษทั้งไฟล์และ push ขึ้น GitHub `main`
 - **วิธีแก้ไข:**

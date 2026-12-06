@@ -1,8 +1,11 @@
 ﻿# PASADHI v1.1.0 Full-Stack One-Line Installer for Windows (x64 / ARM64)
-# Installs Git, Python 3.12, Rust, C++20 (LLVM-MinGW UCRT), Go >= 1.25, Python libs,
-# clones PASADHI (sparse checkout skipping ~1.3 GB legacy archives), compiles
-# Rust pasadhi-core + C++20 pasadhi-kernel + Go pasadhi-pqc, runs self-tests,
-# and creates ready-to-run GUI & CLI launchers.
+# Bare-PC & Zero-Admin Resilient:
+# - Works on a fresh Windows 10/11 PC even WITHOUT winget, WITHOUT Visual Studio,
+#   and WITHOUT Administrator privileges (falls back to official HTTPS user-space
+#   downloads in %LOCALAPPDATA%\pasadhi-toolchains\).
+# - Launches with the officially signed Python Software Foundation python.exe and
+#   locally compiled Rust/C++20/Go engines (no unsigned internet PyInstaller .exe
+#   SmartScreen block).
 #
 # One-liner (Windows PowerShell 5.1 / 7+):
 #   irm https://raw.githubusercontent.com/camponggogo/pasadhi/main/scripts/install-all.ps1 | iex
@@ -17,19 +20,33 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$InstallDir = if ($env:PASADHI_DIR) { $env:PASADHI_DIR } else { Join-Path $HOME 'pasadhi' }
-$GitRef     = if ($env:PASADHI_REF) { $env:PASADHI_REF } else { 'main' }
-$WithDocker = ($env:PASADHI_WITH_DOCKER -eq '1')
-$Launch     = ($env:PASADHI_LAUNCH -eq '1')
-$GoMinMinor = 25
+$InstallDir    = if ($env:PASADHI_DIR) { $env:PASADHI_DIR } else { Join-Path $HOME 'pasadhi' }
+$GitRef        = if ($env:PASADHI_REF) { $env:PASADHI_REF } else { 'main' }
+$WithDocker    = ($env:PASADHI_WITH_DOCKER -eq '1')
+$Launch        = ($env:PASADHI_LAUNCH -eq '1')
+$ToolchainRoot = Join-Path $env:LOCALAPPDATA 'pasadhi-toolchains'
+$GoMinMinor    = 25
+$GoDirectVer   = '1.27.4'
+$PyDirectVer   = '3.12.10'
 
 if ($GitRef -notmatch '^[A-Za-z0-9._/-]{1,80}$') {
     throw "Invalid PASADHI_REF: $GitRef"
 }
 
+New-Item -ItemType Directory -Force -Path $ToolchainRoot | Out-Null
+
 function Write-Step([string]$Msg) {
     Write-Host ""
     Write-Host "==> $Msg" -ForegroundColor Cyan
+}
+
+function Add-ToSessionPath([string]$Dir) {
+    if ($Dir -and (Test-Path $Dir)) {
+        $parts = ($env:Path -split ';') | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+        if ($parts -notcontains $Dir) {
+            $env:Path = "$Dir;$env:Path"
+        }
+    }
 }
 
 function Refresh-SessionPath {
@@ -37,6 +54,13 @@ function Refresh-SessionPath {
     $user    = [Environment]::GetEnvironmentVariable('Path', 'User')
     $extra   = @(
         (Join-Path $HOME '.cargo\bin'),
+        (Join-Path $ToolchainRoot 'go\bin'),
+        (Join-Path $ToolchainRoot 'mingit\cmd'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\Scripts'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\Git\cmd'),
+        'C:\Program Files\Python312',
+        'C:\Program Files\Python312\Scripts',
         'C:\Program Files\Go\bin',
         'C:\Program Files\Git\cmd'
     )
@@ -50,40 +74,65 @@ function Refresh-SessionPath {
         }
     }
     $env:Path = $parts -join ';'
+
+    # Also surface any portable llvm-mingw bin folder under $ToolchainRoot or WinGet
+    foreach ($scanRoot in @((Join-Path $ToolchainRoot 'llvm-mingw'), (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages'))) {
+        if (Test-Path $scanRoot) {
+            $clang = Get-ChildItem -Path $scanRoot -Recurse -Filter 'clang++.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($clang) { Add-ToSessionPath $clang.DirectoryName }
+        }
+    }
 }
 
-function Ensure-WingetPackage([string]$CmdName, [string]$WingetId, [string]$Label, [switch]$ForceInstall) {
+function Download-File([string]$Url, [string]$Dest) {
+    if (-not $Url.StartsWith('https://')) { throw "Refusing non-HTTPS URL: $Url" }
+    Write-Host "  [download] $Url" -ForegroundColor Gray
+    $prev = $ProgressPreference
+    $ProgressPreference = 'SilentlyContinue'
+    try {
+        Invoke-WebRequest -Uri $Url -OutFile $Dest -UseBasicParsing
+    } finally {
+        $ProgressPreference = $prev
+    }
+}
+
+function Try-WingetInstall([string]$WingetId, [string]$Label, [switch]$UserScope) {
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { return $false }
+    Write-Host "  [winget] Installing $Label ($WingetId)..." -ForegroundColor Yellow
+    $args = @('install', '--id', $WingetId, '--exact', '--silent', '--accept-package-agreements', '--accept-source-agreements')
+    if ($UserScope) { $args += @('--scope', 'user') }
+    & winget @args 2>&1 | Out-Null
+    $ok = ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq -1978335189)
     Refresh-SessionPath
-    if (-not $ForceInstall -and $CmdName -and (Get-Command $CmdName -ErrorAction SilentlyContinue)) {
-        Write-Host "  [ok] $Label already installed ($((Get-Command $CmdName).Source))" -ForegroundColor Green
+    return $ok
+}
+
+function Ensure-Git([string]$Arch) {
+    Refresh-SessionPath
+    if (Get-Command git -ErrorAction SilentlyContinue) {
+        Write-Host "  [ok] Git ready ($((Get-Command git).Source))" -ForegroundColor Green
         return
     }
-    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        throw "winget is required to auto-install $Label ($WingetId). Install 'App Installer' from Microsoft Store or install $Label manually."
-    }
-    Write-Host "  [install] $Label via winget ($WingetId)..." -ForegroundColor Yellow
-    winget install --id $WingetId --exact --silent --accept-package-agreements --accept-source-agreements
-    if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne -1978335189) {
-        throw "winget install failed for $WingetId (exit $LASTEXITCODE)"
-    }
-    Refresh-SessionPath
-}
-
-function Test-GoVersionOk {
-    Refresh-SessionPath
-    $goCmd = Get-Command go -ErrorAction SilentlyContinue
-    if (-not $goCmd) { return $false }
-    $out = & $goCmd.Source version 2>$null
-    if ($out -match 'go(\d+)\.(\d+)') {
-        $maj = [int]$Matches[1]
-        $min = [int]$Matches[2]
-        if ($maj -gt 1 -or ($maj -eq 1 -and $min -ge $GoMinMinor)) {
-            Write-Host "  [ok] Go already installed ($out)" -ForegroundColor Green
-            return $true
+    if (Try-WingetInstall 'Git.Git' 'Git' -UserScope) {
+        if (Get-Command git -ErrorAction SilentlyContinue) {
+            Write-Host "  [ok] Git ready ($((Get-Command git).Source))" -ForegroundColor Green
+            return
         }
-        Write-Host "  [upgrade] Found $out, but PASADHI PQC requires Go >= 1.$GoMinMinor" -ForegroundColor Yellow
     }
-    return $false
+    Write-Host "  [fallback] Downloading portable MinGit (zero-admin)..." -ForegroundColor Yellow
+    $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/git-for-windows/git/releases/latest' -Headers @{'User-Agent'='PASADHI-Installer'}
+    $pattern = if ($Arch -eq 'arm64') { 'MinGit-.*-arm64\.zip$' } else { 'MinGit-.*-64-bit\.zip$' }
+    $asset = $rel.assets | Where-Object { $_.name -match $pattern -and $_.name -notmatch 'busybox' } | Select-Object -First 1
+    if (-not $asset) { throw 'Could not locate official MinGit release asset.' }
+    $zip = Join-Path $env:TEMP $asset.name
+    Download-File $asset.browser_download_url $zip
+    $dest = Join-Path $ToolchainRoot 'mingit'
+    if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
+    Expand-Archive -Path $zip -DestinationPath $dest -Force
+    Remove-Item -Force $zip -ErrorAction SilentlyContinue
+    Add-ToSessionPath (Join-Path $dest 'cmd')
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw 'MinGit extracted but git.exe was not found.' }
+    Write-Host "  [ok] Portable MinGit ready ($((Get-Command git).Source))" -ForegroundColor Green
 }
 
 function Find-Python312 {
@@ -92,19 +141,80 @@ function Find-Python312 {
         $probe = & py -3.12 -c "import sys; print(sys.executable)" 2>$null
         if ($LASTEXITCODE -eq 0 -and $probe) { return $probe.Trim() }
     }
+    $explicit = @(
+        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'),
+        'C:\Program Files\Python312\python.exe'
+    )
+    foreach ($p in $explicit) {
+        if (Test-Path $p) { return $p }
+    }
     foreach ($cand in @('python3.12', 'python3', 'python')) {
         $cmd = Get-Command $cand -ErrorAction SilentlyContinue
-        if ($cmd) {
+        if ($cmd -and $cmd.Source -notmatch 'WindowsApps\\python') {
             $ver = & $cmd.Source -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>$null
             if ($LASTEXITCODE -eq 0 -and $ver) {
                 $parts = $ver.Trim().Split('.')
-                if ([int]$parts[0] -eq 3 -and [int]$parts[1] -ge 11) {
-                    return $cmd.Source
-                }
+                if ([int]$parts[0] -eq 3 -and [int]$parts[1] -ge 11) { return $cmd.Source }
             }
         }
     }
     return $null
+}
+
+function Ensure-Python([string]$Arch) {
+    $py = Find-Python312
+    if ($py) {
+        Write-Host "  [ok] Python ready ($py)" -ForegroundColor Green
+        return $py
+    }
+    if (Try-WingetInstall 'Python.Python.3.12' 'Python 3.12' -UserScope) {
+        $py = Find-Python312
+        if ($py) {
+            Write-Host "  [ok] Python ready ($py)" -ForegroundColor Green
+            return $py
+        }
+    }
+    Write-Host "  [fallback] Installing official Python $PyDirectVer (user-scope, PSF-signed)..." -ForegroundColor Yellow
+    $suffix = if ($Arch -eq 'arm64') { 'arm64' } else { 'amd64' }
+    $exe = Join-Path $env:TEMP "python-$PyDirectVer-$suffix.exe"
+    Download-File "https://www.python.org/ftp/python/$PyDirectVer/python-$PyDirectVer-$suffix.exe" $exe
+    $proc = Start-Process -FilePath $exe -ArgumentList '/quiet','InstallAllUsers=0','PrependPath=1','Include_test=0','Include_doc=0','Include_pip=1' -Wait -PassThru
+    Remove-Item -Force $exe -ErrorAction SilentlyContinue
+    if ($proc.ExitCode -ne 0) { throw "Official Python installer exited with code $($proc.ExitCode)" }
+    $py = Find-Python312
+    if (-not $py) { throw 'Python 3.12 was installed but could not be located. Open a new PowerShell window and re-run.' }
+    Write-Host "  [ok] Python ready ($py)" -ForegroundColor Green
+    return $py
+}
+
+function Test-GoVersionOk {
+    Refresh-SessionPath
+    $goCmd = Get-Command go -ErrorAction SilentlyContinue
+    if (-not $goCmd) { return $false }
+    $out = & $goCmd.Source version 2>$null
+    if ($out -match 'go(\d+)\.(\d+)') {
+        $maj = [int]$Matches[1]; $min = [int]$Matches[2]
+        if ($maj -gt 1 -or ($maj -eq 1 -and $min -ge $GoMinMinor)) {
+            Write-Host "  [ok] Go ready ($out)" -ForegroundColor Green
+            return $true
+        }
+        Write-Host "  [upgrade] Found $out, but PASADHI PQC requires Go >= 1.$GoMinMinor" -ForegroundColor Yellow
+    }
+    return $false
+}
+
+function Ensure-Go([string]$Arch) {
+    if (Test-GoVersionOk) { return }
+    Write-Host "  [install] Downloading official Go $GoDirectVer portable zip (zero-admin)..." -ForegroundColor Yellow
+    $zipName = "go$GoDirectVer.windows-$Arch.zip"
+    $zip = Join-Path $env:TEMP $zipName
+    Download-File "https://go.dev/dl/$zipName" $zip
+    $goDest = Join-Path $ToolchainRoot 'go'
+    if (Test-Path $goDest) { Remove-Item -Recurse -Force $goDest }
+    Expand-Archive -Path $zip -DestinationPath $ToolchainRoot -Force
+    Remove-Item -Force $zip -ErrorAction SilentlyContinue
+    Add-ToSessionPath (Join-Path $goDest 'bin')
+    if (-not (Test-GoVersionOk)) { throw "Go $GoDirectVer failed to activate." }
 }
 
 function Find-CppCompiler {
@@ -113,68 +223,107 @@ function Find-CppCompiler {
         $c = Get-Command $name -ErrorAction SilentlyContinue
         if ($c) { return $c.Source }
     }
-    $wingetPkgs = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages'
-    if (Test-Path $wingetPkgs) {
-        $found = Get-ChildItem -Path $wingetPkgs -Recurse -Filter 'clang++.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($found) {
-            $env:Path = "$($found.DirectoryName);$env:Path"
-            return $found.FullName
+    return $null
+}
+
+function Ensure-CppCompiler([string]$Arch) {
+    $cxx = Find-CppCompiler
+    if ($cxx) {
+        Write-Host "  [ok] C++20 compiler ready ($cxx)" -ForegroundColor Green
+        return $cxx
+    }
+    if (Try-WingetInstall 'MartinStorsjo.LLVM-MinGW.UCRT' 'LLVM-MinGW UCRT (C++20 + lld)') {
+        $cxx = Find-CppCompiler
+        if ($cxx) {
+            Write-Host "  [ok] C++20 compiler ready ($cxx)" -ForegroundColor Green
+            return $cxx
         }
     }
-    return $null
+    Write-Host "  [fallback] Downloading official LLVM-MinGW UCRT zip (zero-admin, no Visual Studio)..." -ForegroundColor Yellow
+    $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/mstorsjo/llvm-mingw/releases/latest' -Headers @{'User-Agent'='PASADHI-Installer'}
+    $pattern = if ($Arch -eq 'arm64') { 'llvm-mingw-.*-ucrt-aarch64\.zip$' } else { 'llvm-mingw-.*-ucrt-x86_64\.zip$' }
+    $asset = $rel.assets | Where-Object { $_.name -match $pattern } | Select-Object -First 1
+    if (-not $asset) { throw 'Could not locate official LLVM-MinGW UCRT release asset.' }
+    $zip = Join-Path $env:TEMP $asset.name
+    Download-File $asset.browser_download_url $zip
+    $dest = Join-Path $ToolchainRoot 'llvm-mingw'
+    if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
+    Expand-Archive -Path $zip -DestinationPath $dest -Force
+    Remove-Item -Force $zip -ErrorAction SilentlyContinue
+    $cxx = Find-CppCompiler
+    if (-not $cxx) { throw 'LLVM-MinGW extracted but clang++.exe was not found.' }
+    Write-Host "  [ok] Portable LLVM-MinGW ready ($cxx)" -ForegroundColor Green
+    return $cxx
+}
+
+function Ensure-Rust([string]$Arch, [string]$RustTriple) {
+    Refresh-SessionPath
+    $rustupCmd = Get-Command rustup -ErrorAction SilentlyContinue
+    if (-not $rustupCmd) {
+        Write-Host "  [install] Installing Rust via official rustup-init.exe (minimal profile, zero-admin)..." -ForegroundColor Yellow
+        $urlArch = if ($Arch -eq 'arm64') { 'aarch64' } else { 'x86_64' }
+        $initExe = Join-Path $env:TEMP 'pasadhi-rustup-init.exe'
+        Download-File "https://win.rustup.rs/$urlArch" $initExe
+        $proc = Start-Process -FilePath $initExe -ArgumentList '-y','--profile','minimal','--default-toolchain',"stable-$RustTriple" -Wait -PassThru
+        Remove-Item -Force $initExe -ErrorAction SilentlyContinue
+        if ($proc.ExitCode -ne 0) { throw "rustup-init failed (exit $($proc.ExitCode))" }
+        Refresh-SessionPath
+        $rustupCmd = Get-Command rustup -ErrorAction Stop
+    }
+    $installed = (& $rustupCmd.Source toolchain list 2>$null) -join "`n"
+    if ($installed -notmatch [regex]::Escape("stable-$RustTriple")) {
+        & $rustupCmd.Source toolchain install "stable-$RustTriple" --profile minimal
+        if ($LASTEXITCODE -ne 0) { throw "rustup toolchain install stable-$RustTriple failed" }
+    }
+    Write-Host "  [ok] Rust toolchain stable-$RustTriple ready" -ForegroundColor Green
+}
+
+function Check-WebView2 {
+    $keys = @(
+        'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
+        'HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}',
+        'HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+    )
+    foreach ($k in $keys) {
+        if (Test-Path $k) {
+            $pv = (Get-ItemProperty -Path $k -ErrorAction SilentlyContinue).pv
+            if ($pv -and $pv -ne '0.0.0.0') {
+                Write-Host "  [ok] Microsoft Edge WebView2 Runtime detected ($pv)" -ForegroundColor Green
+                return
+            }
+        }
+    }
+    Write-Host "  [info] WebView2 Runtime not found; trying silent install (will fall back to browser mode if unavailable)..." -ForegroundColor Yellow
+    [void](Try-WingetInstall 'Microsoft.EdgeWebView2Runtime' 'Edge WebView2 Runtime')
 }
 
 $arch = if ($env:PROCESSOR_ARCHITECTURE -match 'ARM64') { 'arm64' } else { 'amd64' }
 $rustTriple = if ($arch -eq 'arm64') { 'aarch64-pc-windows-gnullvm' } else { 'x86_64-pc-windows-gnullvm' }
 
-Write-Host "==========================================================" -ForegroundColor Magenta
+Write-Host "==================================================================" -ForegroundColor Magenta
 Write-Host "  PASADHI v1.1.0 Full-Stack Installer (Windows / $arch)" -ForegroundColor Magenta
+Write-Host "  Bare-PC & Zero-Admin Resilient (PSF-signed Python + local build)" -ForegroundColor Gray
 Write-Host "  Install Dir : $InstallDir" -ForegroundColor Gray
-Write-Host "  Git Ref     : $GitRef" -ForegroundColor Gray
-Write-Host "==========================================================" -ForegroundColor Magenta
+Write-Host "  Toolchains  : $ToolchainRoot" -ForegroundColor Gray
+Write-Host "==================================================================" -ForegroundColor Magenta
 
-Write-Step "1/7 Checking & installing SDKs and compilers (Git, Python 3.12, Go >= 1.$GoMinMinor, Rust, C++20)"
-Ensure-WingetPackage 'git' 'Git.Git' 'Git'
+Write-Step "1/7 Ensuring Git, Python 3.12, Go >= 1.$GoMinMinor, C++20, and WebView2"
+Ensure-Git $arch
+$pyExe = Ensure-Python $arch
+Ensure-Go $arch
+$cxx = Ensure-CppCompiler $arch
+Check-WebView2
 
-$pyExe = Find-Python312
-if (-not $pyExe) {
-    Ensure-WingetPackage '' 'Python.Python.3.12' 'Python 3.12'
-    $pyExe = Find-Python312
-    if (-not $pyExe) { throw 'Python 3.12 was installed but could not be located on PATH. Open a new terminal and re-run.' }
-} else {
-    Write-Host "  [ok] Python already installed ($pyExe)" -ForegroundColor Green
-}
-
-if (-not (Test-GoVersionOk)) {
-    Ensure-WingetPackage '' 'GoLang.Go' 'Go SDK' -ForceInstall
-    if (-not (Test-GoVersionOk)) {
-        throw "Go >= 1.$GoMinMinor is required. Open a new terminal or install Go from https://go.dev/dl/ and re-run."
+if ($WithDocker) {
+    if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+        [void](Try-WingetInstall 'Docker.DockerDesktop' 'Docker Desktop (Offline AI VPS)')
+    } else {
+        Write-Host "  [ok] Docker already installed" -ForegroundColor Green
     }
 }
 
-Ensure-WingetPackage 'rustup' 'Rustlang.Rustup' 'Rustup Toolchain'
-
-$cxx = Find-CppCompiler
-if (-not $cxx) {
-    Ensure-WingetPackage '' 'MartinStorsjo.LLVM-MinGW.UCRT' 'LLVM-MinGW UCRT (C++20 + lld linker)'
-    $cxx = Find-CppCompiler
-    if (-not $cxx) { throw 'LLVM-MinGW clang++ was installed but not found. Open a new terminal and re-run.' }
-} else {
-    Write-Host "  [ok] C++20 compiler already installed ($cxx)" -ForegroundColor Green
-}
-
-if ($WithDocker) {
-    Ensure-WingetPackage 'docker' 'Docker.DockerDesktop' 'Docker Desktop (Offline AI VPS)'
-}
-
-Write-Step "2/7 Configuring Rust toolchain ($rustTriple — no 5 GB Visual Studio required)"
-$rustupExe = (Get-Command rustup -ErrorAction Stop).Source
-$installedToolchains = (& $rustupExe toolchain list 2>$null) -join "`n"
-if ($installedToolchains -notmatch [regex]::Escape("stable-$rustTriple")) {
-    & $rustupExe toolchain install "stable-$rustTriple" --profile minimal
-    if ($LASTEXITCODE -ne 0) { throw "rustup toolchain install stable-$rustTriple failed" }
-}
-Write-Host "  [ok] Rust toolchain stable-$rustTriple ready" -ForegroundColor Green
+Write-Step "2/7 Configuring Rust toolchain ($rustTriple — no Visual Studio required)"
+Ensure-Rust $arch $rustTriple
 
 Write-Step "3/7 Cloning PASADHI (sparse checkout — skips ~1.3 GB legacy archives)"
 $repoUrl = 'https://github.com/camponggogo/pasadhi.git'
@@ -214,7 +363,7 @@ if (-not (Test-Path $venvPy)) {
 & $venvPy -m pip install -r (Join-Path $InstallDir 'requirements.txt') pywebview==6.2.1 pystray==0.19.5
 if ($LASTEXITCODE -ne 0) { throw 'pip install failed' }
 
-Write-Step "5/7 Compiling native Polyglot Hybrid Number-System engines (Rust, C++20, Go PQC)"
+Write-Step "5/7 Compiling native Polyglot Hybrid Number-System engines locally (Rust, C++20, Go PQC)"
 $nativeBinDir = Join-Path $InstallDir 'app\native-bin'
 $pqcBinDir    = Join-Path $InstallDir 'app\pqc-bin'
 New-Item -ItemType Directory -Force -Path $nativeBinDir, $pqcBinDir | Out-Null
@@ -255,7 +404,7 @@ try {
     Pop-Location
 }
 
-Write-Step "6/7 Creating ready-to-run launchers & running verification checks"
+Write-Step "6/7 Creating ready-to-run launchers (uses PSF-signed python.exe)"
 $bootstrapPy = @'
 """Folder-name-independent launcher for PASADHI Work GUI and CLI."""
 import importlib.util
@@ -285,6 +434,19 @@ $startCli  = "@echo off`r`ncd /d `"%~dp0`"`r`n`".venv\Scripts\python.exe`" pasad
 [System.IO.File]::WriteAllText((Join-Path $InstallDir 'start-pasadhi.cmd'), $startWork, $utf8NoBom)
 [System.IO.File]::WriteAllText((Join-Path $InstallDir 'start-pasadhi-cli.cmd'), $startCli, $utf8NoBom)
 
+# Create a convenient Desktop shortcut (optional, non-fatal)
+try {
+    $desktop = [Environment]::GetFolderPath('Desktop')
+    if ($desktop -and (Test-Path $desktop)) {
+        $wsh = New-Object -ComObject WScript.Shell
+        $lnk = $wsh.CreateShortcut((Join-Path $desktop 'PASADHI Work.lnk'))
+        $lnk.TargetPath = Join-Path $InstallDir 'start-pasadhi.cmd'
+        $lnk.WorkingDirectory = $InstallDir
+        $lnk.Description = 'PASADHI Work v1.1.0 — Sovereign Offline AI & Local Compute'
+        $lnk.Save()
+    }
+} catch { }
+
 Write-Step "7/7 Running native engine self-tests & CLI smoke check"
 & (Join-Path $nativeBinDir "pasadhi-core-windows-$arch.exe") version
 & (Join-Path $nativeBinDir "pasadhi-core-windows-$arch.exe") sexa-split --workers 12
@@ -294,12 +456,12 @@ if ($LASTEXITCODE -ne 0) { throw 'C++20 self-test failed' }
 if ($LASTEXITCODE -ne 0) { throw 'PASADHI CLI smoke check failed' }
 
 Write-Host ""
-Write-Host "==========================================================" -ForegroundColor Green
+Write-Host "==================================================================" -ForegroundColor Green
 Write-Host "  PASADHI v1.1.0 is installed and verified!" -ForegroundColor Green
 Write-Host "  Location : $InstallDir" -ForegroundColor White
-Write-Host "  Run GUI  : $InstallDir\start-pasadhi.cmd" -ForegroundColor White
+Write-Host "  Run GUI  : $InstallDir\start-pasadhi.cmd  (or Desktop shortcut)" -ForegroundColor White
 Write-Host "  Run CLI  : $InstallDir\start-pasadhi-cli.cmd --help" -ForegroundColor White
-Write-Host "==========================================================" -ForegroundColor Green
+Write-Host "==================================================================" -ForegroundColor Green
 
 if ($Launch) {
     Start-Process -FilePath (Join-Path $InstallDir 'start-pasadhi.cmd') -WorkingDirectory $InstallDir

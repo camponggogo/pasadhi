@@ -16,6 +16,7 @@
         <button class="nav current" data-view="chat"><span aria-hidden="true">◉</span> แชต</button>
         <button class="nav" data-view="media"><span aria-hidden="true">◇</span> ภาพและวิดีโอ</button>
         <button class="nav" data-view="workers"><span aria-hidden="true">◈</span> Worker List</button>
+        <button class="nav" data-view="credits"><span aria-hidden="true">✦</span> ซื้อเครดิต</button>
         <button class="nav" data-view="updates"><span aria-hidden="true">↑</span> Update</button>
         <button class="nav" data-view="settings"><span aria-hidden="true">⚙</span> ตั้งค่าในเครื่อง</button>
       </nav>
@@ -189,6 +190,46 @@
             <div class="actions"><button type="submit" id="submit-fleet-job" class="primary">ส่งงานเข้าคิว</button></div>
             <p id="fleet-job-status" class="device-note" role="status"></p>
           </form>
+        </section>
+        <section class="view stacked" id="credits" hidden>
+          <div class="heading">
+            <h1>ซื้อเครดิต · Global Center</h1>
+            <p>การใช้งานบนเครื่องและใน LAN ฟรีเสมอ · เติมเครดิตเฉพาะเมื่อเชื่อมต่อออกภายนอกเพื่อใช้ทรัพยากร PASADHI Global Center</p>
+          </div>
+          <div class="plate form-stack">
+            <h2>เลือกแพ็กเกจเครดิต Global Center</h2>
+            <p class="device-note">ระบบจะเปิดหน้าชำระเงินทางการที่ <strong>campong.co.th/project/pasadhi/payment</strong> ในเบราว์เซอร์หลักอย่างปลอดภัย (ไม่กรอกข้อมูลบัตรภายในแอป)</p>
+            <div class="credit-grid">
+              <div class="credit-tier">
+                <strong>Starter</strong>
+                <div class="credit-price">฿300</div>
+                <small>300 Credits · ทดลองเชื่อมต่อ Global Center</small>
+                <button type="button" class="subtle buy-credit-btn" data-plan="starter">ซื้อ Starter ↗</button>
+              </div>
+              <div class="credit-tier featured">
+                <strong>Pro (แนะนำ)</strong>
+                <div class="credit-price">฿1,490</div>
+                <small>1,640 Credits (+10% โบนัส) · ใช้งานต่อเนื่อง</small>
+                <button type="button" class="primary buy-credit-btn" data-plan="pro">ซื้อ Pro ↗</button>
+              </div>
+              <div class="credit-tier">
+                <strong>Team / Business</strong>
+                <div class="credit-price">฿4,900</div>
+                <small>5,880 Credits (+20% โบนัส) · หลายเครื่องในทีม</small>
+                <button type="button" class="subtle buy-credit-btn" data-plan="team">ซื้อ Team ↗</button>
+              </div>
+              <div class="credit-tier">
+                <strong>Enterprise / Org</strong>
+                <div class="credit-price">฿18,900+</div>
+                <small>24,570 Credits (+30% โบนัส) · ออกใบกำกับภาษีได้</small>
+                <button type="button" class="subtle buy-credit-btn" data-plan="enterprise">ซื้อ Enterprise ↗</button>
+              </div>
+            </div>
+            <div class="actions">
+              <button type="button" id="open-payment-page" class="primary buy-credit-btn" data-plan="">เปิดหน้าชำระเงิน Global Center ↗</button>
+            </div>
+            <p id="credits-status" class="device-note" role="status"></p>
+          </div>
         </section>
         <section class="view stacked" id="updates" hidden>
           <div class="heading"><h1>Update</h1><p id="update-summary">ตรวจเวอร์ชันจาก GitHub Releases</p></div>

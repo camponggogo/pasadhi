@@ -27,6 +27,18 @@ if not LOGO.is_file():
     LOGO = ASSETS.parents[1] / 'brand' / LOGO_NAME
 UPLOADS = {'.png', '.jpg', '.jpeg', '.webp', '.wav', '.mp3', '.m4a', '.flac', '.ogg', '.webm', '.json'}
 MAX_BODY = 20 * 1024 * 1024
+GLOBAL_CENTER_PAYMENT_URL = 'https://campong.co.th/project/pasadhi/payment'
+PAYMENT_PLANS = {'', 'starter', 'pro', 'team', 'enterprise'}
+
+
+def payment_url(plan=''):
+    if plan is None:
+        plan = ''
+    if not isinstance(plan, str) or plan not in PAYMENT_PLANS:
+        raise ValueError('แพ็กเกจเครดิตไม่ถูกต้อง')
+    if plan:
+        return f'{GLOBAL_CENTER_PAYMENT_URL}?plan={plan}&source=pasadhi-work&v={DESKTOP_VERSION}'
+    return f'{GLOBAL_CENTER_PAYMENT_URL}?source=pasadhi-work&v={DESKTOP_VERSION}'
 
 
 class Workspace:
@@ -488,6 +500,10 @@ class WorkRequest(BaseHTTPRequestHandler):
                 if result.get('restart'):
                     callback = getattr(self.server, 'on_quit', self.server.shutdown)
                     threading.Thread(target=callback, daemon=True).start()
+            elif self.path == '/api/open-payment':
+                target = payment_url(payload.get('plan', ''))
+                opened = webbrowser.open(target)
+                self.respond(200, {'ok': True, 'opened': bool(opened), 'url': target})
             elif self.path == '/api/review':
                 state.resolve_review(payload)
                 self.respond(200, {'ok': True})
@@ -538,12 +554,28 @@ def main():
                 except KeyboardInterrupt:
                     pass
                 return
-            from pasadhi.app.work_window import show
+            try:
+                from pasadhi.app.work_window import show
+            except ImportError:
+                webbrowser.open(link)
+                try:
+                    server.serve_forever()
+                except KeyboardInterrupt:
+                    pass
+                return
 
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
-                show(server, link, f'PASADHI Work {DESKTOP_VERSION}')
+                try:
+                    show(server, link, f'PASADHI Work {DESKTOP_VERSION}')
+                except (ImportError, OSError, RuntimeError):
+                    webbrowser.open(link)
+                    try:
+                        while server.state.thread is None or True:
+                            time.sleep(0.5)
+                    except KeyboardInterrupt:
+                        pass
             finally:
                 server.shutdown()
                 thread.join()

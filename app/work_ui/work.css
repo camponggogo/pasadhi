@@ -171,6 +171,15 @@ input.sr-only { width: 1px; padding: 0; }
 .composer { grid-row: 2; }
 .location strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .form-stack label, .form-stack input, .form-stack select { min-width: 0; }
+.credit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 4px 0; }
+.credit-tier {
+  display: flex; flex-direction: column; gap: 6px; padding: 12px;
+  border-radius: 12px; border: 1px solid var(--line); background: #ffffffc8;
+}
+.credit-tier.featured { border-color: var(--brand); background: #f3ecfc; }
+.credit-price { font-size: 1.35rem; font-weight: 800; color: var(--brand); }
+.credit-tier small { color: var(--muted); flex: 1; }
+@media (max-width: 640px) { .credit-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 460px) {
   .top .local { display: none; }
 }

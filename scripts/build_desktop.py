@@ -103,6 +103,43 @@ def stage_native(stage, system, arch):
     return folder
 
 
+def _write_windows_version_file(build, name, description):
+    parts = [int(x) for x in VERSION.split('.')[:3]]
+    while len(parts) < 4:
+        parts.append(0)
+    ver_tuple = tuple(parts[:4])
+    ver_str = '.'.join(str(x) for x in ver_tuple)
+    content = (
+        'VSVersionInfo(\n'
+        '  ffi=FixedFileInfo(\n'
+        f'    filevers={ver_tuple}, prodvers={ver_tuple},\n'
+        '    mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)\n'
+        '  ),\n'
+        '  kids=[\n'
+        '    StringFileInfo([\n'
+        '      StringTable(\n'
+        "        '040904B0',\n"
+        '        [\n'
+        "          StringStruct('CompanyName', 'PASADHI Open Source Project (campong.co.th)'),\n"
+        f"          StringStruct('FileDescription', '{description}'),\n"
+        f"          StringStruct('FileVersion', '{ver_str}'),\n"
+        f"          StringStruct('InternalName', '{name}'),\n"
+        "          StringStruct('LegalCopyright', 'Copyright (c) 2026 PASADHI Contributors (MIT License)'),\n"
+        f"          StringStruct('OriginalFilename', '{name}.exe'),\n"
+        "          StringStruct('ProductName', 'PASADHI Work'),\n"
+        f"          StringStruct('ProductVersion', '{VERSION}'),\n"
+        '        ]\n'
+        '      )\n'
+        '    ]),\n'
+        '    VarFileInfo([VarStruct(\'Translation\', [1033, 1200])])\n'
+        '  ]\n'
+        ')\n'
+    )
+    path = build / f'{name}-version.txt'
+    path.write_text(content, encoding='utf-8')
+    return path
+
+
 def build_native(stage, build, output, pqc_binaries=None):
     deps = ROOT / 'paper' / '_build' / 'build-deps'
     if sys.platform == 'win32' and deps.exists():
@@ -122,8 +159,12 @@ def build_native(stage, build, output, pqc_binaries=None):
         platform.machine().lower(), platform.machine().lower())
     product = output / f'PASADHI-{VERSION}-windows-{architecture}' if system == 'windows' else build / 'native'
     options = ['--windowed']
+    cli_extra = []
     if system == 'windows':
-        options += ['--onefile', '--icon', str(ROOT / 'brand' / 'logo-light-transparent.png')]
+        work_ver = _write_windows_version_file(build, 'pasadhi-work', 'PASADHI Work — Sovereign Offline AI & Local Compute')
+        cli_ver = _write_windows_version_file(build, 'pasadhi-cli', 'PASADHI CLI — Local AI & Hybrid Compute Core')
+        options += ['--onefile', '--icon', str(ROOT / 'brand' / 'logo-light-transparent.png'), '--version-file', str(work_ver)]
+        cli_extra += ['--version-file', str(cli_ver)]
     elif system == 'darwin':
         options += ['--onedir', '--osx-bundle-identifier', 'online.campong.pasadhi']
     else:
@@ -139,7 +180,7 @@ def build_native(stage, build, output, pqc_binaries=None):
             options.extend(('--add-binary', str(binary) + ':pasadhi/app/native-bin'))
     run([*common, '--name', 'pasadhi-work', *options, '--add-data', assets, '--collect-data', 'webview',
          str(stage / 'work_gui_launcher.py')])
-    run([*common, '--name', 'pasadhi-cli', '--onefile', str(stage / 'work_cli_launcher.py')])
+    run([*common, '--name', 'pasadhi-cli', '--onefile', *cli_extra, str(stage / 'work_cli_launcher.py')])
     if system == 'windows':
         shutil.copy2(stage / 'README.th.md', product)
     if system != 'windows':
