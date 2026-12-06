@@ -18,11 +18,12 @@ ROOT = Path(__file__).resolve().parents[1]
 MATRIX = (
     ('ubuntu-24.04', 'Ubuntu 24.04 LTS', 'ubuntu:24.04', ''),
     ('ubuntu-22.04', 'Ubuntu 22.04 LTS', 'ubuntu:22.04', ''),
+    ('debian-13', 'Debian 13 Trixie', 'debian:13', ''),
     ('debian-12', 'Debian 12 Bookworm', 'debian:12', ''),
-    ('debian-11', 'Debian 11 Bullseye', 'debian:11', ''),
     ('fedora-41', 'Fedora 41', 'fedora:41', ''),
     ('arch', 'Arch Linux / CachyOS family', 'archlinux:latest', ''),
     ('rocky-9', 'Rocky Linux 9 / RHEL 9 family', 'rockylinux:9', ''),
+    ('opensuse-15.6', 'openSUSE Leap 15.6', 'opensuse/leap:15.6', ''),
     ('alpine-3.21', 'Alpine 3.21 (musl)', 'alpine:3.21', 'apk add --no-cache bash'),
 )
 

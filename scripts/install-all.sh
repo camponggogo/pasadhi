@@ -113,6 +113,9 @@ if [[ "$OS" == "linux" ]]; then
         fi
     elif command -v zypper >/dev/null 2>&1; then
         $SUDO zypper --non-interactive install -y \
+            git curl ca-certificates gcc gcc13-c++ make tar gzip \
+            python311 python311-pip python311-devel || \
+        $SUDO zypper --non-interactive install -y \
             git curl ca-certificates gcc-c++ make python3 python3-pip python3-devel tar gzip
         if [[ "$WITH_DOCKER" == "1" ]] && ! command -v docker >/dev/null 2>&1; then
             $SUDO zypper --non-interactive install -y docker || echo "  [warn] Docker install skipped."
@@ -191,11 +194,11 @@ else
         exit 1
     fi
     git clone --depth 1 --filter=blob:none --sparse --branch "$GIT_REF" "$REPO_URL" "$INSTALL_DIR"
-    git -C "$INSTALL_DIR" sparse-checkout set app core transport scripts docs brand paper
+    git -C "$INSTALL_DIR" sparse-checkout set --cone app core transport scripts docs brand paper
 fi
 
 step "4/7 Creating Python virtual environment & installing dependencies"
-PYTHON_BIN="$(command -v python3.12 || command -v python3)"
+PYTHON_BIN="$(command -v python3.12 || command -v python3.13 || command -v python3.11 || command -v python3)"
 "$PYTHON_BIN" -m venv "$INSTALL_DIR/.venv"
 "$INSTALL_DIR/.venv/bin/python" -m pip install --upgrade pip || true
 "$INSTALL_DIR/.venv/bin/python" -m pip install -r "$INSTALL_DIR/requirements.txt" || \
@@ -223,7 +226,7 @@ mkdir -p "$NATIVE_BIN_DIR" "$PQC_BIN_DIR"
 )
 
 # 5b. C++20 pasadhi-kernel (stdlib-only)
-CXX_BIN="$(command -v c++ || command -v g++ || command -v clang++)"
+CXX_BIN="$(command -v g++-14 || command -v g++-13 || command -v g++-12 || command -v clang++ || command -v g++ || command -v c++)"
 (
     cd "$INSTALL_DIR/core/cpp"
     "$CXX_BIN" -O3 -std=c++20 -Wall -Wextra -o pasadhi-kernel pasadhi_kernel.cpp
