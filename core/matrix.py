@@ -99,3 +99,27 @@ def timed(fn, repeats: int = 3):
 def random_pair(size: int, seed: int = 7):
     rng = np.random.default_rng(seed)
     return rng.standard_normal((size, size), dtype=np.float32), rng.standard_normal((size, size), dtype=np.float32)
+
+
+def native_kernel_gemm(size: int = 128, mode: str = 'gemm-f32', block: int = 64) -> dict:
+    """Run the isolated C++20 tiled matrix kernel when built, or fall back to NumPy."""
+    try:
+        from pasadhi.app import core_runtime
+        return core_runtime.run_kernel_gemm(size=size, mode=mode, block=block)
+    except Exception:
+        a, b = random_pair(size)
+        if mode == 'gemm-int8':
+            qa, qb = Quantised.from_float(a, axis=1), Quantised.from_float(b, axis=0)
+            elapsed, out = timed(lambda: gemm_int8(qa, qb, block=block), repeats=1)
+        else:
+            elapsed, out = timed(lambda: gemm_blocked(a, b, block=block), repeats=1)
+        return {
+            'schema': 'pasadhi.kernel.gemm.v1',
+            'language': 'python-numpy-fallback',
+            'mode': mode,
+            'size': size,
+            'block': block,
+            'elapsed_ms': round(elapsed * 1000.0, 3),
+            'gflops': round(gflops(size, elapsed), 6),
+            'checksum': float(out.sum()),
+        }

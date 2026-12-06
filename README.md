@@ -10,14 +10,14 @@ compute surface — matrix-first, process-layered, and honest about what each ge
 > Status: **M0 prototype.** Kernel and pipeline benchmarks run on one host; the app
 > runs on Windows and from source elsewhere. The PQC coordinator can schedule the fixed CPU job across opted-in workers.
 
-## PASADHI Work v0.2.25 · Latest release
+## PASADHI Work v1.0.0 · Polyglot Major Architecture (gBrnach)
 
-[Download the latest release](https://github.com/camponggogo/pasadhi/releases/latest) · [Platform download table](#quick-start)
+[Architecture & Paper Map](docs/ARCHITECTURE-v1.0.md) · [Download latest published release](https://github.com/camponggogo/pasadhi/releases/latest) · [Platform download table](#quick-start)
 
-- **Private encrypted chat memory (VPS).** Opt-in per-workspace chat memory (`private-chat-memory/*.psdi`) encrypted with ML-KEM-768, HKDF-SHA-256 and AES-256-GCM. Stores up to 32 recent exchanges per workspace and recalls up to 3 excerpts via local character-trigram vectors, using RAM-only IPC to the offline VPS container with file tools disabled and a one-click workspace clear control. Off by default and isolated from Worker jobs.
-- **Expanded VPS model catalog.** Adds DeepSeek R1 (`1.5b`, `8b`), Llama 3.2 (`3b`), Phi-4 Mini (`3.8b`), Mistral (`7b`), `gpt-oss:20b` and OpenThai (`openthai-1.5-7b`) alongside Qwen3 and Gemma 3.
-- **HDD and PSDI.** Windows can reserve disk space in a fixed VHDX. The directory snapshot prototype encrypts names and contents, writes `.psdi` by default while still reading legacy `.psdx` archives, and restores to a new directory.
-- **Worker groups, updates, and PQC envelope.** Discover configured PQC groups, inspect online workers and their coordinator, verify GitHub release digests for updates, and optionally wrap Client–Coordinator and Coordinator–Worker payloads with ML-KEM-768 and AES-256-GCM over hybrid mTLS.
+- **Rust resource core (`core/rust` -> `pasadhi-core`).** Adopted from [Programming Language Benchmark v1.0](paper/PASADHI-Programming-Language-Benchmark-v1.0.pdf) (lowest peak RAM 5.02 MiB, 56.84 MiB queue vs 118.81 MiB Go, lowest client CPU 15.6 ms) and [Solution Paper v1.1](paper/SOLUTION.md) for resource budgeting with impact weights, bounded-queue L3 scheduling, worker compute delegation, and loopback AI dispatch telemetry ([Fireworks White Paper v1.1](paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md)).
+- **Tuned Go Coordinator, PQC transport & PSDI vault (`transport/pqc` -> `pasadhi-pqc`).** Retains Go for lowest request p95 (673 ms) and native `X25519MLKEM768` / `ML-KEM-768` cryptography ([PSDI White Paper v1.2](paper/PSDI-White-Paper-v1.2.pdf)), tuned with `GOGC=50` (−23.6% queue RAM) and optional delegation of worker compute to `pasadhi-core`.
+- **C++20 isolated native matrix kernel (`core/cpp` -> `pasadhi-kernel`).** Cache-blocked `f32` and `int8` GEMM with deterministic self-test verification ([Solution Paper v1.1](paper/SOLUTION.md), [Docker Fleet Benchmark](output/pdf/PASADHI-docker-fleet-benchmark.pdf)) and NumPy fallback in `core/matrix.py`.
+- **Python Work host & v1.0.0 UI refresh (`app/`).** Deepened royal-violet and high-contrast light palette (`app/work_ui/work.css`, `web/landing.css`), private encrypted VPS chat memory (`.psdi` RAM-only), and expanded 10-model VPS catalog.
 
 ## PASADHI Work
 
@@ -40,10 +40,15 @@ English UI previews of the chat workspace. The published v0.2.24 app uses the Th
 
 ## White Papers
 
-| Paper | Version | Formats |
-|---|---|---|
-| PSDI: An Encrypted Directory Snapshot Format | 1.2 | [PDF](paper/PSDI-White-Paper-v1.2.pdf) · [Markdown](paper/PSDI-White-Paper-v1.2.md) |
-| Fireworks Full White Paper | 1.1 | [Markdown](paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md) |
+| Paper | Version | Role in v1.0.0 | Formats |
+|---|---|---|---|
+| Selecting a Language for PASADHI (Programming Language Benchmark) | 1.0 | Rust core/worker, Go PQC (`GOGC=50`), C++20 kernel, Python UI host | [PDF](paper/PASADHI-Programming-Language-Benchmark-v1.0.pdf) · [Markdown](paper/PASADHI-Programming-Language-Benchmark-v1.0.md) · [Reproduction ZIP](paper/PASADHI-Language-Benchmark-Reproduction-v1.0.zip) |
+| PSDI: An Encrypted Directory Snapshot Format | 1.2 | `.psdi` encrypted snapshots & RAM-only private chat memory | [PDF](paper/PSDI-White-Paper-v1.2.pdf) · [Markdown](paper/PSDI-White-Paper-v1.2.md) |
+| PASADHI Solution Paper & Full Architecture Paper | 1.1 | L1–L5 Multi-Layer Process, bounded queues, local inner loop, impact pricing | [Solution MD](paper/SOLUTION.md) · [Full Paper MD](paper/SOLUTION_FULL.md) |
+| PASADHI Docker Fleet Benchmark | 1.0 | Multi-coordinator/worker GEMM verification | [PDF](output/pdf/PASADHI-docker-fleet-benchmark.pdf) |
+| Fireworks Full White Paper | 1.1 | Useful-completion telemetry, explicit p50/p95/error separation | [Markdown](paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md) |
+
+See [docs/ARCHITECTURE-v1.0.md](docs/ARCHITECTURE-v1.0.md) for the full code-to-paper traceability map.
 
 ## From idle machines to evidence
 

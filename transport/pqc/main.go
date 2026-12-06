@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"time"
@@ -378,6 +379,11 @@ func gateway(mode string, cfg config) error {
 }
 
 func main() {
+	// Apply tuned GC target from PASADHI Language Benchmark v1.0 (GOGC=50 cuts
+	// steady-state Go queue peak working set by ~23.6% while preserving p95).
+	if os.Getenv("GOGC") == "" {
+		debug.SetGCPercent(50)
+	}
 	mode := flag.String("role", "", "worker, coordinator, or client")
 	path := flag.String("config", "", "path to JSON configuration")
 	flag.Parse()

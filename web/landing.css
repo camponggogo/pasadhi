@@ -1,21 +1,21 @@
 html:has(body.landing) {
   color-scheme: light;
-  background: #eeedf3;
+  background: #e4e0ef;
 }
 
 .landing {
-  --brand: #5b418a;
-  --brand-dark: #50357c;
-  --ink: #27263a;
-  --muted: #656477;
-  --line: #e7e5ee;
-  --bg: #f3f2f7;
-  --paper: #f8f7fb;
+  --brand: #492d7c;
+  --brand-dark: #3b2269;
+  --ink: #1b182e;
+  --muted: #504c68;
+  --line: #d4cde4;
+  --bg: #eae6f4;
+  --paper: #f3f0fa;
   --panel: #fff;
-  --shadow-sm: 0 12px 32px #52436e10, 0 2px 5px #3a314908;
+  --shadow-sm: 0 12px 32px #3b27601c, 0 2px 6px #281b4212;
   position: relative;
   isolation: isolate;
-  background: linear-gradient(165deg, #f9f8fc, #f0eff5 76%);
+  background: linear-gradient(165deg, #f3f0fa, #e4e0ef 76%);
 }
 
 .landing-backdrop {
@@ -44,12 +44,12 @@ html:has(body.landing) {
 }
 
 .landing-glow {
-  background: radial-gradient(ellipse at 78% 27%, #dbcbf5a8, transparent 35%),
-    radial-gradient(ellipse at 24% 58%, #ede7f9aa, transparent 43%);
+  background: radial-gradient(ellipse at 78% 27%, #ccb7f0bd, transparent 35%),
+    radial-gradient(ellipse at 24% 58%, #e2d7f6bb, transparent 43%);
 }
 
 .landing-signal {
-  background: radial-gradient(ellipse at 65% 36%, #c8b8e64d, transparent 31%);
+  background: radial-gradient(ellipse at 65% 36%, #b8a0e359, transparent 31%);
 }
 
 html[data-motion="on"] .landing-glow {
@@ -82,10 +82,10 @@ html[data-motion="on"] .landing-signal {
   max-width: 100%;
   padding: .42rem .82rem;
   margin-bottom: 1.25rem;
-  border: 1px solid #dfd5ec;
+  border: 1px solid #cbbbe6;
   border-radius: 2rem;
-  background: #fbf9fff0;
-  color: #533a82;
+  background: #f5f0fff2;
+  color: #422773;
   font-size: .875rem;
   text-decoration: none;
 }

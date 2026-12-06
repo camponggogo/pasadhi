@@ -169,3 +169,13 @@ pasadhi-pqc -vault unpack -key C:/private/pasadhi-vault.private -input C:/worksp
 ทั้งดัชนีและข้อความอยู่ในไฟล์ .psdi ภายในโปรไฟล์ระบบปฏิบัติการของผู้ใช้ เข้ารหัสด้วย ML-KEM-768, HKDF-SHA-256 และ AES-256-GCM การค้นคืนและการส่งไปยังคอนเทนเนอร์ VPS ที่ปิดเครือข่ายใช้หน่วยความจำของโปรเซส กุญแจอยู่ในโปรไฟล์เดียวกัน จึงอาศัยการควบคุมสิทธิ์ของระบบปฏิบัติการและความปลอดภัยของเครื่อง ปุ่ม **ล้างหน่วยความจำ Workspace** แทนที่ข้อมูลปัจจุบันด้วยคลังเปล่าที่เข้ารหัส ผลไม่ได้ครอบคลุมสำเนาสำรองหรือ snapshot ของระบบไฟล์
 
 แค็ตตาล็อก VPS รุ่นนี้เพิ่ม DeepSeek R1, Llama, Phi, Mistral, gpt-oss และ OpenThai นอกเหนือจาก Qwen และ Gemma ไฟล์โมเดลมาจากผู้เผยแพร่และดาวน์โหลดเมื่อติดตั้ง การรันโมเดลใช้ Docker/Ollama บนเครื่อง แค็ตตาล็อกนี้มาพร้อมแอปและไม่โหลดรายการจากผู้ให้บริการอัตโนมัติ โมเดลขนาดใหญ่ต้องใช้ RAM ตามสเปกของผู้เผยแพร่
+
+
+## สถาปัตยกรรมหลายภาษาตามหลักฐานงานวิจัย (v1.0.0)
+
+PASADHI v1.0.0 ปรับโครงสร้างเป็นสถาปัตยกรรมหลายภาษาโดยเลือกภาษาที่ทำงานได้ดีที่สุดในแต่ละหน้าที่ตามผลวัดในเอกสารวิจัยของโครงการ ([แผนผังสถาปัตยกรรมและงานวิจัยอ้างอิง](ARCHITECTURE-v1.0.md)):
+
+- **Core จัดการทรัพยากร, คิวแบบจำกัดขนาด และ Worker Compute (`core/rust` -> `pasadhi-core`):** พัฒนาด้วย **Rust** (stdlib ล้วน ไม่มี dependency ภายนอก) ตามผล [Programming Language Benchmark v1.0](../paper/PASADHI-Programming-Language-Benchmark-v1.0.pdf) (ใช้ RAM ต่ำสุด 5.02 MiB, คิว 56.84 MiB เทียบ Go 118.81 MiB) และ [Solution Paper v1.1](../paper/SOLUTION.md) (คิวแบบ back-pressure และน้ำหนักผลกระทบ CPU 98% / GPU 42.2%)
+- **Coordinator, PQC Transport และคลัง `.psdi` (`transport/pqc` -> `pasadhi-pqc`):** ใช้ **Go** ปรับจูน `GOGC=50` (ลด Peak RAM ลง 23.6% คงค่า p95 ต่ำสุด 673 ms และรองรับ `X25519MLKEM768` / `ML-KEM-768` ตาม [PSDI White Paper v1.2](../paper/PSDI-White-Paper-v1.2.pdf)) พร้อมส่งต่องานคำนวณให้ Rust core ได้เมื่อติดตั้งไบนารี
+- **Native Matrix Kernel (`core/cpp` -> `pasadhi-kernel`):** พัฒนาด้วย **C++20** สำหรับงานคูณเมทริกซ์แบบแบ่งบล็อก `f32`/`int8` พร้อม self-test ตาม [Solution Paper v1.1](../paper/SOLUTION.md) และ [Docker Fleet Benchmark](../output/pdf/PASADHI-docker-fleet-benchmark.pdf)
+- **แอปเดสก์ท็อป Work, VPS และการรายงานผล (`app/`):** คง **Python + WebView2** สำหรับเชื่อม UI/VPS/เสียง/สื่อ และยึดหลักแยกอัตราสำเร็จจริงออกจากข้อผิดพลาดและ p95 ตาม [Fireworks Full White Paper v1.1](../paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md) พร้อมปรับโทนสี UI ให้เข้มและคมชัดขึ้นรับการปรับ Major Version 1.0.0

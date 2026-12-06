@@ -17,7 +17,7 @@ import time
 from urllib.parse import urlsplit
 import webbrowser
 
-from pasadhi.app import DESKTOP_VERSION, budget, identity, probe, shared_ai, work_agent, work_fleet, work_media, work_memory, work_presets, work_storage, work_update, work_vps
+from pasadhi.app import DESKTOP_VERSION, budget, core_runtime, identity, probe, shared_ai, work_agent, work_fleet, work_media, work_memory, work_presets, work_storage, work_update, work_vps
 
 
 ASSETS = Path(__file__).with_name('work_ui')
@@ -94,8 +94,15 @@ class Workspace:
         limits = budget.limits(share, info['threads'] or 1, info['ram_gib'], 0, 0, info['gpu_memory_gib'])
         storage = work_storage.storage_status(self.config.parent, share)
         disk = min(storage['reserved_bytes'], storage['requested_bytes']) if not share.paused else 0
+        core_budget = core_runtime.evaluate_budget(
+            share.cpu_pct, share.ram_pct, share.gpu_pct,
+            info['threads'] or 1, info['ram_gib'],
+            has_gpu=bool(info['gpu_memory_gib']), paused=share.paused,
+        )
         return {'offered': {'cpu_cores': limits['cpu_cores'], 'ram_gib': limits['ram_gb'],
-                            'gpu_vram_gib': limits['vram_gb'], 'disk_gib': round(disk / 1024**3, 2)}}
+                            'gpu_vram_gib': limits['vram_gb'], 'disk_gib': round(disk / 1024**3, 2),
+                            'impact_weight': core_budget['impact_weight']},
+                'runtime': core_runtime.runtime_summary()}
 
     def directory_vault(self, kind, data):
         folder = self.config.parent / 'vault-keys'

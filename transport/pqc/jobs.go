@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -10,8 +11,10 @@ import (
 	"math"
 	"net/http"
 	"os"
+	"os/exec"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -115,25 +118,49 @@ func computeWorker(local string, enabled func() bool) http.Handler {
 			http.Error(w, "worker sharing unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		var sum int64
-		for i := part.Start; i <= part.End; i++ {
-			if r.Context().Err() != nil {
-				return
-			}
-			prime := true
-			for factor := 2; factor*factor <= i; factor++ {
-				if i%factor == 0 {
-					prime = false
-					break
-				}
-			}
-			if prime {
-				sum += int64(i)
-			}
+		sum, ok := computePrimeRange(r.Context(), part.Start, part.End)
+		if !ok {
+			return
 		}
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(primeResult{sum})
 	})
+}
+
+// computePrimeRange delegates worker compute to the Rust pasadhi-core engine
+// when PASADHI_CORE_BINARY is configured (Language Benchmark v1.0: lowest peak
+// RAM and CPU time), falling back cleanly to in-process Go computation.
+func computePrimeRange(ctx context.Context, start, end int) (int64, bool) {
+	if coreBin := os.Getenv("PASADHI_CORE_BINARY"); coreBin != "" {
+		if info, err := os.Lstat(coreBin); err == nil && info.Mode().IsRegular() {
+			cmd := exec.CommandContext(ctx, coreBin, "prime-range", strconv.Itoa(start), strconv.Itoa(end))
+			var out bytes.Buffer
+			cmd.Stdout = &out
+			if err := cmd.Run(); err == nil && out.Len() <= 256 {
+				var res primeResult
+				if json.Unmarshal(bytes.TrimSpace(out.Bytes()), &res) == nil && res.Sum >= 0 {
+					return res.Sum, true
+				}
+			}
+		}
+	}
+	var sum int64
+	for i := start; i <= end; i++ {
+		if ctx.Err() != nil {
+			return 0, false
+		}
+		prime := true
+		for factor := 2; factor*factor <= i; factor++ {
+			if i%factor == 0 {
+				prime = false
+				break
+			}
+		}
+		if prime {
+			sum += int64(i)
+		}
+	}
+	return sum, true
 }
 
 type jobReport struct {

@@ -38,6 +38,32 @@ jobs:
           path: pqc-bin/*
           if-no-files-found: error
 
+  native-engines:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test and build Rust resource core (pasadhi-core)
+        working-directory: core/rust
+        run: |
+          cargo test --locked || cargo test
+          cargo build --release
+          ./target/release/pasadhi-core version
+          ./target/release/pasadhi-core prime-range 2 10000
+      - name: Build and self-test C++20 matrix kernel (pasadhi-kernel)
+        working-directory: core/cpp
+        run: |
+          c++ -O3 -std=c++20 -Wall -Wextra -o pasadhi-kernel pasadhi_kernel.cpp
+          ./pasadhi-kernel version
+          ./pasadhi-kernel self-test
+          ./pasadhi-kernel gemm-f32 128 64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PASADHI-native-linux
+          path: |
+            core/rust/target/release/pasadhi-core
+            core/cpp/pasadhi-kernel
+          if-no-files-found: error
+
   desktop:
     needs: pqc
     name: ${{ matrix.os }}

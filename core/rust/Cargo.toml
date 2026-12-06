@@ -1,0 +1,13 @@
+[package]
+name = "pasadhi-core"
+version = "1.0.0"
+edition = "2021"
+description = "PASADHI v1.0.0 memory-bounded Rust core for resource budgeting, bounded-queue scheduling, compute workers, and loopback AI dispatch"
+license = "MIT"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

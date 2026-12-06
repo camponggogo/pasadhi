@@ -20,11 +20,11 @@ BEGIN = '<!-- PASADHI DOWNLOADS START -->'
 END = '<!-- PASADHI DOWNLOADS END -->'
 QUICK_BEGIN = '<!-- PASADHI QUICK START START -->'
 QUICK_END = '<!-- PASADHI QUICK START END -->'
-VERSION = re.compile(r'0\.2\.(?:0|[1-9]\d*)')
-NAME = re.compile(r'PASADHI(?:-(Desktop|Worker))?-(0\.2\.(?:0|[1-9]\d*))'
+VERSION = re.compile(r'(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)')
+NAME = re.compile(r'PASADHI(?:-(Desktop|Worker))?-((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))'
                   r'(?:-(windows(?:-x64)?|linux(?:-source|-x64)?|macos(?:-source|-arm64|-x64)?|android-termux|android(?:-debug)?|source|PQC))?'
                   r'(\.tar\.gz|\.zip|\.exe|\.apk)', re.I)
-WINDOWS_DIR = re.compile(r'PASADHI-(0\.2\.(?:0|[1-9]\d*))-windows-x64')
+WINDOWS_DIR = re.compile(r'PASADHI-((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))-windows-x64')
 PLATFORMS = ('windows', 'linux', 'macos', 'android', 'pqc', 'source')
 LABELS = ('Windows', 'Linux', 'macOS', 'Android', 'PQC', 'Source')
 FORBIDDEN = re.compile(r'(^|/)(\.env(?:$|\.)|HOTMAIL/|id_(?:rsa|ed25519)(?:$|\.)|[^/]+\.(?:key|p12|pfx)$)', re.I)
