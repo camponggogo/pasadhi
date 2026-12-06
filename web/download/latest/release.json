@@ -20,6 +20,16 @@
     "versioned_file": "PASADHI-1.1.1-PQC.zip"
   },
   {
+    "file": "PASADHI-android-debug.apk",
+    "platform": "android",
+    "version": "1.1.1",
+    "label": "APK",
+    "alias": "PASADHI-android-debug.apk",
+    "bytes": 1638579,
+    "sha256": "056371a187f482509926886d1392b49358ebe988e42f8dc4592c70999a9e462e",
+    "versioned_file": "PASADHI-1.1.1-android-debug.apk"
+  },
+  {
     "file": "PASADHI-android-termux.zip",
     "platform": "android",
     "version": "1.1.1",
@@ -48,6 +58,26 @@
     "bytes": 14534025,
     "sha256": "68f7845b48dd53411c7b5c7323320b1d809d6aaa8151007c296accb8dc324858",
     "versioned_file": "PASADHI-Desktop-1.1.1-linux-source.tar.gz"
+  },
+  {
+    "file": "PASADHI-linux-x64.tar.gz",
+    "platform": "linux",
+    "version": "1.1.1",
+    "label": "tar.gz",
+    "alias": "PASADHI-linux-x64.tar.gz",
+    "bytes": 93115189,
+    "sha256": "65724d733c84ba2cad83965dfbe04a8602719640eb63b5973a95b4cc478033f8",
+    "versioned_file": "PASADHI-Desktop-1.1.1-linux-x64.tar.gz"
+  },
+  {
+    "file": "PASADHI-macos-arm64.tar.gz",
+    "platform": "macos",
+    "version": "1.1.1",
+    "label": "tar.gz",
+    "alias": "PASADHI-macos-arm64.tar.gz",
+    "bytes": 38232369,
+    "sha256": "19b5d769ec2c5beb0697db3865c6c6e38f4cc6e1402ce57a7fcc00286339cdda",
+    "versioned_file": "PASADHI-Desktop-1.1.1-macos-arm64.tar.gz"
   },
   {
     "file": "PASADHI-macos.tar.gz",

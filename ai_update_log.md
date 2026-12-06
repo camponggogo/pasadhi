@@ -15,8 +15,10 @@
 - **ผลของการแก้ไข:**
   - `prepare_website_release.py --check`: `Verified 26 download versions, download tables and latest v1.1.1.`
   - `pytest`: **22 passed** · Rust: **5 passed** · C++20: **0 error** · Go PQC: **ok (6 OS/arch)**
+  - รวมไฟล์บิลด์ native ครบทุก OS จาก CI run `47629319973` + Windows x64 local build (ครบ **11 assets** บน GitHub Release `v1.1.1`: Windows x64 ZIP, Linux x64 native tar.gz + source, macOS arm64 native `.app` tar.gz + source, Android debug APK + Termux ZIP, PQC ZIP/tar.gz, `SHA256SUMS.txt`, `release.json`) และแก้ `windows-latest` C++ flag ใน `.github/workflows/release.yml` (`g++` / `-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH`)
 - **ค้าง/ต่อไป:**
-  - รอ GitHub Actions workflow `build` บน tag `v1.1.1` เสร็จสิ้น (~6–8 นาที) เพื่อแนบ native Linux x64, native macOS arm64 `.app` และ Android debug APK บน GitHub Release `v1.1.1` โดยอัตโนมัติ
+  - อัปโหลด `web/payment/` ขึ้น `campong.co.th/project/pasadhi/payment/` หลังใส่เลขบัญชี/พร้อมเพย์จริงใน `payment-config.js`
+  - พิจารณาสมัคร SignPath Foundation (ฟรีสำหรับ MIT Open Source) เพื่อเซ็นชื่อ Authenticode ให้ `pasadhi-work.exe` ในรุ่นถัดไป
 
 ---
 

@@ -113,8 +113,8 @@ jobs:
         run: |
           Push-Location core/rust; cargo build --release; Pop-Location
           Push-Location core/cpp
-          if (Get-Command clang++ -ErrorAction SilentlyContinue) { clang++ -O3 -std=c++20 -Wall -Wextra -o pasadhi-kernel.exe pasadhi_kernel.cpp }
-          elseif (Get-Command g++ -ErrorAction SilentlyContinue) { g++ -O3 -std=c++20 -Wall -Wextra -o pasadhi-kernel.exe pasadhi_kernel.cpp }
+          if (Get-Command g++ -ErrorAction SilentlyContinue) { g++ -O3 -std=c++20 -Wall -Wextra -o pasadhi-kernel.exe pasadhi_kernel.cpp }
+          elseif (Get-Command clang++ -ErrorAction SilentlyContinue) { clang++ -O3 -std=c++20 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -Wall -Wextra -o pasadhi-kernel.exe pasadhi_kernel.cpp }
           if (Test-Path pasadhi-kernel.exe) { ./pasadhi-kernel.exe self-test }
           Pop-Location
       - name: Build native desktop app
