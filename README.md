@@ -67,14 +67,14 @@ See [docs/HYBRID-NUMBER-SYSTEM-v1.1.md](docs/HYBRID-NUMBER-SYSTEM-v1.1.md) and [
 
 [คู่มือ PASADHI Desktop](docs/DESKTOP.th.md) · [คู่มือ Worker, Coordinator และ PQC](docs/PQC-TRANSPORT.th.md)
 
-### Published UI snapshots (`v0.2.24` baseline)
+### PASADHI Work v1.1.0 snapshots
 
-English UI previews of the chat workspace (the published app uses the Thai UI; `v1.1.0` snapshots will replace these upon publishing the `v1.1.0` binary release).
+Verified v1.1.0 UI snapshots with the deepened Royal-Violet theme (`#492d7c`), Private Encrypted Chat Memory toggle, and Workspace Clear control. The native Windows build uses the Thai UI; English desktop and mobile previews are shown alongside.
 
-<a href="web/assets/pasadhi-work-v0.2.24-english-preview.png"><img src="web/assets/pasadhi-work-v0.2.24-english-preview.png" width="550" alt="English desktop UI preview, 1024 by 780 pixels"></a>
-<a href="web/assets/pasadhi-work-v0.2.24-mobile-english-preview.png"><img src="web/assets/pasadhi-work-v0.2.24-mobile-english-preview.png" width="210" alt="English mobile viewport preview, 390 by 844 pixels"></a>
+<a href="web/assets/pasadhi-work-v1.1.0-english-preview.png"><img src="web/assets/pasadhi-work-v1.1.0-english-preview.png" width="550" alt="PASADHI Work v1.1.0 English desktop UI preview, 1024 by 780 pixels"></a>
+<a href="web/assets/pasadhi-work-v1.1.0-mobile-english-preview.png"><img src="web/assets/pasadhi-work-v1.1.0-mobile-english-preview.png" width="210" alt="PASADHI Work v1.1.0 English mobile viewport preview, 390 by 844 pixels"></a>
 
-[Original Thai Windows snapshot (1024 × 780)](web/assets/pasadhi-work-v0.2.24-windows.png)
+[Original Thai Windows v1.1.0 snapshot (1024 × 780)](web/assets/pasadhi-work-v1.1.0-windows.png)
 
 ---
 
@@ -215,34 +215,22 @@ labelled Thai/English quality set. A physical fleet trial remains a separate gat
 
 ### Versioned research trail
 
-Application builds and research papers have separate version sequences. The
-Fireworks paper advances from v1.0 to **v1.1**, retaining both.
-The older solution paper's v1.1 belongs to its own document series.
+Application releases and research white papers advance on explicit versioned trails, retaining earlier baselines for reproducibility. See the full [White Papers](#white-papers) table above and [docs/RESEARCH-RELEASES.md](docs/RESEARCH-RELEASES.md).
 
-| Fireworks paper | Evidence scope | Read |
-|---|---|---|
-| **v1.1 — latest** | 37 run/phase IDs, 11,221 unique requests; 11 pages, 12 figures, 12 tables | [PDF](output/pdf/PASADHI-Fireworks-Full-White-Paper-v1.1.pdf) · [Word](output/documents/PASADHI-Fireworks-Full-White-Paper-v1.1.docx) · [Markdown](paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md) |
-| v1.0 — retained baseline | 15 runs, 120 unique requests; deployment comparison, local validation and simulation | [PDF](output/pdf/PASADHI-Fireworks-Full-White-Paper-v1.0.pdf) · [Word](output/documents/PASADHI-Fireworks-Full-White-Paper-v1.0.docx) |
+| Document series | Latest version | Evidence scope | Read |
+|---|---|---|---|
+| **PASADHI Platform White Paper** | **v1.1.0** | Hybrid Number-System Core (Sexagesimal `60^4` L3, Trit POPCNT/LUT-5 L4, Binary PQC, Thai LLM VPS) | [PDF](paper/PASADHI-v1.1-White-Paper.pdf) · [Markdown](paper/PASADHI-v1.1-White-Paper.md) |
+| **Programming Language Benchmark** | **v1.0** | 6-language Windows orchestration + `GOGC=50` queue memory benchmark | [PDF](paper/PASADHI-Programming-Language-Benchmark-v1.0.pdf) · [Markdown](paper/PASADHI-Programming-Language-Benchmark-v1.0.md) · [ZIP](paper/PASADHI-Language-Benchmark-Reproduction-v1.0.zip) |
+| **PSDI Encrypted Format** | **v1.2** | `.psdi` (`ML-KEM-768 + HKDF-SHA-256 + AES-256-GCM`) snapshots & RAM-only memory vault | [PDF](paper/PSDI-White-Paper-v1.2.pdf) · [Markdown](paper/PSDI-White-Paper-v1.2.md) |
+| **Fireworks Serverless Audit** | **v1.1** | 37 run/phase IDs, 11,221 unique requests; 11 pages, 12 figures, 12 tables (v1.0 baseline retained) | [PDF](output/pdf/PASADHI-Fireworks-Full-White-Paper-v1.1.pdf) · [Markdown](paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md) |
 
-[Version notes](docs/RESEARCH-RELEASES.md). The papers describe the supplied
-records, methods, limitations and next experiments; their conclusions are bounded
-by those records. Raw run exports and development tooling remain in the local
-research workspace for this documentation update.
+### A day in the pool (`v1.1.0`)
 
-### A day in the pool
+Starting from the first multi-worker loopback queue introduced in `v0.2.21` and upgraded through `v1.0.0` → **`v1.1.0`**, the team can inspect which machines are online, see CPU/RAM/VRAM/disk shares and exact Fixed-Point Sexagesimal (`60^4`) impact ticks, and submit work to a Coordinator over fresh **TLS 1.3 `X25519MLKEM768`** with optional per-hop **ML-KEM-768 + AES-256-GCM** envelopes.
 
-In **v0.2.21**, the team can see which machines are online, how much CPU, RAM and
-VRAM each offers, and which Coordinator accepts work. The first background job
-sums prime numbers up to 100,000. The Coordinator divides the range in
-proportion to offered CPU, and a Worker can pause sharing from its own machine.
-On a Windows loopback test, two sharing Workers computed the correct result
-for 10,000 (5,736,396), while a third Worker with sharing paused was excluded.
-
-Local Ollama chat follows its own path. Work can install an allowlisted model
-in the machine's Docker VPS and select it for offline inference. The Install
-and Activate flow was tested with a simulated Docker backend. A live Docker
-download, distributed model inference and physical-fleet performance remain
-separate validation steps.
+- **Compute delegation:** The tuned Go Coordinator (`GOGC=50`) schedules jobs across opted-in Workers while respecting per-machine pause/quota toggles; Workers can delegate prime-range compute directly to the **Rust `pasadhi-core` v1.1.0** engine (`sum_primes(2..10,000) = 5,736,396`, zero-drift Sexagesimal splitting across up to 60 workers).
+- **Native L4 kernels:** Local matrix jobs run on **C++20 `pasadhi-kernel` v1.1.0** supporting cache-blocked `f32`/`int8` GEMM plus **Trit `LUT-5`** (5× less RAM for legacy SSE2 PCs) and **Trit `POPCNT`** (119.7 GOPS on AVX2).
+- **Offline Thai & global AI chat:** Work installs any of 20 allowlisted models (including **OpenThaiGPT, Typhoon, Pathumma, ThaiLLM, and THaLLE**) inside a `--network none` Docker/Ollama VPS and optionally remembers up to 32 exchanges per workspace in an encrypted `.psdi` vault searched via **Rust 512-trit POPCNT** over RAM-only pipes with workspace file tools disabled.
 
 The research brings that scenario down to testable questions. Does the compute
 kernel return the right result? Does adding workers improve completion time?
@@ -289,18 +277,9 @@ the half that matters for compute: **the kernel, the pipeline and the scheduler*
 3. **Old hardware is the target, not the excuse.** Haswell-era AVX2, 2–8 GB of usable RAM per box, SATA disks.
    The design budgets for it: int8 before fp32, blocking before threads, streaming before caching.
 
-## Historical papers & pitch presentation
+## Pitch presentation
 
-| Paper | What is inside | Download |
-|---|---|---|
-| **Solution paper** v1.1 · 8 pages | the problem in queueing terms, the three ceilings, the architecture, the four-move install, results, price model, threats to validity | [PASADHI-solution.pdf](https://campong.online/projects/pasadhi/download/PASADHI-solution.pdf) |
-| **Full paper** · 29 pages · 46 figures | every experiment with its figure and its source file: gateway, ports, queueing, prefix cache, router, experts, fleet, sharding, growth laws, CPU sweep, kernels, GPU fleet, heterogeneous fleet, orbit link budgets, cost, token economy | [PASADHI-full-paper.pdf](https://campong.online/projects/pasadhi/download/PASADHI-full-paper.pdf) |
-
-Both are rebuilt by `python scripts/build_paper_pdf.py` (in the parent workspace); every figure in the full
-paper sits on a white background. The landing page with the same downloads:
-[campong.online/projects/pasadhi](https://campong.online/projects/pasadhi/).
-
-[Web presentation](https://campong.online/projects/pasadhi/pitch/) · [PowerPoint](web/download/PASADHI-pitch-2026.pptx) · [Funding assumptions](web/pitch/funding-plan.md).
+[Web presentation](https://campong.online/projects/pasadhi/pitch/) · [PowerPoint](web/download/PASADHI-pitch-2026.pptx) · [Funding assumptions](web/pitch/funding-plan.md) · [Landing page](https://campong.online/projects/pasadhi/).
 
 14 investor slides plus 10 research and financial appendix slides. Proposed $750,000 raise for a 24-month cash runway, with initial product and pilot gates in five months. Customer and revenue targets are hypotheses.
 

@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-12-06 12:14 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** อัปเดตภาพ Snapshot จริงของ `v1.1.0` (1024 × 780 และ 390 × 844), ปรับส่วน `A day in the pool` และตาราง Paper List ใน `README.md` และหน้า Landing (`web/index.html`, `web/th/index.html`) ให้เป็น `v1.1.0` ทั้งหมด
+- **วิธีแก้ไข:**
+  - จับภาพ WebView2 จริงของ PASADHI Work `v1.1.0` ครบ 3 มุมมอง (`pasadhi-work-v1.1.0-windows.png`, `pasadhi-work-v1.1.0-english-preview.png`, `pasadhi-work-v1.1.0-mobile-english-preview.png`) แสดงเวอร์ชัน `v1.1.0`, โทนสี Royal-Violet เข้มขึ้น, ตัวเลือกความจำเข้ารหัส (VPS) และปุ่มล้างหน่วยความจำ Workspace
+  - อัปเดต `README.md` ให้ส่วน `PASADHI Work v1.1.0 snapshots`, `A day in the pool (v1.1.0)` และตาราง `Versioned research trail` / `White Papers` สอดคล้องกันทั้งไฟล์ (ลบตาราง paper ซ้ำซ้อนเดิมออก)
+  - อัปเดตภาพ snapshot และลิงก์ White Papers ใน `web/index.html` และ `web/th/index.html`
+- **วันเวลา:** 2026-12-06 12:14 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - ตรวจภาพ PNG ทั้ง 3 ไฟล์ด้วยตาแล้วคมชัด ไม่ล้นกรอบ (`scrollWidth == innerWidth`)
+  - รัน `python scripts/prepare_website_release.py --check` ผ่าน และ push ขึ้น `gBrnach` (และแจ้งให้ทราบว่าหน้าแรก GitHub ปัจจุบันแสดง branch `main` ซึ่งยังเป็น `v0.2.25` จนกว่าจะ merge `gBrnach` → `main`)
+
+---
+
 ## 2026-12-06 12:02 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** จัดเรียง `README.md` ฉบับอัปเกรด Major Version (`v1.0.0` → `v1.1.0`) โดยขึ้นคำอธิบายการเปลี่ยนแปลงหลักและประวัติ top-up เวอร์ชันใหม่ไว้ด้านบน คงตาราง Release/Downloads ครบ และย้าย Story เดิมไว้ด้านล่างสุด
 - **วิธีแก้ไข:**
