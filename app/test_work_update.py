@@ -67,7 +67,69 @@ def test_group_discovery_only_queries_configured_profiles(monkeypatch, tmp_path)
         return {'coordinator': 'coordinator:office', 'workers': [{'online': True}, {'online': False}]}
 
     monkeypatch.setattr(work_fleet, 'query', query)
-    assert work_fleet.discover(tmp_path) == [
+    result = work_fleet.discover(tmp_path, scan_lan=False)
+    assert result['groups'] == [
         {'id': 'default', 'online': None},
-        {'id': 'office', 'coordinator': 'coordinator:office', 'online': 1},
+        {'id': 'office', 'coordinator': 'coordinator:office', 'url': '', 'mode': 'pqc-mtls', 'online': 1},
     ]
+
+
+def test_windows_updater_accepts_standalone_exe_asset(monkeypatch):
+    tag = 'v1.1.2'
+    exe_name = 'pasadhi-work.exe'
+    valid = {
+        'name': exe_name,
+        'state': 'uploaded',
+        'digest': 'sha256:' + 'b' * 64,
+        'size': 50_000_000,
+        'browser_download_url': work_update.RELEASE + f'/download/{tag}/{exe_name}',
+    }
+    metadata = {'tag_name': tag, 'assets': [valid]}
+    monkeypatch.setattr(work_update, 'open_url', lambda _: BytesIO(json.dumps(metadata).encode()))
+    monkeypatch.setattr(work_update.platform, 'system', lambda: 'Windows')
+    monkeypatch.setattr(work_update.platform, 'machine', lambda: 'AMD64')
+    monkeypatch.delenv('ANDROID_ROOT', raising=False)
+    info = work_update.latest_release('1.1.1')
+    assert info['available'] is True
+    assert info['assets']['full']['name'] == 'pasadhi-work.exe'
+    assert info['assets']['full']['sha256'] == 'b' * 64
+
+
+def test_git_auto_update_and_restart_flow(monkeypatch, tmp_path):
+    repo = tmp_path / 'pasadhi'
+    (repo / '.git').mkdir(parents=True)
+    (repo / 'app').mkdir(parents=True)
+    (repo / 'pasadhi_run.py').write_text('print("ok")', encoding='utf-8')
+    (repo / 'app' / '__init__.py').write_text("DESKTOP_VERSION = '1.1.2'\n", encoding='utf-8')
+
+    updater = work_update.Updater(tmp_path, '1.1.1')
+    monkeypatch.setattr(work_update, 'git_install_root', lambda: repo)
+    monkeypatch.setattr(work_update, 'latest_release', lambda _: {
+        'version': '1.1.2', 'available': True, 'url': work_update.RELEASE + '/tag/v1.1.2', 'assets': {}
+    })
+    monkeypatch.setattr(work_update.shutil, 'which', lambda name: '/usr/bin/git' if name == 'git' else None)
+
+    calls = []
+
+    class FakeResult:
+        returncode = 0
+        stdout = ''
+        stderr = ''
+
+    def fake_run(cmd, **kwargs):
+        calls.append(cmd)
+        return FakeResult()
+
+    spawned = []
+    monkeypatch.setattr(work_update.subprocess, 'run', fake_run)
+    monkeypatch.setattr(work_update, '_spawn_restarted_git_app', lambda root: spawned.append(root) or True)
+
+    updater._git_fetch(repo, '1.1.2')
+    prog = updater.status()
+    assert prog['state'] == 'ready' and prog['can_install'] is True and prog['auto_apply'] is True
+
+    applied = updater.apply()
+    assert applied == {'restart': True, 'version': '1.1.2'}
+    assert len(calls) == 2
+    assert 'fetch' in calls[0] and 'checkout' in calls[1]
+    assert spawned == [repo]

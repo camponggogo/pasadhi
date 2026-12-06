@@ -7,6 +7,7 @@ import platform
 import re
 import shutil
 import subprocess
+import sys
 from tempfile import NamedTemporaryFile, mkdtemp
 from threading import Lock, Thread
 from time import monotonic
@@ -52,12 +53,72 @@ def platform_names(release):
     system = platform.system()
     arch = {'x86_64': 'x64', 'amd64': 'x64', 'aarch64': 'arm64', 'arm64': 'arm64'}.get(platform.machine().lower())
     if system == 'Windows':
-        return (f'PASADHI-{release}-windows-{arch}.zip',)
+        return (f'PASADHI-{release}-windows-{arch}.zip', 'pasadhi-work.exe')
     if system in {'Linux', 'Darwin'}:
         name = 'macos' if system == 'Darwin' else 'linux'
         return (f'PASADHI-Desktop-{release}-{name}-{arch}.tar.gz',
                 f'PASADHI-Desktop-{release}-{name}-source.tar.gz')
     return ()
+
+
+ALLOWED_GIT_ORIGINS = {
+    f'https://github.com/{REPO}',
+    f'https://github.com/{REPO}.git',
+    f'git@github.com:{REPO}',
+    f'git@github.com:{REPO}.git',
+}
+
+
+def git_install_root():
+    """Return the local PASADHI git checkout root if running from an official git install."""
+    if getattr(sys, 'frozen', False):
+        return None
+    root = Path(__file__).resolve().parents[1]
+    if not (root / '.git').exists() or not (root / 'pasadhi_run.py').is_file():
+        return None
+    git_exe = shutil.which('git')
+    if not git_exe:
+        return None
+    try:
+        res = subprocess.run(
+            [git_exe, '-C', str(root), 'remote', 'get-url', 'origin'],
+            capture_output=True, text=True, timeout=5,
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+        )
+        origin = res.stdout.strip().rstrip('/')
+        if res.returncode == 0 and origin in ALLOWED_GIT_ORIGINS:
+            return root
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None
+
+
+def _read_installed_version(root):
+    init_py = root / 'app' / '__init__.py'
+    if not init_py.is_file():
+        return None
+    match = re.search(r"DESKTOP_VERSION\s*=\s*['\"]([^'\"]+)['\"]", init_py.read_text(encoding='utf-8'))
+    return match.group(1) if match else None
+
+
+def _spawn_restarted_git_app(root):
+    forward = [arg for arg in sys.argv[1:] if arg in ('--browser', '--no-browser', '--android')]
+    cmd = [sys.executable, str(root / 'pasadhi_run.py'), 'gui', *forward]
+    kwargs = {'cwd': str(root)}
+    if platform.system() == 'Windows':
+        kwargs['creationflags'] = (
+            getattr(subprocess, 'DETACHED_PROCESS', 0)
+            | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0)
+            | getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+        )
+    else:
+        kwargs['start_new_session'] = True
+    process = subprocess.Popen(cmd, **kwargs)
+    try:
+        process.wait(timeout=0.9)
+    except subprocess.TimeoutExpired:
+        return True
+    raise ValueError('เปิดแอปรุ่นใหม่ไม่สำเร็จ แอปรุ่นปัจจุบันยังเปิดอยู่')
 
 
 def latest_release(current):
@@ -159,35 +220,92 @@ class Updater:
             if force or self.release is None or monotonic() - self.checked_at > 600:
                 self.release = latest_release(self.current)
                 self.checked_at = monotonic()
-            return self.release
+            result = dict(self.release)
+            result['git_available'] = git_install_root() is not None
+            return result
 
     def status(self):
         with self.lock:
             return self.progress.copy()
 
     def start(self, kind):
-        if kind not in ('full', 'patch'):
+        if kind not in ('auto', 'git', 'full', 'patch'):
             raise ValueError('เลือกชนิดการอัปเดต')
-        release = self.check()
-        asset = release['assets'].get(kind)
+        release = self.check(force=(kind in ('auto', 'git')))
+        repo_root = git_install_root()
+        resolved_kind = kind
+        if kind == 'auto':
+            if repo_root is not None:
+                resolved_kind = 'git'
+            elif release['assets'].get('full') is not None:
+                resolved_kind = 'full'
+            elif release['assets'].get('patch') is not None:
+                resolved_kind = 'patch'
+            else:
+                raise ValueError('GitHub ยังไม่มีแพ็กเกจอัปเดตที่รองรับสำหรับเครื่องนี้')
+        if resolved_kind == 'git':
+            if repo_root is None:
+                raise ValueError('ไม่พบโฟลเดอร์ติดตั้ง Git ของ PASADHI สำหรับการอัปเดตอัตโนมัติ')
+            with self.lock:
+                if self.progress['state'] == 'downloading':
+                    raise ValueError('กำลังอัปเดตอยู่ในขณะนี้')
+                self.ready = None
+                self.progress = {'state': 'downloading', 'kind': 'git', 'auto_apply': True}
+            Thread(target=self._git_fetch, args=(repo_root, release['version']), daemon=True).start()
+            return
+        asset = release['assets'].get(resolved_kind)
         if asset is None:
             raise ValueError('GitHub ยังไม่มีแพ็กเกจอัปเดตชนิดนี้สำหรับเครื่อง')
         with self.lock:
             if self.progress['state'] == 'downloading':
                 raise ValueError('กำลังดาวน์โหลดอัปเดต')
             self.ready = None
-            self.progress = {'state': 'downloading', 'kind': kind}
-        Thread(target=self._download, args=(kind, release['version'], asset), daemon=True).start()
+            self.progress = {'state': 'downloading', 'kind': resolved_kind, 'auto_apply': kind == 'auto'}
+        Thread(target=self._download, args=(resolved_kind, release['version'], asset, kind == 'auto'), daemon=True).start()
 
-    def _download(self, kind, release, asset):
+    def _git_fetch(self, repo_root, release_ver):
+        try:
+            git_exe = shutil.which('git')
+            if not git_exe:
+                raise ValueError('ไม่พบคำสั่ง git บนเครื่อง')
+            env = {**os.environ, 'GIT_TERMINAL_PROMPT': '0'}
+            flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+            fetch = subprocess.run(
+                [git_exe, '-C', str(repo_root), 'fetch', '--depth', '1', 'origin', 'main'],
+                capture_output=True, text=True, timeout=120, env=env, creationflags=flags,
+            )
+            if fetch.returncode != 0:
+                detail = (fetch.stderr or fetch.stdout or '').strip()[-240:]
+                raise ValueError(f'ดึงอัปเดตจาก GitHub ไม่สำเร็จ: {detail or fetch.returncode}')
+            with self.lock:
+                self.ready = ('git', release_ver, None, repo_root)
+                self.progress = {
+                    'state': 'ready',
+                    'kind': 'git',
+                    'version': release_ver,
+                    'path': str(repo_root),
+                    'can_install': True,
+                    'auto_apply': True,
+                }
+        except (ValueError, OSError, subprocess.SubprocessError) as error:
+            with self.lock:
+                self.progress = {'state': 'error', 'error': str(error)}
+
+    def _download(self, kind, release, asset, auto_apply=False):
         try:
             path = download(asset, self.directory / ('v' + release))
             if kind == 'patch':
                 patch_css(path, self.current, release)
             with self.lock:
                 self.ready = (kind, release, asset, path)
-                self.progress = {'state': 'ready', 'kind': kind, 'version': release,
-                                 'path': str(path), 'can_install': platform.system() == 'Windows' and kind == 'full'}
+                self.progress = {
+                    'state': 'ready',
+                    'kind': kind,
+                    'version': release,
+                    'path': str(path),
+                    'can_install': platform.system() == 'Windows' and kind == 'full',
+                    'auto_apply': bool(auto_apply),
+                }
         except (ValueError, OSError, zipfile.BadZipFile, KeyError, TypeError) as error:
             with self.lock:
                 self.progress = {'state': 'error', 'error': str(error)}
@@ -197,6 +315,22 @@ class Updater:
             if self.ready is None:
                 raise ValueError('ดาวน์โหลดอัปเดตและตรวจไฟล์ก่อน')
             kind, release, asset, path = self.ready
+        if kind == 'git':
+            git_exe = shutil.which('git')
+            if not git_exe:
+                raise ValueError('ไม่พบคำสั่ง git บนเครื่อง')
+            env = {**os.environ, 'GIT_TERMINAL_PROMPT': '0'}
+            flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+            checkout = subprocess.run(
+                [git_exe, '-C', str(path), 'checkout', '--force', 'FETCH_HEAD'],
+                capture_output=True, text=True, timeout=60, env=env, creationflags=flags,
+            )
+            if checkout.returncode != 0:
+                detail = (checkout.stderr or checkout.stdout or '').strip()[-240:]
+                raise ValueError(f'สลับเป็นเวอร์ชันใหม่ไม่สำเร็จ: {detail or checkout.returncode}')
+            new_ver = _read_installed_version(path) or release
+            _spawn_restarted_git_app(path)
+            return {'restart': True, 'version': new_ver}
         if digest(path) != asset['sha256']:
             raise ValueError('ไฟล์อัปเดตเปลี่ยนหลังดาวน์โหลด')
         if kind == 'patch':
@@ -204,23 +338,33 @@ class Updater:
             return {'css': content, 'patch_version': release}
         if platform.system() != 'Windows':
             raise ValueError('เปิดแพ็กเกจที่ตรวจแล้วจากโฟลเดอร์ดาวน์โหลด')
-        prefix = asset['name'].removesuffix('.zip')
-        files = {'pasadhi-work.exe', 'pasadhi-cli.exe', 'README.th.md'}
-        with zipfile.ZipFile(path) as archive:
-            entries = archive.infolist()
-            allowed = {f'{prefix}/{name}' for name in files}
-            if ({entry.filename for entry in entries if not entry.is_dir()} != allowed
-                    or len(entries) != len(allowed) + sum(entry.is_dir() for entry in entries)
-                    or sum(entry.file_size for entry in entries) > MAX_ASSET):
-                raise ValueError('โครงสร้างแพ็กเกจ Windows ไม่ตรงกับที่รองรับ')
-            install = Path(mkdtemp(prefix=f'work-{release}-', dir=self.directory))
-            for name in files:
-                with archive.open(f'{prefix}/{name}') as source, (install / name).open('xb') as destination:
-                    shutil.copyfileobj(source, destination)
-        process = subprocess.Popen([str(install / 'pasadhi-work.exe')], cwd=install,
-                                   env={**os.environ, 'PYINSTALLER_RESET_ENVIRONMENT': '1'})
+        install = Path(mkdtemp(prefix=f'work-{release}-', dir=self.directory))
+        if asset['name'].lower().endswith('.exe'):
+            with path.open('rb') as stream:
+                if stream.read(2) != b'MZ':
+                    raise ValueError('ไฟล์ติดตั้ง Windows ไม่ถูกต้อง')
+            shutil.copy2(path, install / 'pasadhi-work.exe')
+        else:
+            prefix = asset['name'].removesuffix('.zip')
+            files = {'pasadhi-work.exe', 'pasadhi-cli.exe', 'README.th.md'}
+            with zipfile.ZipFile(path) as archive:
+                entries = archive.infolist()
+                allowed = {f'{prefix}/{name}' for name in files}
+                if ({entry.filename for entry in entries if not entry.is_dir()} != allowed
+                        or len(entries) != len(allowed) + sum(entry.is_dir() for entry in entries)
+                        or sum(entry.file_size for entry in entries) > MAX_ASSET):
+                    raise ValueError('โครงสร้างแพ็กเกจ Windows ไม่ตรงกับที่รองรับ')
+                for name in files:
+                    with archive.open(f'{prefix}/{name}') as source, (install / name).open('xb') as destination:
+                        shutil.copyfileobj(source, destination)
+        process = subprocess.Popen(
+            [str(install / 'pasadhi-work.exe')],
+            cwd=install,
+            env={**os.environ, 'PYINSTALLER_RESET_ENVIRONMENT': '1'},
+            creationflags=getattr(subprocess, 'DETACHED_PROCESS', 0) | getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0),
+        )
         try:
             process.wait(timeout=1)
         except subprocess.TimeoutExpired:
-            return {'restart': True}
+            return {'restart': True, 'version': release}
         raise ValueError('เปิดแอปรุ่นใหม่ไม่สำเร็จ แอปรุ่นปัจจุบันยังเปิดอยู่')

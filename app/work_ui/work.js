@@ -47,22 +47,32 @@ function handle(callback) {
   };
 }
 
-let updateInfo = null, checkingUpdate = false, pollingUpdate = false;
+let updateInfo = null, checkingUpdate = false, pollingUpdate = false, applyingUpdate = false;
 const updateBadge = $('update-badge');
 function renderUpdate(offer = false) {
   if (!updateInfo) return;
-  const {current, version, available, assets, skipped, patch_version} = updateInfo;
+  const {current, version, available, assets, skipped, patch_version, git_available} = updateInfo;
   updateBadge.hidden = !available;
   updateBadge.title = available ? 'เวอร์ชันเก่า · มี v' + version : '';
   const show = available && (offer || skipped !== version);
   $('update-summary').textContent = 'เวอร์ชันปัจจุบัน v' + current +
     (patch_version ? ' · UI patch v' + patch_version : '') +
     (available ? ' · GitHub มี v' + version : ' · ใช้รุ่นล่าสุดแล้ว');
+  const canAuto = Boolean(git_available || (available && (assets.full || assets.patch)));
+  const autoBtn = $('auto-update');
+  if (autoBtn) {
+    autoBtn.hidden = !canAuto;
+    autoBtn.textContent = available ? `อัปเดตเป็น v${version} และรีสตาร์ตอัตโนมัติ` : 'ดึงแพตช์ล่าสุดจาก GitHub และรีสตาร์ต';
+  }
   $('download-full').hidden = !show || !assets.full;
   $('download-patch').hidden = !show || !assets.patch;
   $('skip-update').hidden = !show;
-  if (show && !assets.full && !assets.patch) {
+  if (show && !assets.full && !assets.patch && !git_available) {
     $('update-status').textContent = 'ยังไม่มีไฟล์อัปเดตที่ตรวจสอบ SHA-256 ได้สำหรับเครื่องนี้';
+  } else if (canAuto && !$('update-status').textContent) {
+    $('update-status').textContent = git_available
+      ? 'พร้อมอัปเดตอัตโนมัติจาก GitHub (origin/main) และรีสตาร์ตโปรแกรมทันที'
+      : 'พร้อมดาวน์โหลด ตรวจ SHA-256 และรีสตาร์ตเป็นเวอร์ชันใหม่อัตโนมัติ';
   }
 }
 
@@ -81,32 +91,77 @@ async function checkUpdates(force = false, silent = false) {
   }
 }
 
+async function applyDownloadedUpdate() {
+  if (applyingUpdate) return;
+  applyingUpdate = true;
+  const button = $('apply-update');
+  const autoBtn = $('auto-update');
+  button.disabled = true;
+  if (autoBtn) autoBtn.disabled = true;
+  $('update-status').textContent = 'กำลังติดตั้งอัปเดตและรีสตาร์ตโปรแกรมอัตโนมัติ…';
+  try {
+    const result = await api('update-apply', {});
+    if (result.reload) {
+      location.reload();
+      return;
+    }
+    if (result.restart) {
+      stopped = true;
+      const ver = result.version ? ' v' + result.version : '';
+      $('update-status').textContent = `อัปเดตเป็น${ver} สำเร็จแล้ว · กำลังรีสตาร์ต PASADHI Work อัตโนมัติ…`;
+      status('กำลังรีสตาร์ต PASADHI Work รุ่นใหม่…');
+    }
+  } catch (error) {
+    $('update-status').textContent = error.message;
+  } finally {
+    applyingUpdate = false;
+    button.disabled = false;
+    if (autoBtn) autoBtn.disabled = false;
+  }
+}
+
 async function updateProgress() {
   if (!pollingUpdate || stopped) return;
   try {
     const info = await api('update-progress');
     const message = $('update-status');
-    if (info.state === 'downloading') message.textContent = 'กำลังดาวน์โหลดและตรวจ SHA-256…';
+    if (info.state === 'downloading') {
+      message.textContent = info.kind === 'git'
+        ? 'กำลังดึงอัปเดตล่าสุดจาก GitHub…'
+        : 'กำลังดาวน์โหลดและตรวจ SHA-256…';
+    }
     if (info.state === 'error') message.textContent = info.error;
     if (info.state === 'ready') {
       const apply = $('apply-update');
       apply.hidden = !info.can_install && info.kind !== 'patch';
       apply.textContent = info.kind === 'patch' ? 'ใช้แพตช์และโหลด UI ใหม่' : 'เปิดเวอร์ชันใหม่';
-      message.textContent = 'ดาวน์โหลดและตรวจ SHA-256 แล้ว' + (apply.hidden ? ' · ' + info.path : '');
+      if (info.auto_apply && (info.can_install || info.kind === 'patch')) {
+        pollingUpdate = false;
+        await applyDownloadedUpdate();
+        return;
+      }
+      message.textContent = 'ดาวน์โหลดและตรวจไฟล์แล้ว' + (apply.hidden ? ' · ' + info.path : '');
     }
     pollingUpdate = info.state === 'downloading';
   } catch (error) {
     pollingUpdate = false;
     $('update-status').textContent = error.message;
   }
-  if (pollingUpdate) setTimeout(updateProgress, 1400);
-  else $('download-full').disabled = $('download-patch').disabled = false;
+  if (pollingUpdate) setTimeout(updateProgress, 700);
+  else {
+    $('download-full').disabled = $('download-patch').disabled = false;
+    if ($('auto-update')) $('auto-update').disabled = false;
+  }
 }
 
 function downloadUpdate(kind) {
   return handle(async () => {
     $('apply-update').hidden = true;
     $('download-full').disabled = $('download-patch').disabled = true;
+    if ($('auto-update')) $('auto-update').disabled = true;
+    $('update-status').textContent = kind === 'auto'
+      ? 'กำลังเริ่มอัปเดตอัตโนมัติ…'
+      : 'กำลังเริ่มดาวน์โหลดอัปเดต…';
     try {
       await api('update-download', {kind});
       if (!pollingUpdate) {
@@ -115,10 +170,12 @@ function downloadUpdate(kind) {
       }
     } catch (error) {
       $('download-full').disabled = $('download-patch').disabled = false;
+      if ($('auto-update')) $('auto-update').disabled = false;
       $('update-status').textContent = error.message;
     }
   });
 }
+if ($('auto-update')) $('auto-update').onclick = downloadUpdate('auto');
 $('check-update').onclick = () => checkUpdates(true);
 $('download-full').onclick = downloadUpdate('full');
 $('download-patch').onclick = downloadUpdate('patch');
@@ -132,18 +189,7 @@ updateBadge.onclick = () => {
   view('updates');
   renderUpdate(true);
 };
-$('apply-update').onclick = handle(async () => {
-  const button = $('apply-update');
-  button.disabled = true;
-  try {
-    const result = await api('update-apply', {});
-    if (result.reload) location.reload();
-  } catch (error) {
-    $('update-status').textContent = error.message;
-  } finally {
-    button.disabled = false;
-  }
-});
+$('apply-update').onclick = handle(() => applyDownloadedUpdate());
 
 async function refreshModels() {
   if (refreshModelsButton.disabled) return;

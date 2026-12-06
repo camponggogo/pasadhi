@@ -4,6 +4,26 @@
 
 ---
 
+## 2026-12-07 02:22 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** แก้ระบบ **Update** ให้กดแล้ว **Auto-Update ทันทีใน 1 คลิก และ Restart โปรแกรมอัตโนมัติ** รองรับทั้งเครื่องที่ติดตั้งผ่าน Git (`install-all.ps1` / `install-all.sh`) และแพ็กเกจ Windows standalone `pasadhi-work.exe` / `.zip` บน GitHub Releases
+- **วิธีแก้ไข:**
+  - `app/work_update.py`:
+    - เพิ่ม `pasadhi-work.exe` ใน `platform_names()` (รองรับไฟล์เดี่ยวที่ CI อัปโหลดขึ้น Release `v1.1.2` พร้อมตรวจ SHA-256 และ header `MZ`)
+    - เพิ่ม `git_install_root()` ตรวจโฟลเดอร์ติดตั้ง Git และ allowlist เฉพาะ `origin` ของ `camponggogo/pasadhi` เท่านั้น
+    - เพิ่มโหมด `kind='auto'` / `'git'` (`_git_fetch` + `checkout --force FETCH_HEAD`) พร้อม `_spawn_restarted_git_app()` เปิดโปรเซสใหม่แบบ detached (`DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP` บน Windows / `start_new_session=True` บน POSIX) แล้วคืน `{'restart': True}`
+  - `app/work_gui.py`: เพิ่มดีเลย์ `0.35s` ก่อนสั่งปิดเซิร์ฟเวอร์เก่าใน `/api/update-apply` เพื่อให้ UI รับคำตอบ JSON เสร็จเรียบร้อยก่อนรีสตาร์ตเข้าโปรเซสใหม่
+  - `app/work_ui/index.html` & `app/work_ui/work.js`: เพิ่มปุ่มหลัก **`อัปเดตเป็น v... และรีสตาร์ตอัตโนมัติ`** (`#auto-update`) ที่กดครั้งเดียวดึงอัปเดต → เมื่อ `state === 'ready'` เรียก `applyDownloadedUpdate()` ให้อัตโนมัติทันทีโดยไม่ต้องกดซ้ำ
+  - `app/test_work_update.py`: อัปเดต test `work_fleet.discover` และเพิ่ม unit test ใหม่ 2 ตัว (`test_windows_updater_accepts_standalone_exe_asset`, `test_git_auto_update_and_restart_flow`)
+- **วันเวลา:** 2026-12-07 02:22 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work.py app/test_work_update.py app/test_core_runtime.py -v`: **28 passed in 6.20s**
+  - `node --check app/work_ui/work.js`: **OK**
+  - Push ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - เครื่องที่เปิดรุ่นเก่าก่อนหน้าให้ดึงอัปเดตครั้งนี้ 1 ครั้ง จากนั้นในอนาคตสามารถกดปุ่ม **อัปเดตทันทีและรีสตาร์ต** ในหน้า Update ของแอปได้เลยตลอดไป
+
+---
+
 ## 2026-12-07 02:18 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** ปรับหน้า Payment เป็นหน้าเลือกแพ็กเกจเครดิตที่รับ **Machine Binding Token ประจำเครื่อง** + คืน **Internet Pool Token** กลับเข้าแอป PASADHI Work เพื่อออนไลน์ทรัพยากรเข้าสู่ Internet Pool, และ **ปิดปุ่มซื้อเครดิตชั่วคราวในช่วงทดสอบฟรี (Free Beta)** ทั้งในแอปและบนหน้าเว็บจนกว่าจะแจ้งอัปเดต
 - **วิธีแก้ไข:**

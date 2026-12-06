@@ -696,7 +696,10 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.respond(200, result)
                 if result.get('restart'):
                     callback = getattr(self.server, 'on_quit', self.server.shutdown)
-                    threading.Thread(target=callback, daemon=True).start()
+                    def _delayed_restart_exit():
+                        time.sleep(0.35)
+                        callback()
+                    threading.Thread(target=_delayed_restart_exit, daemon=True).start()
             elif self.path == '/api/pool-token':
                 self.respond(200, state.save_pool_token(payload.get('token', '')))
             elif self.path == '/api/open-payment':
