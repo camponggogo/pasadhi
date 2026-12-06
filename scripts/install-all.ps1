@@ -1,5 +1,6 @@
-# PASADHI v1.1.0 Full-Stack One-Line Installer for Windows (x64 / ARM64)
+# PASADHI v1.1.1 Full-Stack One-Line Installer for Windows (x64 / ARM64)
 # Bare-PC & Zero-Admin Resilient:
+# - Works on Windows PowerShell 5.1 & PowerShell 7+ with Python 3.11 - 3.14+.
 # - Works on a fresh Windows 10/11 PC even WITHOUT winget, WITHOUT Visual Studio,
 #   and WITHOUT Administrator privileges (falls back to official HTTPS user-space
 #   downloads in %LOCALAPPDATA%\pasadhi-toolchains\).
@@ -40,6 +41,35 @@ function Write-Step([string]$Msg) {
     Write-Host "==> $Msg" -ForegroundColor Cyan
 }
 
+# Safe native wrappers: in Windows PowerShell 5.1, $ErrorActionPreference='Stop'
+# turns ANY stderr output from native executables (py, git, rustup, cargo, pip)
+# into a terminating NativeCommandError even with 2>$null.
+function Invoke-NativeQuiet([string]$Exe, [string[]]$ArgList) {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $global:LASTEXITCODE = 0
+        $out = & $Exe @ArgList 2>$null
+        return [PSCustomObject]@{ ExitCode = $LASTEXITCODE; Output = ($out -join "`n").Trim() }
+    } catch {
+        return [PSCustomObject]@{ ExitCode = 1; Output = '' }
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+}
+
+function Invoke-Native([string]$Exe, [string[]]$ArgList) {
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $global:LASTEXITCODE = 0
+        & $Exe @ArgList
+        return $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+}
+
 function Add-ToSessionPath([string]$Dir) {
     if ($Dir -and (Test-Path $Dir)) {
         $parts = ($env:Path -split ';') | ForEach-Object { $_.Trim() } | Where-Object { $_ }
@@ -58,9 +88,15 @@ function Refresh-SessionPath {
         (Join-Path $ToolchainRoot 'mingit\cmd'),
         (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312'),
         (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\Scripts'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\Scripts'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python314'),
+        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python314\Scripts'),
         (Join-Path $env:LOCALAPPDATA 'Programs\Git\cmd'),
         'C:\Program Files\Python312',
         'C:\Program Files\Python312\Scripts',
+        'C:\Program Files\Python313',
+        'C:\Program Files\Python314',
         'C:\Program Files\Go\bin',
         'C:\Program Files\Git\cmd'
     )
@@ -75,7 +111,6 @@ function Refresh-SessionPath {
     }
     $env:Path = $parts -join ';'
 
-    # Also surface any portable llvm-mingw bin folder under $ToolchainRoot or WinGet
     foreach ($scanRoot in @((Join-Path $ToolchainRoot 'llvm-mingw'), (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages'))) {
         if (Test-Path $scanRoot) {
             $clang = Get-ChildItem -Path $scanRoot -Recurse -Filter 'clang++.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -97,12 +132,13 @@ function Download-File([string]$Url, [string]$Dest) {
 }
 
 function Try-WingetInstall([string]$WingetId, [string]$Label, [switch]$UserScope) {
-    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { return $false }
+    $wg = Get-Command winget -ErrorAction SilentlyContinue
+    if (-not $wg) { return $false }
     Write-Host "  [winget] Installing $Label ($WingetId)..." -ForegroundColor Yellow
-    $args = @('install', '--id', $WingetId, '--exact', '--silent', '--accept-package-agreements', '--accept-source-agreements')
-    if ($UserScope) { $args += @('--scope', 'user') }
-    & winget @args 2>&1 | Out-Null
-    $ok = ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq -1978335189)
+    $argList = @('install', '--id', $WingetId, '--exact', '--silent', '--accept-package-agreements', '--accept-source-agreements')
+    if ($UserScope) { $argList += @('--scope', 'user') }
+    $res = Invoke-NativeQuiet $wg.Source $argList
+    $ok = ($res.ExitCode -eq 0 -or $res.ExitCode -eq -1978335189)
     Refresh-SessionPath
     return $ok
 }
@@ -135,40 +171,60 @@ function Ensure-Git([string]$Arch) {
     Write-Host "  [ok] Portable MinGit ready ($((Get-Command git).Source))" -ForegroundColor Green
 }
 
-function Find-Python312 {
+function Test-PythonCandidate([string]$ExePath) {
+    if (-not $ExePath -or -not (Test-Path $ExePath)) { return $false }
+    if ($ExePath -match 'WindowsApps\\python') { return $false }
+    $r = Invoke-NativeQuiet $ExePath @('-c', "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')")
+    if ($r.ExitCode -eq 0 -and $r.Output -match '^(\d+)\.(\d+)$') {
+        $maj = [int]$Matches[1]; $min = [int]$Matches[2]
+        if ($maj -eq 3 -and $min -ge 11) { return $true }
+    }
+    return $false
+}
+
+function Find-Python {
     Refresh-SessionPath
-    if (Get-Command py -ErrorAction SilentlyContinue) {
-        $probe = & py -3.12 -c "import sys; print(sys.executable)" 2>$null
-        if ($LASTEXITCODE -eq 0 -and $probe) { return $probe.Trim() }
-    }
-    $explicit = @(
-        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'),
-        'C:\Program Files\Python312\python.exe'
-    )
-    foreach ($p in $explicit) {
-        if (Test-Path $p) { return $p }
-    }
-    foreach ($cand in @('python3.12', 'python3', 'python')) {
-        $cmd = Get-Command $cand -ErrorAction SilentlyContinue
-        if ($cmd -and $cmd.Source -notmatch 'WindowsApps\\python') {
-            $ver = & $cmd.Source -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')" 2>$null
-            if ($LASTEXITCODE -eq 0 -and $ver) {
-                $parts = $ver.Trim().Split('.')
-                if ([int]$parts[0] -eq 3 -and [int]$parts[1] -ge 11) { return $cmd.Source }
+    # 1. Prefer Python 3.12 / 3.13 / 3.11 via py launcher, then any Python 3.11+ (e.g. 3.14)
+    $pyLauncher = Get-Command py -ErrorAction SilentlyContinue
+    if ($pyLauncher) {
+        foreach ($tag in @('-3.12', '-3.13', '-3.11', '-3')) {
+            $r = Invoke-NativeQuiet $pyLauncher.Source @($tag, '-c', 'import sys; print(sys.executable)')
+            if ($r.ExitCode -eq 0 -and (Test-PythonCandidate $r.Output)) {
+                return $r.Output
             }
         }
+    }
+    # 2. Check standard user & machine install directories
+    $explicit = @(
+        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python312\python.exe'),
+        'C:\Program Files\Python312\python.exe',
+        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python313\python.exe'),
+        'C:\Program Files\Python313\python.exe',
+        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python311\python.exe'),
+        'C:\Program Files\Python311\python.exe',
+        (Join-Path $env:LOCALAPPDATA 'Programs\Python\Python314\python.exe'),
+        'C:\Program Files\Python314\python.exe'
+    )
+    foreach ($p in $explicit) {
+        if (Test-PythonCandidate $p) { return $p }
+    }
+    # 3. Check PATH commands
+    foreach ($cand in @('python3.12', 'python3.13', 'python3', 'python')) {
+        $cmd = Get-Command $cand -ErrorAction SilentlyContinue
+        if ($cmd -and (Test-PythonCandidate $cmd.Source)) { return $cmd.Source }
     }
     return $null
 }
 
 function Ensure-Python([string]$Arch) {
-    $py = Find-Python312
+    $py = Find-Python
     if ($py) {
-        Write-Host "  [ok] Python ready ($py)" -ForegroundColor Green
+        $v = (Invoke-NativeQuiet $py @('--version')).Output
+        Write-Host "  [ok] Python ready ($v at $py)" -ForegroundColor Green
         return $py
     }
     if (Try-WingetInstall 'Python.Python.3.12' 'Python 3.12' -UserScope) {
-        $py = Find-Python312
+        $py = Find-Python
         if ($py) {
             Write-Host "  [ok] Python ready ($py)" -ForegroundColor Green
             return $py
@@ -181,7 +237,7 @@ function Ensure-Python([string]$Arch) {
     $proc = Start-Process -FilePath $exe -ArgumentList '/quiet','InstallAllUsers=0','PrependPath=1','Include_test=0','Include_doc=0','Include_pip=1' -Wait -PassThru
     Remove-Item -Force $exe -ErrorAction SilentlyContinue
     if ($proc.ExitCode -ne 0) { throw "Official Python installer exited with code $($proc.ExitCode)" }
-    $py = Find-Python312
+    $py = Find-Python
     if (-not $py) { throw 'Python 3.12 was installed but could not be located. Open a new PowerShell window and re-run.' }
     Write-Host "  [ok] Python ready ($py)" -ForegroundColor Green
     return $py
@@ -191,14 +247,14 @@ function Test-GoVersionOk {
     Refresh-SessionPath
     $goCmd = Get-Command go -ErrorAction SilentlyContinue
     if (-not $goCmd) { return $false }
-    $out = & $goCmd.Source version 2>$null
-    if ($out -match 'go(\d+)\.(\d+)') {
+    $r = Invoke-NativeQuiet $goCmd.Source @('version')
+    if ($r.ExitCode -eq 0 -and $r.Output -match 'go(\d+)\.(\d+)') {
         $maj = [int]$Matches[1]; $min = [int]$Matches[2]
         if ($maj -gt 1 -or ($maj -eq 1 -and $min -ge $GoMinMinor)) {
-            Write-Host "  [ok] Go ready ($out)" -ForegroundColor Green
+            Write-Host "  [ok] Go ready ($($r.Output))" -ForegroundColor Green
             return $true
         }
-        Write-Host "  [upgrade] Found $out, but PASADHI PQC requires Go >= 1.$GoMinMinor" -ForegroundColor Yellow
+        Write-Host "  [upgrade] Found $($r.Output), but PASADHI PQC requires Go >= 1.$GoMinMinor" -ForegroundColor Yellow
     }
     return $false
 }
@@ -219,7 +275,8 @@ function Ensure-Go([string]$Arch) {
 
 function Find-CppCompiler {
     Refresh-SessionPath
-    foreach ($name in @('clang++', 'g++')) {
+    # Prefer llvm-mingw / g++ first to avoid MSVC STL version mismatch with standalone LLVM Clang
+    foreach ($name in @('g++', 'clang++')) {
         $c = Get-Command $name -ErrorAction SilentlyContinue
         if ($c) { return $c.Source }
     }
@@ -270,10 +327,10 @@ function Ensure-Rust([string]$Arch, [string]$RustTriple) {
         Refresh-SessionPath
         $rustupCmd = Get-Command rustup -ErrorAction Stop
     }
-    $installed = (& $rustupCmd.Source toolchain list 2>$null) -join "`n"
+    $installed = (Invoke-NativeQuiet $rustupCmd.Source @('toolchain', 'list')).Output
     if ($installed -notmatch [regex]::Escape("stable-$RustTriple")) {
-        & $rustupCmd.Source toolchain install "stable-$RustTriple" --profile minimal
-        if ($LASTEXITCODE -ne 0) { throw "rustup toolchain install stable-$RustTriple failed" }
+        $rc = Invoke-Native $rustupCmd.Source @('toolchain', 'install', "stable-$RustTriple", '--profile', 'minimal')
+        if ($rc -ne 0) { throw "rustup toolchain install stable-$RustTriple failed" }
     }
     Write-Host "  [ok] Rust toolchain stable-$RustTriple ready" -ForegroundColor Green
 }
@@ -301,13 +358,13 @@ $arch = if ($env:PROCESSOR_ARCHITECTURE -match 'ARM64') { 'arm64' } else { 'amd6
 $rustTriple = if ($arch -eq 'arm64') { 'aarch64-pc-windows-gnullvm' } else { 'x86_64-pc-windows-gnullvm' }
 
 Write-Host "==================================================================" -ForegroundColor Magenta
-Write-Host "  PASADHI v1.1.0 Full-Stack Installer (Windows / $arch)" -ForegroundColor Magenta
+Write-Host "  PASADHI v1.1.1 Full-Stack Installer (Windows / $arch)" -ForegroundColor Magenta
 Write-Host "  Bare-PC & Zero-Admin Resilient (PSF-signed Python + local build)" -ForegroundColor Gray
 Write-Host "  Install Dir : $InstallDir" -ForegroundColor Gray
 Write-Host "  Toolchains  : $ToolchainRoot" -ForegroundColor Gray
 Write-Host "==================================================================" -ForegroundColor Magenta
 
-Write-Step "1/7 Ensuring Git, Python 3.12, Go >= 1.$GoMinMinor, C++20, and WebView2"
+Write-Step "1/7 Ensuring Git, Python 3.11+, Go >= 1.$GoMinMinor, C++20, and WebView2"
 Ensure-Git $arch
 $pyExe = Ensure-Python $arch
 Ensure-Go $arch
@@ -327,13 +384,12 @@ Ensure-Rust $arch $rustTriple
 
 Write-Step "3/7 Cloning PASADHI (sparse checkout - skips ~1.3 GB legacy archives)"
 $repoUrl = 'https://github.com/camponggogo/pasadhi.git'
+$gitExe  = (Get-Command git -ErrorAction Stop).Source
 if (Test-Path (Join-Path $InstallDir '.git')) {
     Push-Location $InstallDir
     try {
-        git fetch --depth 1 origin $GitRef
-        if ($LASTEXITCODE -ne 0) { throw 'git fetch failed' }
-        git checkout FETCH_HEAD
-        if ($LASTEXITCODE -ne 0) { throw 'git checkout failed' }
+        if ((Invoke-Native $gitExe @('fetch', '--depth', '1', 'origin', $GitRef)) -ne 0) { throw 'git fetch failed' }
+        if ((Invoke-Native $gitExe @('checkout', 'FETCH_HEAD')) -ne 0) { throw 'git checkout failed' }
     } finally {
         Pop-Location
     }
@@ -341,12 +397,14 @@ if (Test-Path (Join-Path $InstallDir '.git')) {
     if (Test-Path $InstallDir) {
         throw "Directory '$InstallDir' already exists and is not a git repo. Set `$env:PASADHI_DIR to a fresh folder."
     }
-    git clone --depth 1 --filter=blob:none --sparse --branch $GitRef $repoUrl $InstallDir
-    if ($LASTEXITCODE -ne 0) { throw 'git clone failed' }
+    if ((Invoke-Native $gitExe @('clone', '--depth', '1', '--filter=blob:none', '--sparse', '--branch', $GitRef, $repoUrl, $InstallDir)) -ne 0) {
+        throw 'git clone failed'
+    }
     Push-Location $InstallDir
     try {
-        git sparse-checkout set app core transport scripts docs brand paper
-        if ($LASTEXITCODE -ne 0) { throw 'git sparse-checkout failed' }
+        if ((Invoke-Native $gitExe @('sparse-checkout', 'set', 'app', 'core', 'transport', 'scripts', 'docs', 'brand', 'paper')) -ne 0) {
+            throw 'git sparse-checkout failed'
+        }
     } finally {
         Pop-Location
     }
@@ -356,12 +414,22 @@ Write-Step "4/7 Creating Python virtual environment & installing dependencies"
 $venvDir = Join-Path $InstallDir '.venv'
 $venvPy  = Join-Path $venvDir 'Scripts\python.exe'
 if (-not (Test-Path $venvPy)) {
-    & $pyExe -m venv $venvDir
-    if ($LASTEXITCODE -ne 0) { throw 'Failed to create Python venv' }
+    if ((Invoke-Native $pyExe @('-m', 'venv', $venvDir)) -ne 0) { throw 'Failed to create Python venv' }
 }
-& $venvPy -m pip install --upgrade pip
-& $venvPy -m pip install -r (Join-Path $InstallDir 'requirements.txt') pywebview==6.2.1 pystray==0.19.5
-if ($LASTEXITCODE -ne 0) { throw 'pip install failed' }
+[void](Invoke-Native $venvPy @('-m', 'pip', 'install', '--upgrade', 'pip'))
+$reqFile = Join-Path $InstallDir 'requirements.txt'
+if ((Invoke-Native $venvPy @('-m', 'pip', 'install', '-r', $reqFile)) -ne 0) {
+    Write-Host "  [info] Retrying core Python dependencies with latest compatible wheels..." -ForegroundColor Yellow
+    if ((Invoke-Native $venvPy @('-m', 'pip', 'install', 'psutil', 'zeroconf')) -ne 0) {
+        throw 'Core Python dependency install (psutil, zeroconf) failed'
+    }
+}
+if ((Invoke-Native $venvPy @('-m', 'pip', 'install', 'pywebview==6.2.1', 'pystray==0.19.5')) -ne 0) {
+    Write-Host "  [info] Retrying desktop window packages (pywebview, pystray)..." -ForegroundColor Yellow
+    if ((Invoke-Native $venvPy @('-m', 'pip', 'install', 'pywebview', 'pystray')) -ne 0) {
+        Write-Host "  [warn] Native pywebview wheel unavailable for this Python version; PASADHI Work will open cleanly in your browser." -ForegroundColor Yellow
+    }
+}
 
 Write-Step "5/7 Compiling native Polyglot Hybrid Number-System engines locally (Rust, C++20, Go PQC)"
 $nativeBinDir = Join-Path $InstallDir 'app\native-bin'
@@ -369,12 +437,11 @@ $pqcBinDir    = Join-Path $InstallDir 'app\pqc-bin'
 New-Item -ItemType Directory -Force -Path $nativeBinDir, $pqcBinDir | Out-Null
 
 # 5a. Rust pasadhi-core (L3 Sexagesimal 60^4 + L4 512-trit POPCNT, std-only)
+$cargoExe = (Get-Command cargo -ErrorAction Stop).Source
 Push-Location (Join-Path $InstallDir 'core\rust')
 try {
-    & cargo "+stable-$rustTriple" test
-    if ($LASTEXITCODE -ne 0) { throw 'Rust pasadhi-core tests failed' }
-    & cargo "+stable-$rustTriple" build --release
-    if ($LASTEXITCODE -ne 0) { throw 'Rust pasadhi-core release build failed' }
+    if ((Invoke-Native $cargoExe @("+stable-$rustTriple", 'test')) -ne 0) { throw 'Rust pasadhi-core tests failed' }
+    if ((Invoke-Native $cargoExe @("+stable-$rustTriple", 'build', '--release')) -ne 0) { throw 'Rust pasadhi-core release build failed' }
     Copy-Item -Force (Join-Path $InstallDir 'core\rust\target\release\pasadhi-core.exe') (Join-Path $nativeBinDir "pasadhi-core-windows-$arch.exe")
 } finally {
     Pop-Location
@@ -384,22 +451,24 @@ try {
 Push-Location (Join-Path $InstallDir 'core\cpp')
 try {
     $cppOut = Join-Path $InstallDir 'core\cpp\pasadhi-kernel.exe'
-    & $cxx -O3 -std=c++20 -Wall -Wextra -o $cppOut pasadhi_kernel.cpp
-    if ($LASTEXITCODE -ne 0) { throw 'C++20 pasadhi-kernel build failed' }
+    $rc = Invoke-Native $cxx @('-O3', '-std=c++20', '-Wall', '-Wextra', '-o', $cppOut, 'pasadhi_kernel.cpp')
+    if ($rc -ne 0) {
+        $rc = Invoke-Native $cxx @('-O3', '-std=c++20', '-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH', '-Wall', '-Wextra', '-o', $cppOut, 'pasadhi_kernel.cpp')
+    }
+    if ($rc -ne 0) { throw 'C++20 pasadhi-kernel build failed' }
     Copy-Item -Force $cppOut (Join-Path $nativeBinDir "pasadhi-kernel-windows-$arch.exe")
 } finally {
     Pop-Location
 }
 
 # 5c. Go pasadhi-pqc (TLS 1.3 X25519MLKEM768 + ML-KEM-768 envelopes + .psdi vaults, GOGC=50)
+$goExe = (Get-Command go -ErrorAction Stop).Source
 Push-Location (Join-Path $InstallDir 'transport\pqc')
 try {
     $env:CGO_ENABLED = '0'
-    & go test -count=1 ./...
-    if ($LASTEXITCODE -ne 0) { throw 'Go pasadhi-pqc tests failed' }
+    if ((Invoke-Native $goExe @('test', '-count=1', './...')) -ne 0) { throw 'Go pasadhi-pqc tests failed' }
     $pqcOut = Join-Path $pqcBinDir "pasadhi-pqc-windows-$arch.exe"
-    & go build -buildvcs=false -trimpath -o $pqcOut .
-    if ($LASTEXITCODE -ne 0) { throw 'Go pasadhi-pqc build failed' }
+    if ((Invoke-Native $goExe @('build', '-buildvcs=false', '-trimpath', '-o', $pqcOut, '.')) -ne 0) { throw 'Go pasadhi-pqc build failed' }
 } finally {
     Pop-Location
 }
@@ -434,7 +503,6 @@ $startCli  = "@echo off`r`ncd /d `"%~dp0`"`r`n`".venv\Scripts\python.exe`" pasad
 [System.IO.File]::WriteAllText((Join-Path $InstallDir 'start-pasadhi.cmd'), $startWork, $utf8NoBom)
 [System.IO.File]::WriteAllText((Join-Path $InstallDir 'start-pasadhi-cli.cmd'), $startCli, $utf8NoBom)
 
-# Create a convenient Desktop shortcut (optional, non-fatal)
 try {
     $desktop = [Environment]::GetFolderPath('Desktop')
     if ($desktop -and (Test-Path $desktop)) {
@@ -442,22 +510,21 @@ try {
         $lnk = $wsh.CreateShortcut((Join-Path $desktop 'PASADHI Work.lnk'))
         $lnk.TargetPath = Join-Path $InstallDir 'start-pasadhi.cmd'
         $lnk.WorkingDirectory = $InstallDir
-        $lnk.Description = 'PASADHI Work v1.1.0 - Sovereign Offline AI & Local Compute'
+        $lnk.Description = 'PASADHI Work v1.1.1 - Sovereign Offline AI & Local Compute'
         $lnk.Save()
     }
 } catch { }
 
 Write-Step "7/7 Running native engine self-tests & CLI smoke check"
-& (Join-Path $nativeBinDir "pasadhi-core-windows-$arch.exe") version
-& (Join-Path $nativeBinDir "pasadhi-core-windows-$arch.exe") sexa-split --workers 12
-& (Join-Path $nativeBinDir "pasadhi-kernel-windows-$arch.exe") self-test
-if ($LASTEXITCODE -ne 0) { throw 'C++20 self-test failed' }
-& $venvPy (Join-Path $InstallDir 'pasadhi_run.py') cli --help | Out-Null
-if ($LASTEXITCODE -ne 0) { throw 'PASADHI CLI smoke check failed' }
+if ((Invoke-Native (Join-Path $nativeBinDir "pasadhi-core-windows-$arch.exe") @('version')) -ne 0) { throw 'Rust core version check failed' }
+if ((Invoke-Native (Join-Path $nativeBinDir "pasadhi-core-windows-$arch.exe") @('sexa-split', '--workers', '12')) -ne 0) { throw 'Rust sexa-split check failed' }
+if ((Invoke-Native (Join-Path $nativeBinDir "pasadhi-kernel-windows-$arch.exe") @('self-test')) -ne 0) { throw 'C++20 self-test failed' }
+$cliCheck = Invoke-NativeQuiet $venvPy @((Join-Path $InstallDir 'pasadhi_run.py'), 'cli', '--help')
+if ($cliCheck.ExitCode -ne 0) { throw 'PASADHI CLI smoke check failed' }
 
 Write-Host ""
 Write-Host "==================================================================" -ForegroundColor Green
-Write-Host "  PASADHI v1.1.0 is installed and verified!" -ForegroundColor Green
+Write-Host "  PASADHI v1.1.1 is installed and verified!" -ForegroundColor Green
 Write-Host "  Location : $InstallDir" -ForegroundColor White
 Write-Host "  Run GUI  : $InstallDir\start-pasadhi.cmd  (or Desktop shortcut)" -ForegroundColor White
 Write-Host "  Run CLI  : $InstallDir\start-pasadhi-cli.cmd --help" -ForegroundColor White

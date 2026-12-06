@@ -4,6 +4,21 @@
 
 ---
 
+## 2026-12-06 17:24 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** แก้ไข `scripts/install-all.ps1` ให้รันได้บนเครื่องที่มี Python 3.14+ (ไม่มี Python 3.12) และป้องกัน PowerShell 5.1 แครชจาก `NativeCommandError` เมื่อคำสั่ง native เขียนข้อความลง stderr
+- **วิธีแก้ไข:**
+  - เพิ่มฟังก์ชัน `Invoke-NativeQuiet` และ `Invoke-Native` ที่สลับ `$ErrorActionPreference = 'Continue'` ชั่วคราวและตรวจ `$LASTEXITCODE` เอง ป้องกันไม่ให้ `py -3.12`, `git`, `winget`, `rustup`, `cargo`, `pip`, `go`, `clang++` ที่พ่นข้อความไป stderr แครชกลางคันบน Windows PowerShell 5.1
+  - ปรับ `Find-Python` ให้ตรวจจับ Python `3.12 / 3.13 / 3.11` และ `3.14+` (`py -3` และโฟลเดอร์มาตรฐาน) โดยไม่ล้มเหลวเมื่อเครื่องมีเฉพาะ Python 3.14.4
+  - ปรับขั้นตอน `pip install` ให้มี fallback อัตโนมัติ (หาก Python 3.14 ยังไม่มี wheel ของ `pywebview` ให้ติดตั้ง core deps ต่อได้และเปิดแอปในเบราว์เซอร์หลักอย่างราบรื่น)
+  - เพิ่ม fallback `-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH` ให้ `clang++` กรณีเครื่องมี Visual Studio 18 + Clang 20, อัปเดตเวอร์ชันแบนเนอร์เป็น `v1.1.1`, และยืนยัน pure 7-bit ASCII (no BOM)
+- **วันเวลา:** 2026-12-06 17:24 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - ตรวจ `byte[0] == '#'`, pure ASCII (0 BOM), PowerShell AST parse (0 errors), ทดสอบ `Invoke-NativeQuiet` กับ `py -3.99` (จำลองรุ่นที่ไม่มี) ผ่านโดยไม่ throw, และ push ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - นำคำสั่งไปรันทดสอบซ้ำบนเครื่องที่มี Python 3.14.4
+
+---
+
 ## 2026-12-06 15:59 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เปลี่ยนลิงก์ URL เว็บไซต์ทั้งหมดจาก `campong.online` เป็น `campong.co.th` ทั้งในโค้ด/เอกสาร/Landing Pages/Payment/Pitch, เอกสาร NIA และหน้า About ของ GitHub Repository
 - **วิธีแก้ไข:**
