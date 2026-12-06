@@ -4,6 +4,21 @@
 
 ---
 
+## 2026-12-06 15:18 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** แก้บั๊ก 2 จุดจากผลทดสอบจริงของสคริปต์ติดตั้ง One-Line (`scripts/install-all.ps1` และ `scripts/install-all.sh`): ลบ UTF-8 BOM ที่ทำให้ `irm | iex` แครช (`x64 is not recognized`) และเพิ่ม `-buildvcs=false` ให้ `go build` ผ่านเมื่อโฟลเดอร์แม่มี VCS อื่น (`.hg`)
+- **วิธีแก้ไข:**
+  - ลบ UTF-8 BOM (`U+FEFF`) และอักขระ non-ASCII (`—`) ออกจาก `scripts/install-all.ps1` ให้เป็น pure ASCII (no BOM) เพื่อป้องกัน Windows PowerShell 5.1 `Invoke-Expression` ตีความบรรทัดแรกที่มี BOM+`#` เป็นคำสั่งแทนคอมเมนต์
+  - เพิ่ม `-buildvcs=false` ในคำสั่ง `go build` ทั้งใน `scripts/install-all.ps1` และ `scripts/install-all.sh` แก้ error `multiple VCS detected: git ... and hg ...`
+  - เพิ่มการตรวจสอบ `byte[0] != 0xEF` (no BOM), pure ASCII check, PowerShell AST parse, `bash -n`, และ push ขึ้น `origin/main` ทันที
+- **วันเวลา:** 2026-12-06 15:18 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `scripts/install-all.ps1`: 0 BOM, 0 non-ASCII, 0 PowerShell parse errors; `scripts/install-all.sh`: `bash -n` exit 0
+  - Push ขึ้น `origin/main` เรียบร้อย พร้อมรัน `irm ... | iex` ซ้ำได้ทันที
+- **ค้าง/ต่อไป:**
+  - ทดสอบรันคำสั่ง One-Line ซ้ำบนเครื่อง Windows เพื่อยืนยันจบครบ 7/7 ขั้นตอน
+
+---
+
 ## 2026-12-06 15:02 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** แก้ไขตัวติดตั้ง Windows (`scripts/install-all.ps1`) ให้รองรับเครื่องใหม่เปล่าที่ไม่มีคอมโพเนนต์/ไม่มี winget/ไม่มีสิทธิ์ Admin, เพิ่ม WebView2 fallback, ฝัง Windows PE VersionInfo และสร้างระบบ Code Signing เพื่อแก้ปัญหา Windows SmartScreen Unknown Publisher
 - **วิธีแก้ไข:**

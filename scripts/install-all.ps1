@@ -1,4 +1,4 @@
-﻿# PASADHI v1.1.0 Full-Stack One-Line Installer for Windows (x64 / ARM64)
+# PASADHI v1.1.0 Full-Stack One-Line Installer for Windows (x64 / ARM64)
 # Bare-PC & Zero-Admin Resilient:
 # - Works on a fresh Windows 10/11 PC even WITHOUT winget, WITHOUT Visual Studio,
 #   and WITHOUT Administrator privileges (falls back to official HTTPS user-space
@@ -322,10 +322,10 @@ if ($WithDocker) {
     }
 }
 
-Write-Step "2/7 Configuring Rust toolchain ($rustTriple — no Visual Studio required)"
+Write-Step "2/7 Configuring Rust toolchain ($rustTriple - no Visual Studio required)"
 Ensure-Rust $arch $rustTriple
 
-Write-Step "3/7 Cloning PASADHI (sparse checkout — skips ~1.3 GB legacy archives)"
+Write-Step "3/7 Cloning PASADHI (sparse checkout - skips ~1.3 GB legacy archives)"
 $repoUrl = 'https://github.com/camponggogo/pasadhi.git'
 if (Test-Path (Join-Path $InstallDir '.git')) {
     Push-Location $InstallDir
@@ -398,7 +398,7 @@ try {
     & go test -count=1 ./...
     if ($LASTEXITCODE -ne 0) { throw 'Go pasadhi-pqc tests failed' }
     $pqcOut = Join-Path $pqcBinDir "pasadhi-pqc-windows-$arch.exe"
-    & go build -trimpath -o $pqcOut .
+    & go build -buildvcs=false -trimpath -o $pqcOut .
     if ($LASTEXITCODE -ne 0) { throw 'Go pasadhi-pqc build failed' }
 } finally {
     Pop-Location
@@ -442,7 +442,7 @@ try {
         $lnk = $wsh.CreateShortcut((Join-Path $desktop 'PASADHI Work.lnk'))
         $lnk.TargetPath = Join-Path $InstallDir 'start-pasadhi.cmd'
         $lnk.WorkingDirectory = $InstallDir
-        $lnk.Description = 'PASADHI Work v1.1.0 — Sovereign Offline AI & Local Compute'
+        $lnk.Description = 'PASADHI Work v1.1.0 - Sovereign Offline AI & Local Compute'
         $lnk.Save()
     }
 } catch { }

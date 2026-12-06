@@ -194,7 +194,7 @@ CXX_BIN="$(command -v c++ || command -v g++ || command -v clang++)"
 (
     cd "$INSTALL_DIR/transport/pqc"
     CGO_ENABLED=0 go test -count=1 ./...
-    CGO_ENABLED=0 go build -trimpath -o "$PQC_BIN_DIR/pasadhi-pqc-${OS}-${ARCH}" .
+    CGO_ENABLED=0 go build -buildvcs=false -trimpath -o "$PQC_BIN_DIR/pasadhi-pqc-${OS}-${ARCH}" .
     chmod 755 "$PQC_BIN_DIR/pasadhi-pqc-${OS}-${ARCH}"
 )
 
