@@ -1,3 +1,7 @@
+html {
+  color-scheme: light;
+  background: #e4e0ef;
+}
 html:has(body.landing) {
   color-scheme: light;
   background: #e4e0ef;

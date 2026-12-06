@@ -4,6 +4,21 @@
 
 ---
 
+## 2026-12-06 15:57 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** ปรับ Landing Page (`web/index.html`, `web/th/index.html`) และตัวสร้างตารางดาวน์โหลด (`scripts/prepare_website_release.py`) ให้เป็น HTML5 + CSS + Vanilla JS ล้วนพร้อมอัปโหลดขึ้น Web Hosting ธรรมดา โดยทุกลิงก์ดาวน์โหลดชี้ตรงไปที่ GitHub ทั้งหมด
+- **วิธีแก้ไข:**
+  - ปรับ `scripts/prepare_website_release.py` (`_github_download_url`, `tables`, `download_pages`, `--sync-tables`) ให้ลิงก์ดาวน์โหลดทุกตัวบนหน้าเว็บ (`web/index.html` และ `web/th/index.html`) ชี้ตรงไปยัง `https://github.com/camponggogo/pasadhi/releases/download/v<ver>/<file>` (สำหรับ GitHub Releases เช่น `v1.1.1`, `v1.1.0`, `v0.2.25`, `v0.2.24`, `v0.2.21`) และ `https://github.com/camponggogo/pasadhi/raw/main/web/download/...` (สำหรับรุ่นเก่าย้อนหลัง)
+  - ปรับลิงก์ PPTX, Solution PDF, Full Paper PDF และ `release.json` บน `web/index.html` และ `web/th/index.html` ให้ชี้ตรงไปยัง GitHub ทั้งหมด, แก้ลิงก์ iframe `./anatomy/pool.html` → `./anatomy/pasadhi-pool.html` และ `./anatomy/mesh.html` → `./anatomy/pasadhi-mesh.html` ที่เดิมชื่อไฟล์ไม่ตรง, เพิ่มลิงก์เมนูไปหน้า `Buy Credits / ซื้อเครดิต`, เพิ่ม CSS fallback ใน `web/landing.css`, และสร้างคู่มืออัปโหลดขึ้นโฮสต์ธรรมดา `web/README-HOSTING.th.md` (ไม่ต้องอัปโหลดโฟลเดอร์ `web/download/` ~1.4 GB)
+- **วันเวลา:** 2026-12-06 15:57 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `python scripts/prepare_website_release.py --check`: `Verified 26 download versions, download tables and latest v1.1.1.`
+  - สคริปต์ตรวจสอบลิงก์ทั้ง `web/index.html` และ `web/th/index.html`: **0 local download links, 0 broken local assets, 158 direct GitHub download links** ต่อหน้า
+  - Push ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - อัปโหลดไฟล์หน้าเว็บใน `web/` (ข้าม `web/download/`) ขึ้น shared web hosting ได้ทันที
+
+---
+
 ## 2026-12-06 15:41 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** บิลด์แพ็กเกจ **`v1.1.1`** ครบทุก OS (Windows x64, Linux, macOS, Android, PQC 6 แพลตฟอร์ม), stage ลง `web/download/v1.1.1/` + `latest/`, อัปเดต CI `.github/workflows/release.yml` ให้ฝัง Rust + C++20 ลง native desktop ทุก OS, และ push + tag `v1.1.1` สร้าง GitHub Release ล่าสุด
 - **วิธีแก้ไข:**

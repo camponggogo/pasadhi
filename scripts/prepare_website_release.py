@@ -20,6 +20,22 @@ BEGIN = '<!-- PASADHI DOWNLOADS START -->'
 END = '<!-- PASADHI DOWNLOADS END -->'
 QUICK_BEGIN = '<!-- PASADHI QUICK START START -->'
 QUICK_END = '<!-- PASADHI QUICK START END -->'
+GITHUB_RELEASES = 'https://github.com/camponggogo/pasadhi/releases/download'
+GITHUB_RAW_DOWNLOAD = 'https://github.com/camponggogo/pasadhi/raw/main/web/download'
+PUBLISHED_RELEASES = {'0.2.21', '0.2.24', '0.2.25', '1.1.0', '1.1.1'}
+
+
+def _github_download_url(folder, row_or_name, version=None):
+    if isinstance(row_or_name, dict):
+        ver = row_or_name['version']
+        filename = row_or_name.get('versioned_file') or row_or_name['file']
+        if ver in PUBLISHED_RELEASES or tuple(map(int, ver.split('.'))) >= (1, 1, 0):
+            return f'{GITHUB_RELEASES}/v{ver}/{filename}'
+        return f'{GITHUB_RAW_DOWNLOAD}/{folder}/{row_or_name["file"]}'
+    ver = version or folder.removeprefix('v')
+    if VERSION.fullmatch(ver) and (ver in PUBLISHED_RELEASES or tuple(map(int, ver.split('.'))) >= (1, 1, 0)):
+        return f'{GITHUB_RELEASES}/v{ver}/{row_or_name}'
+    return f'{GITHUB_RAW_DOWNLOAD}/{folder}/{row_or_name}'
 VERSION = re.compile(r'(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)')
 NAME = re.compile(r'PASADHI(?:-(Desktop|Worker))?-((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))'
                   r'(?:-(windows(?:-x64)?|linux(?:-source|-x64)?|macos(?:-source|-arm64|-x64)?|android-termux|android(?:-debug)?|source|PQC))?'
@@ -165,21 +181,25 @@ def publish_latest(version, entries, temporary):
 
 
 def tables(versions, latest):
-    rows = [('Latest · v' + next(iter(versions)), 'latest', latest)]
-    rows += [('v' + version, 'v' + version, items) for version, items in versions.items()]
+    latest_version = next(iter(versions))
+    rows = [('Latest · v' + latest_version, 'latest', latest, latest_version)]
+    rows += [('v' + version, 'v' + version, items, version) for version, items in versions.items()]
     headers = ('Version', *LABELS, 'SHA-256')
     md = ['| ' + ' | '.join(headers) + ' |', '| ' + ' | '.join(['---'] * len(headers)) + ' |']
     html = ['<table><thead><tr>' + ''.join(f'<th scope="col">{name}</th>' for name in headers) + '</tr></thead><tbody>']
-    for title, folder, package in rows:
+    for title, folder, package, version in rows:
         markdown_cells, html_cells = [title], [f'<th scope="row">{escape(title)}</th>']
         for platform in PLATFORMS:
-            links = [(row['label'], row['file']) for row in package if row['platform'] == platform]
-            markdown_cells.append(' · '.join(f'[{label}](web/download/{folder}/{name})' for label, name in links) or '—')
-            html_cells.append('<td>' + (' · '.join(f'<a href="download/{folder}/{escape(name)}">{escape(label)}</a>'
-                                                   for label, name in links) or '—') + '</td>')
+            matches = [row for row in package if row['platform'] == platform]
+            markdown_cells.append(' · '.join(f"[{row['label']}](web/download/{folder}/{row['file']})" for row in matches) or '—')
+            html_cells.append('<td>' + (' · '.join(
+                f'<a href="{escape(_github_download_url(folder, row))}">{escape(row["label"])}</a>'
+                for row in matches
+            ) or '—') + '</td>')
         checksum = f'download/{folder}/SHA256SUMS.txt'
+        gh_checksum = _github_download_url(folder, 'SHA256SUMS.txt', version=version)
         md.append('| ' + ' | '.join([*markdown_cells, f'[SHA-256](web/{checksum})']) + ' |')
-        html.append('<tr>' + ''.join(html_cells) + f'<td><a href="{checksum}">SHA-256</a></td></tr>')
+        html.append('<tr>' + ''.join(html_cells) + f'<td><a href="{escape(gh_checksum)}">SHA-256</a></td></tr>')
     return '\n'.join(md), '\n'.join(html + ['</tbody></table>'])
 
 
@@ -218,7 +238,7 @@ def download_pages(versions, latest):
     yield WEB / 'index.html', html
     thai = WEB / 'th' / 'index.html'
     if thai.is_file() and BEGIN in thai.read_text(encoding='utf-8'):
-        yield thai, html.replace('href="download/', 'href="../download/')
+        yield thai, html
 
 
 def _release_dirs(base):
@@ -271,9 +291,19 @@ def main():
     parser.add_argument('--version', help='version for an unversioned Android CI artifact')
     parser.add_argument('--verify', action='store_true', help='validate all existing archive members and checksums')
     parser.add_argument('--check', action='store_true', help='verify published files and tables without writing')
+    parser.add_argument('--sync-tables', action='store_true', help='regenerate README and HTML download tables from existing manifests')
     args = parser.parse_args()
     if args.check:
         verify_downloads()
+        return
+    if args.sync_tables:
+        folders = _release_dirs(DOWNLOAD)
+        versions = {folder.name[1:]: json.loads((folder / 'release.json').read_text(encoding='utf-8')) for folder in folders}
+        latest = json.loads((DOWNLOAD / 'latest' / 'release.json').read_text(encoding='utf-8'))
+        for path, table in download_pages(versions, latest):
+            update_block(path, table)
+        update_block(README, quick_start(latest), QUICK_BEGIN, QUICK_END)
+        print(f"Synced download tables for {len(versions)} versions (latest v{next(iter(versions))}).")
         return
     if args.version and VERSION.fullmatch(args.version) is None:
         parser.error('--version requires major.minor.patch')
