@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-12-06 17:38 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** แก้บั๊กฟังก์ชัน `Invoke-Native` ใน `scripts/install-all.ps1` ที่ PowerShell ดึง stdout ของ `pip` เข้าไปรวมกับค่า return จนทำให้ `if ((Invoke-Native ...) -ne 0)` มองว่า `pip install` ล้มเหลวทั้งที่ exit code เป็น 0
+- **วิธีแก้ไข:**
+  - เพิ่ม `| Out-Host` ใน `& $Exe @ArgList | Out-Host` และ cast `return [int]$LASTEXITCODE` ใน `Invoke-Native` เพื่อให้ stdout แสดงผลบนหน้าจอและฟังก์ชันคืนค่าเป็นจำนวนเต็ม `[int]` เพียงค่าเดียว
+  - ทดสอบจริงบน PowerShell 5.1 ด้วยคำสั่งที่พ่น stdout แล้วตรวจ `((Invoke-Native ...) -ne 0) -eq $false` และตรวจ pure ASCII (no BOM) + AST parse 0 errors ก่อน push ขึ้น `origin/main`
+- **วันเวลา:** 2026-12-06 17:38 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - ผ่านการทดสอบสดบน Windows PowerShell 5.1 (`stdout` แสดงปกติ, `Invoke-Native` คืนค่า `[int]0` แม่นยำ), ASCII no-BOM ผ่าน, AST 0 errors, และ push ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ทดสอบรันคำสั่ง One-Line บนเครื่อง Windows อีกครั้ง
+
+---
+
 ## 2026-12-06 17:34 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** แก้ไข `scripts/install-all.sh` บน Arch Linux และ CachyOS (เลิกสั่ง `pacman -Syu` อัปเกรดทั้งระบบ 828 แพ็กเกจ / 2.5 GiB และแยก GTK/WebKit เป็น optional พร้อมรองรับ Python 3.13/3.14)
 - **วิธีแก้ไข:**

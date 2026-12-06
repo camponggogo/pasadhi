@@ -63,8 +63,8 @@ function Invoke-Native([string]$Exe, [string[]]$ArgList) {
     $ErrorActionPreference = 'Continue'
     try {
         $global:LASTEXITCODE = 0
-        & $Exe @ArgList
-        return $LASTEXITCODE
+        & $Exe @ArgList | Out-Host
+        return [int]$LASTEXITCODE
     } finally {
         $ErrorActionPreference = $prev
     }
