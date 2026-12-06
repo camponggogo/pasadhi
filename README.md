@@ -5,7 +5,7 @@
 **A virtual distributed machine for old hardware.** PASADHI turns a room of ageing PCs into one addressable
 compute surface — polyglot, hybrid number-system, post-quantum encrypted, and honest about what each generation of CPU can actually do.
 
-> **Latest:** **v1.1.1 Hybrid Number-System Core** — [Download Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.1) · [v1.1 White Paper (PDF)](paper/PASADHI-v1.1-White-Paper.pdf) · [Meta Global AI Developer Hackathon Gallery](https://cerebralvalley.ai/e/meta-ai-developer-hackathon/hackathon/gallery/152)
+> **Latest:** **v1.1.1 Hybrid Number-System Core** — [Download Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.1) · [v1.1 White Paper (PDF)](paper/PASADHI-v1.1-White-Paper.pdf) · [Code Signing Policy](CODE_SIGNING_POLICY.md) · [Privacy Policy](PRIVACY.md) · [Meta Global AI Developer Hackathon Gallery](https://cerebralvalley.ai/e/meta-ai-developer-hackathon/hackathon/gallery/152)
 
 ### Why PASADHI? Key Strengths
 

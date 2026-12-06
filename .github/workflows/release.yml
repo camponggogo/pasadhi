@@ -71,6 +71,9 @@ jobs:
     needs: pqc
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    env:
+      HAS_PFX: ${{ secrets.PASADHI_SIGN_PFX_BASE64 != '' }}
+      SIGNPATH_READY: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -119,10 +122,45 @@ jobs:
           Pop-Location
       - name: Build native desktop app
         run: python scripts/build_desktop.py native --output out --pqc-binaries pqc-bin
-      - uses: actions/upload-artifact@v4
+      - name: Sign Windows executables with PFX (optional, when PASADHI_SIGN_PFX_BASE64 secret is set)
+        if: runner.os == 'Windows' && env.HAS_PFX == 'true'
+        shell: pwsh
+        env:
+          PASADHI_SIGN_PFX_BASE64: ${{ secrets.PASADHI_SIGN_PFX_BASE64 }}
+          PASADHI_SIGN_PASSWORD: ${{ secrets.PASADHI_SIGN_PASSWORD }}
+        run: |
+          $pfxPath = Join-Path $env:RUNNER_TEMP 'pasadhi-codesign.pfx'
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:PASADHI_SIGN_PFX_BASE64))
+          try {
+            $env:PASADHI_SIGN_PFX = $pfxPath
+            .\scripts\sign_windows.ps1 -TargetDir "out"
+          } finally {
+            Remove-Item -Force $pfxPath -ErrorAction SilentlyContinue
+          }
+      - name: Upload build artifact
+        id: upload-desktop
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ (runner.os == 'Windows' && env.SIGNPATH_READY == 'true') && format('unsigned-{0}', matrix.artifact) || matrix.artifact }}
+          path: out/**
+          if-no-files-found: error
+      - name: Submit Windows artifact to SignPath Foundation (automatic once approved & configured)
+        if: runner.os == 'Windows' && env.SIGNPATH_READY == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'pasadhi' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.upload-desktop.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-out
+      - name: Upload SignPath-signed Windows artifact
+        if: runner.os == 'Windows' && env.SIGNPATH_READY == 'true'
+        uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: out/**
+          path: signed-out/**
           if-no-files-found: error
 
   portable:

@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-12-06 19:50 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เตรียมระบบขออนุมัติและเซ็นชื่อ Windows Publisher อัตโนมัติครบทุกเงื่อนไขของ **SignPath Foundation (ฟรีสำหรับ MIT)** และ **PFX/Trusted Signing** (`CODE_SIGNING_POLICY.md`, `PRIVACY.md`, `.github/workflows/release.yml`, `docs/SIGNPATH-APPLICATION-READY.md`) และ push ขึ้น `main`
+- **วิธีแก้ไข:**
+  - สร้าง `CODE_SIGNING_POLICY.md` และ `PRIVACY.md` ที่ root ของ repo ตามเงื่อนไขบังคับของ SignPath Foundation Open Source Program พร้อมใส่ลิงก์ชัดเจนที่หัว `README.md`
+  - เพิ่มขั้นตอนเซ็นชื่อ Windows `.exe` อัตโนมัติใน `.github/workflows/release.yml` (ประกาศ `HAS_PFX` และ `SIGNPATH_READY` ที่ job-level `env:` ของ `desktop`, รองรับทั้ง `signpath/github-action-submit-signing-request@v3` โดยแยกชื่อ artifact `unsigned-PASADHI-windows` → เซ็นแล้วอัปโหลดเป็น `PASADHI-windows` เพื่อไม่ชนกับ `download-site`/`release`, และรองรับ `scripts/sign_windows.ps1` เมื่อตั้งค่า `PASADHI_SIGN_PFX_BASE64`) โดยกั้นเงื่อนไข `if` ไว้ปลอดภัยไม่กระทบ build ปัจจุบัน
+  - สร้าง `docs/SIGNPATH-APPLICATION-READY.md` รวมข้อความพร้อมคัดลอกกรอกใบสมัคร SignPath Foundation, Microsoft Security Intelligence WDSI (พร้อม SHA-256 ของ `PASADHI-1.1.1-windows-x64.zip`) และ Microsoft Trusted Signing
+- **วันเวลา:** 2026-12-06 19:52 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - ตรวจ `yaml.safe_load` ของ `.github/workflows/release.yml` ผ่าน (`YAML OK`, ครบ 7 jobs) และ `python scripts/prepare_website_release.py --check` ผ่าน (`Verified 26 download versions, download tables and latest v1.1.1.`) พร้อม push ขึ้น `origin/main` เพื่อให้หน้าเว็บตรวจสอบของ SignPath เห็น `CODE_SIGNING_POLICY.md` และ `PRIVACY.md` ทันที
+- **ค้าง/ต่อไป:**
+  - เจ้าของโครงการกดยื่นใบสมัครด้วยตนเอง (KYC/ข้อตกลงกฎหมาย) ที่ https://about.signpath.io/product/open-source หรือส่งไฟล์ `v1.1.1` ที่ https://www.microsoft.com/en-us/wdsi/filesubmission แล้วนำ Token ที่ได้มาวางใน GitHub Secrets
+
+---
+
 ## 2026-12-06 18:03 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** สร้างชุดจำลองทดสอบติดตั้งข้าม OS (Docker 9 Linux distros + macOS 15 + Windows PS 5.1/7), แก้ไขบั๊กจริงทุกจุดจนผ่านครบ **12/12 สภาพแวดล้อม (100% ALL GREEN)**, จัดทำตาราง OS Compatibility (`docs/OS-COMPATIBILITY-MATRIX.md` + `README.md`) และ push ขึ้น GitHub `main`
 - **วิธีแก้ไข:**
