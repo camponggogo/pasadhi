@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-12-06 12:57 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** ขยายรายละเอียดหัวข้อ `One-Line Full-Stack Install` และ `Resource Preparation Guide` ครบทั้ง 5 ระดับใน `README.md` และ push ขึ้น GitHub `main`
+- **วิธีแก้ไข:**
+  - เพิ่มคำสั่งแบบรวม Docker + auto-launch, ตัวแปร env (`PASADHI_DIR`, `PASADHI_REF`, `PASADHI_WITH_DOCKER`, `PASADHI_LAUNCH`), ขั้นตอน inspect-before-run เพื่อความปลอดภัย, รายการ 5 ขั้นตอนที่สคริปต์ทำให้โดยละเอียด (LLVM-MinGW ประหยัด 5–6 GB, sparse clone < 25 MB, pinned `.venv`, native build + self-test, launchers) และตาราง Resource Preparation Guide ครบทั้ง 5 ระดับ (รวม `gpt-oss:20b` และหมายเหตุ Android APK `+3–4 GB`) ใน `README.md`
+  - ไม่มีการแก้ไขซอร์สโค้ดหรือ dependencies
+- **วันเวลา:** 2026-12-06 12:57 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - ตรวจ `python scripts/prepare_website_release.py --check` ผ่าน และ push `README.md` + `ai_update_log.md` ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง
+
+---
+
 ## 2026-12-06 12:48 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** สร้างสคริปต์ติดตั้งครบระบบในคำสั่งเดียว (`scripts/install-all.ps1` และ `scripts/install-all.sh`) พร้อมตารางประมาณการทรัพยากร (Disk / RAM / CPU / Download) ใน `README.md` และ push ขึ้น GitHub `main`
 - **วิธีแก้ไข:**

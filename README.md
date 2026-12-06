@@ -101,25 +101,46 @@ Verified v1.1.0 UI snapshots with the deepened Royal-Violet theme (`#492d7c`), P
 
 ### One-Line Full-Stack Install (SDKs, Compilers & Native Build)
 
-Installs Git, Python 3.12+, Rust (`std`-only core), C++20 compiler (`LLVM-MinGW`/GCC/Clang), Go >= 1.25 (PQC transport), Python packages, sparse-clones PASADHI (skipping ~1.3 GB legacy download archives), builds all native engines, runs self-tests, and creates ready-to-run GUI/CLI launchers:
+Install the entire **PASADHI v1.1.0** polyglot stack — libraries, SDKs, compilers, native engines, self-tests, and ready-to-run GUI/CLI launchers — in a single command ([install-all.ps1](scripts/install-all.ps1) · [install-all.sh](scripts/install-all.sh)):
 
 - **Windows (PowerShell 5.1 / 7+):**
   ```powershell
+  # Standard full-stack install (Git, Python 3.12, Rust, C++20 LLVM-MinGW, Go >= 1.25 + build & test)
   irm https://raw.githubusercontent.com/camponggogo/pasadhi/main/scripts/install-all.ps1 | iex
+
+  # Full-stack + Docker Desktop (Offline AI VPS) + auto-launch PASADHI Work
+  $env:PASADHI_WITH_DOCKER='1'; $env:PASADHI_LAUNCH='1'; irm https://raw.githubusercontent.com/camponggogo/pasadhi/main/scripts/install-all.ps1 | iex
   ```
-  *(Optional: set `$env:PASADHI_WITH_DOCKER='1'` to include Docker Desktop, or `$env:PASADHI_LAUNCH='1'` to launch immediately.)*
 - **Linux (Ubuntu/Debian/Fedora/Arch) & macOS:**
   ```bash
+  # Standard full-stack install (Git, Python 3.12+, GTK/WebKit, C++20, Rust, Go >= 1.25 + build & test)
   curl -fsSL https://raw.githubusercontent.com/camponggogo/pasadhi/main/scripts/install-all.sh | bash
-  ```
-  *(Optional: prefix with `PASADHI_WITH_DOCKER=1` for Docker Engine/Desktop or `PASADHI_LAUNCH=1` to launch immediately. Scripts: [install-all.ps1](scripts/install-all.ps1) · [install-all.sh](scripts/install-all.sh).)*
 
-| Profile | Download | Free Disk Space | RAM | CPU |
-|---|---|---|---|---|
-| **Pre-built Desktop ZIP** (runtime only) | ~25–30 MB | ~150 MB | 512 MB – 2 GB | x86_64 (SSE2+) / ARM64, 2+ cores |
-| **Full-Stack One-Line Install** (all SDKs + compilers + native build) | ~0.7–1.1 GB | **4 – 5 GB** | **4 GB min** (8 GB rec. for Rust LTO) | 2+ cores (1–8 min compile) |
-| **+ Offline AI VPS (Light 270M–1.7B models)** | +2.5–3.5 GB | **12 – 15 GB** | **4 – 8 GB** | 2–4+ cores |
-| **+ Offline AI VPS (Thai / Global 4B–8B models)** | +5–10 GB | **25 – 35 GB** | **8 – 16 GB** | 4+ cores (AVX2 rec.) |
+  # Full-stack + Docker (Offline AI VPS) + auto-launch PASADHI Work
+  curl -fsSL https://raw.githubusercontent.com/camponggogo/pasadhi/main/scripts/install-all.sh | PASADHI_WITH_DOCKER=1 PASADHI_LAUNCH=1 bash
+  ```
+- **Optional environment overrides & inspect-before-run:**
+  - `PASADHI_DIR` (default `~/pasadhi`), `PASADHI_REF` (default `main`), `PASADHI_WITH_DOCKER=1`, `PASADHI_LAUNCH=1`.
+  - To inspect before executing: download first with `curl -fsSLO https://raw.githubusercontent.com/camponggogo/pasadhi/main/scripts/install-all.sh` (or `irm ... -OutFile install-all.ps1`), review the script, then run it locally.
+
+**What the one-line installer sets up automatically:**
+1. **SDKs & Compilers:** Git, Python 3.12+, Go `>= 1.25`, Rust (`rustup --profile minimal`), and a C++20 compiler — on Windows it uses **LLVM-MinGW UCRT** (`clang++` + `lld`), saving **5–6 GB** compared to Visual Studio Build Tools; on Linux it also installs `g++` and GTK3/WebKit2.
+2. **Sparse Source Clone (`--depth 1 --filter=blob:none --sparse`):** Skips ~1.3 GB of historical release archives under `web/download/`, downloading **< 25 MB** of source code.
+3. **Isolated Python `.venv`:** Installs pinned runtime dependencies (`psutil==7.2.2`, `zeroconf==0.153.0`, `pywebview==6.2.1`, `pystray==0.19.5`, plus `PyGObject`/`pycairo` on Linux).
+4. **Native Polyglot Build & Verification:** Compiles and runs unit/self-tests for Rust `pasadhi-core` (Sexagesimal `60^4` + 512-trit POPCNT), C++20 `pasadhi-kernel` (`f32`/`int8` + `Trit` LUT-5/POPCNT), and Go `pasadhi-pqc` (`TLS 1.3 X25519MLKEM768` + `.psdi`, `GOGC=50`).
+5. **Ready-to-Run Launchers:** Generates `start-pasadhi.cmd` / `start-pasadhi.sh` (GUI) and `start-pasadhi-cli.cmd` / `start-pasadhi-cli.sh` (CLI) that work regardless of install folder name.
+
+#### Resource Preparation Guide
+
+| Usage Tier | Network Download | Free Disk Space to Prepare | RAM (Min / Recommended) | CPU |
+|---|---:|---:|---:|---|
+| **1. Pre-built Desktop ZIP** *(runtime only, no compilers)* | ~25–30 MB | **~150 MB** | 512 MB / 2 GB | x86_64 (SSE2+) or ARM64, 2+ cores |
+| **2. Full-Stack One-Line Install** *(all SDKs + compilers + native build)* | ~0.7–1.1 GB | **4 – 5 GB** | **4 GB** min / **8 GB** rec. *(Rust LTO link peaks ~1–2 GB; runtime uses ~100–300 MB)* | 2+ cores (~1–3 min build on modern CPUs, ~4–8 min on older dual-core PCs) |
+| **3. + Offline AI VPS (Light 270M–1.7B models)** *(`gemma3:270m`, `qwen3:0.6b`, `gemma3:1b`)* | +2.5–3.5 GB *(Docker + Ollama image + model)* | **12 – 15 GB** | **4 – 8 GB** | 2–4+ cores |
+| **4. + Offline AI VPS (Thai & Global 4B–8B models)** *(OpenThaiGPT 7B, Typhoon 4B/8B, Pathumma 7B–8B, ThaiLLM 8B, THaLLE 7B)* | +5–10 GB *(~2.0–5.2 GB per model)* | **25 – 35 GB** *(room for 2–3 models)* | **8 GB** (3B–4B) / **16 GB** (7B–8B `Q4_K_M`) | 4+ cores (AVX2 recommended) |
+| **5. + Heavy Model (`gpt-oss:20b`)** | +16 GB | **40 – 50 GB** | **16 – 32 GB** | 6–8+ cores (or GPU VRAM >= 16 GB) |
+
+- **Optional Android APK build (`android/`):** Prepare an extra **+3 – 4 GB** disk space for JDK 17 (Temurin), Gradle 8.9, and Android SDK API 35.
 
 ```bash
 # Manual build & test of native Hybrid Number-System engines (v1.1.0)
