@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-12-06 12:38 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เพิ่มกฎ GitHub Linguist ใน `.gitattributes` เพื่อให้แถบ Languages บน GitHub แสดงภาษาจริงของสถาปัตยกรรม Polyglot `v1.1.0` (`Rust`, `C++`, `Go`, `Python`, `JavaScript`, `HTML`, `CSS`, `Java`) ครบถ้วน
+- **วิธีแก้ไข:**
+  - ตรวจสอบ `gh api repos/camponggogo/pasadhi/languages` พบว่าแคช Linguist บน GitHub ยังค้างสถิติเดิมก่อน merge `v1.1.0` (ยังไม่มี `Rust` 28 KB และ `C++` 18.6 KB) และไฟล์แพ็กเกจเก่าใน `web/download/` กับหน้าเว็บสแตติก (`web/anatomy/`, `web/pitch/`, `web/index.html`, `web/th/`) ทำให้ HTML/Python กลบ `C++` จนตกไปอยู่ใน `Other`
+  - เพิ่มกฎ `.gitattributes` กำหนด `dist/**`, `web/download/**`, `web/fonts/**` เป็น `linguist-vendored`, `output/**` เป็น `linguist-generated`, หน้า landing/เอกสารสแตติก (`web/anatomy/**`, `web/pitch/**`, `web/th/**`, `web/index.html`, `web/*.css`, `web/*.js`, `brand/preview.html`, `paper/**`, `docs/**`) เป็น `linguist-documentation` และระบุ `linguist-detectable=true` สำหรับ `core/rust/**/*.rs`, `core/cpp/**/*.cpp`, `transport/pqc/**/*.go`
+  - คงกฎ `*.sh` / `*.command` เดิมไว้ และไม่มีการแก้ไขซอร์สโค้ดหรือ dependencies
+- **วันเวลา:** 2026-12-06 12:38 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - Push `.gitattributes` ขึ้น `origin/main` เพื่อกระตุ้นให้ GitHub Linguist คำนวณแถบ Languages ใหม่และตรวจผลผ่าน GitHub Languages API
+- **ค้าง/ต่อไป:**
+  - หาก GitHub Linguist ยังคำนวณแบบ asynchronous อยู่ ให้รีเฟรชหน้า GitHub อีกครั้งใน 1–3 นาที
+
+---
+
 ## 2026-12-06 12:35 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เพิ่มส่วนสรุปจุดแข็งและจุดขายหลัก (`Why PASADHI? Key Strengths`) ใต้โลโก้และชื่อโปรเจคบนสุดของ `README.md` และ push ขึ้น GitHub `main`
 - **วิธีแก้ไข:**

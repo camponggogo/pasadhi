@@ -1,2 +1,25 @@
 *.sh text eol=lf
 *.command text eol=lf
+
+# GitHub Linguist classification so the repository Languages bar reflects
+# PASADHI's polyglot runtime (Python, Go, Rust, C++, JS/HTML/CSS, Java)
+# rather than packaged download archives or static landing pages.
+dist/** linguist-vendored
+web/download/** linguist-vendored
+web/fonts/** linguist-vendored
+output/** linguist-generated
+
+web/anatomy/** linguist-documentation
+web/pitch/** linguist-documentation
+web/th/** linguist-documentation
+web/index.html linguist-documentation
+web/*.css linguist-documentation
+web/*.js linguist-documentation
+brand/preview.html linguist-documentation
+paper/** linguist-documentation
+docs/** linguist-documentation
+
+core/rust/**/*.rs linguist-detectable=true
+core/cpp/**/*.cpp linguist-detectable=true
+transport/pqc/**/*.go linguist-detectable=true
+
