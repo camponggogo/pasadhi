@@ -665,3 +665,12 @@ def test_unlimited_machines_in_lan_group_including_duplicate_hostnames():
         assert len(shared) == 2
     finally:
         srv.close()
+
+
+def test_app_icon_assets_and_favicon_ready():
+    from pasadhi.app import work_gui, work_window
+
+    assert work_gui.ICON_ICO.is_file() and work_gui.ICON_ICO.stat().st_size > 1024
+    assert work_gui.ICON_PNG.is_file() and work_gui.ICON_PNG.stat().st_size > 1024
+    assert work_window.WINDOWS_APP_USER_MODEL_ID == 'th.co.campong.pasadhi.work'
+    assert work_window.LINUX_APP_ID == 'pasadhi-work'

@@ -4,6 +4,30 @@
 
 ---
 
+## 2026-12-07 03:42 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เพิ่มและผูก **ไอคอนแอป PASADHI** ให้แสดงครบทั้งบน **Desktop Shortcut, Start Menu, Application Bar / Taskbar / Dock, System Tray และ Browser Tab** ทุก OS (Windows, Linux, macOS, Android)
+- **วิธีแก้ไข:**
+  - `brand/pasadhi.ico`, `brand/pasadhi-256.png`: สร้างไอคอนสี่เหลี่ยมจัตุรัสตัดขอบโปร่งแสงจาก `brand/logo-light-transparent.png` แบบ multi-size (`16`–`256px` `.ico` + `256x256` `.png`) เพื่อให้คมชัดไม่เบี้ยว
+  - `app/work_window.py`:
+    - **Windows:** เรียก `SetCurrentProcessExplicitAppUserModelID('th.co.campong.pasadhi.work')` แยกแอปออกจากไอคอน Python, ตั้ง `window.native.Icon` + `WM_SETICON` (`ICON_SMALL` / `ICON_BIG`) ให้ Taskbar / Alt+Tab / Titlebar และ `native_tray.Icon` (System Tray) ใช้ `pasadhi.ico` แทน `python.exe` พร้อม `_sync_windows_shortcut_icons()` อัปเกรดไอคอนให้ `PASADHI Work.lnk` เดิมบน Desktop / Start Menu / Startup อัตโนมัติเมื่อเปิดแอป
+    - **Linux (GTK & Qt / KDE / GNOME):** ซิงก์ไอคอนลง `~/.local/share/icons/hicolor/256x256/apps/pasadhi-work.png`, ตั้ง `GLib.set_prgname('pasadhi-work')` + `Gtk.Window.set_default_icon_from_file()` / `QApplication.setWindowIcon()` + `setDesktopFileName('pasadhi-work')` และส่ง `icon=` ให้ `webview.start()`
+    - **macOS:** ตั้งไอคอน Dock ด้วย `NSApplication.setApplicationIconImage_`
+  - `app/work_gui.py`, `app/work_ui/index.html`: เพิ่ม endpoint `/favicon.ico` และ `/pasadhi-icon.png` พร้อมลิงก์ favicon + apple-touch-icon
+  - `scripts/install-all.ps1`: ตั้ง `$lnk.IconLocation = "$iconIco,0"` ให้ Desktop Shortcut, Start Menu Programs และ Windows Startup Shortcut
+  - `scripts/install-all.sh`: ติดตั้งไอคอน XDG hicolor + `StartupWMClass=pasadhi-work` บน Linux, สร้าง macOS `.app` bundle พร้อม `AppIcon.icns` (`sips` + `iconutil`) ใน `~/Applications` & `~/Desktop`, และใช้ `pasadhi-256.png` กับ Android Termux:Widget
+  - `scripts/build_desktop.py`: แนบ `pasadhi.ico` + `pasadhi-256.png` ลงแพ็กเกจและส่ง `--icon` ให้ทั้ง Windows `.exe` และ macOS `.app`
+  - `app/test_work.py`: เพิ่ม unit test `test_app_icon_assets_and_favicon_ready`
+- **วันเวลา:** 2026-12-07 03:42 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work_vps.py app/test_work.py app/test_work_update.py app/test_core_runtime.py -v`: **41 passed in 14.80s**
+  - `scripts/install-all.ps1`: pure 7-bit ASCII (no BOM) + PowerShell 5.1 AST OK
+  - `scripts/install-all.sh`: LF-only OK
+  - Push `main` และอัปเดต tag `v1.1.3` ขึ้น GitHub เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง (เมื่ออัปเดตและเปิดแอปบน Windows/Linux/macOS ไอคอนบน Taskbar, System Tray, Desktop และ Browser tab จะเปลี่ยนเป็นไอคอน PASADHI อัตโนมัติ)
+
+---
+
 ## 2026-12-07 03:37 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** ปลดล็อกจำนวนเครื่องในกลุ่มเป็น **ไม่จำกัดจำนวนเครื่อง** (ลบ limit เดิม 64 เครื่องใน backend และลบการตัดที่ 8 เครื่องบนกราฟ Dashboard) พร้อมแก้ข้อความ UI ที่เคยเขียน `"ทั้ง 2 เครื่อง"` / `"เทียบทั้ง 2 ฝั่ง"`
 - **วิธีแก้ไข:**

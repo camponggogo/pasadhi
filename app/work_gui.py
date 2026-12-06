@@ -26,6 +26,14 @@ LOGO_NAME = 'logo-light-transparent.png'
 LOGO = ASSETS / LOGO_NAME
 if not LOGO.is_file():
     LOGO = ASSETS.parents[1] / 'brand' / LOGO_NAME
+ICON_PNG = ASSETS / 'pasadhi-256.png'
+if not ICON_PNG.is_file():
+    ICON_PNG = ASSETS.parents[1] / 'brand' / 'pasadhi-256.png'
+if not ICON_PNG.is_file():
+    ICON_PNG = LOGO
+ICON_ICO = ASSETS / 'pasadhi.ico'
+if not ICON_ICO.is_file():
+    ICON_ICO = ASSETS.parents[1] / 'brand' / 'pasadhi.ico'
 UPLOADS = {'.png', '.jpg', '.jpeg', '.webp', '.wav', '.mp3', '.m4a', '.flac', '.ogg', '.webm', '.json'}
 MAX_BODY = 20 * 1024 * 1024
 GLOBAL_CENTER_PAYMENT_URL = 'https://campong.co.th/projects/pasadhi/payment'
@@ -953,7 +961,10 @@ class WorkRequest(BaseHTTPRequestHandler):
         assets = {'/': (ASSETS / 'index.html', 'text/html; charset=utf-8'),
                   '/work.css': (ASSETS / 'work.css', 'text/css; charset=utf-8'),
                   '/work.js': (ASSETS / 'work.js', 'text/javascript; charset=utf-8'),
-                  '/pasadhi-logo.png': (LOGO, 'image/png')}
+                  '/pasadhi-logo.png': (LOGO, 'image/png'),
+                  '/pasadhi-icon.png': (ICON_PNG, 'image/png'),
+                  '/favicon.ico': (ICON_ICO if ICON_ICO.is_file() else ICON_PNG,
+                                   'image/x-icon' if ICON_ICO.is_file() else 'image/png')}
         try:
             if path in assets:
                 filename, mime = assets[path]

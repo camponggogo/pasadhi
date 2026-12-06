@@ -65,7 +65,7 @@ function Confirm-YesNo([string]$Question, [string]$Override) {
     }
 }
 
-function New-PasadhiShortcut([string]$ShortcutPath, [string]$TargetPath, [string]$WorkDir, [string]$Description, [int]$WindowStyle = 1) {
+function New-PasadhiShortcut([string]$ShortcutPath, [string]$TargetPath, [string]$WorkDir, [string]$Description, [int]$WindowStyle = 1, [string]$IconPath = '') {
     $parent = Split-Path -Parent $ShortcutPath
     if ($parent -and -not (Test-Path $parent)) {
         New-Item -ItemType Directory -Force -Path $parent | Out-Null
@@ -76,6 +76,9 @@ function New-PasadhiShortcut([string]$ShortcutPath, [string]$TargetPath, [string
     $lnk.WorkingDirectory = $WorkDir
     $lnk.Description = $Description
     $lnk.WindowStyle = $WindowStyle
+    if ($IconPath -and (Test-Path $IconPath)) {
+        $lnk.IconLocation = "$IconPath,0"
+    }
     $lnk.Save()
 }
 
@@ -580,17 +583,30 @@ Write-Step "8/8 Desktop shortcut & Windows Startup setup"
 $createdDesktop = $false
 $createdStartup = $false
 $targetCmd = Join-Path $InstallDir 'start-pasadhi.cmd'
+$iconIco = Join-Path $InstallDir 'brand\pasadhi.ico'
+if (-not (Test-Path $iconIco)) {
+    $iconPng = Join-Path $InstallDir 'brand\logo-light-transparent.png'
+    if (Test-Path $iconPng) {
+        Invoke-NativeQuiet $venvPy @('-c', "from PIL import Image; im=Image.open(r'$iconPng').convert('RGBA'); im.save(r'$iconIco', format='ICO', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])") | Out-Null
+    }
+}
 
 if (Confirm-YesNo 'Create a Desktop shortcut for PASADHI Work?' $DesktopShortcutOpt) {
     try {
         $desktopDir = [Environment]::GetFolderPath('Desktop')
         if ($desktopDir -and (Test-Path $desktopDir)) {
             $desktopLnk = Join-Path $desktopDir 'PASADHI Work.lnk'
-            New-PasadhiShortcut $desktopLnk $targetCmd $InstallDir 'PASADHI Work v1.1.3 - Sovereign Offline AI & Local Compute' 1
+            New-PasadhiShortcut $desktopLnk $targetCmd $InstallDir 'PASADHI Work v1.1.3 - Sovereign Offline AI & Local Compute' 7 $iconIco
             $createdDesktop = $true
             Write-Host "  [ok] Desktop shortcut created: $desktopLnk" -ForegroundColor Green
         } else {
             Write-Host "  [warn] Desktop folder not found; skipped Desktop shortcut." -ForegroundColor Yellow
+        }
+        $startMenuDir = [Environment]::GetFolderPath('Programs')
+        if ($startMenuDir -and (Test-Path $startMenuDir)) {
+            $menuLnk = Join-Path $startMenuDir 'PASADHI Work.lnk'
+            New-PasadhiShortcut $menuLnk $targetCmd $InstallDir 'PASADHI Work v1.1.3 - Sovereign Offline AI & Local Compute' 7 $iconIco
+            Write-Host "  [ok] Start Menu shortcut created: $menuLnk" -ForegroundColor Green
         }
     } catch {
         Write-Host "  [warn] Could not create Desktop shortcut: $($_.Exception.Message)" -ForegroundColor Yellow
@@ -604,7 +620,7 @@ if (Confirm-YesNo 'Add PASADHI Work to Windows Startup (auto-start on login)?' $
         $startupDir = [Environment]::GetFolderPath('Startup')
         if ($startupDir) {
             $startupLnk = Join-Path $startupDir 'PASADHI Work.lnk'
-            New-PasadhiShortcut $startupLnk $targetCmd $InstallDir 'PASADHI Work v1.1.3 - Auto-start on login' 7
+            New-PasadhiShortcut $startupLnk $targetCmd $InstallDir 'PASADHI Work v1.1.3 - Auto-start on login' 7 $iconIco
             $createdStartup = $true
             Write-Host "  [ok] Startup shortcut created: $startupLnk" -ForegroundColor Green
         } else {

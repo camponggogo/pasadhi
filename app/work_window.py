@@ -1,10 +1,181 @@
 """Platform window for the PASADHI loopback application."""
 import ctypes
+import inspect
 import os
+from pathlib import Path
+import shutil
+import subprocess
 import sys
-from threading import Event, Lock
+from threading import Event, Lock, Thread
 
-from .work_gui import LOGO
+from .work_gui import ICON_ICO, ICON_PNG, LOGO
+
+WINDOWS_APP_USER_MODEL_ID = 'th.co.campong.pasadhi.work'
+LINUX_APP_ID = 'pasadhi-work'
+
+
+def _set_windows_app_id():
+    """Assign an explicit AppUserModelID so Windows Taskbar uses PASADHI's own icon instead of python.exe."""
+    if sys.platform != 'win32':
+        return False
+    try:
+        shell32 = ctypes.WinDLL('shell32', use_last_error=True)
+        shell32.SetCurrentProcessExplicitAppUserModelID.argtypes = [ctypes.c_wchar_p]
+        shell32.SetCurrentProcessExplicitAppUserModelID.restype = ctypes.c_long
+        return shell32.SetCurrentProcessExplicitAppUserModelID(WINDOWS_APP_USER_MODEL_ID) == 0
+    except Exception:
+        return False
+
+
+def _windows_apply_hwnd_icon(hwnd_int, ico_path):
+    """Apply small (titlebar) and big (Taskbar/Alt+Tab) HICON directly to the Win32 HWND."""
+    if sys.platform != 'win32' or not ico_path or not Path(ico_path).is_file():
+        return False
+    try:
+        from ctypes import wintypes
+
+        user32 = ctypes.WinDLL('user32', use_last_error=True)
+        user32.LoadImageW.argtypes = [wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT,
+                                      ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        user32.LoadImageW.restype = wintypes.HANDLE
+        user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        user32.SendMessageW.restype = ctypes.c_ssize_t
+
+        IMAGE_ICON = 1
+        LR_LOADFROMFILE = 0x0010
+        WM_SETICON = 0x0080
+        ICON_SMALL = 0
+        ICON_BIG = 1
+
+        hwnd = wintypes.HWND(hwnd_int)
+        ico_str = str(Path(ico_path))
+        big_icon = user32.LoadImageW(None, ico_str, IMAGE_ICON, 48, 48, LR_LOADFROMFILE)
+        small_icon = user32.LoadImageW(None, ico_str, IMAGE_ICON, 16, 16, LR_LOADFROMFILE)
+        applied = False
+        if big_icon:
+            user32.SendMessageW(hwnd, WM_SETICON, ICON_BIG, big_icon)
+            applied = True
+        if small_icon:
+            user32.SendMessageW(hwnd, WM_SETICON, ICON_SMALL, small_icon)
+            applied = True
+        return applied
+    except Exception:
+        return False
+
+
+def _load_winforms_icon():
+    """Load the PASADHI app icon as a .NET System.Drawing.Icon for WinForms taskbar & tray."""
+    from System.Drawing import Bitmap, Icon
+
+    if ICON_ICO.is_file():
+        try:
+            return Icon(str(ICON_ICO))
+        except Exception:
+            pass
+    for png_path in (ICON_PNG, LOGO):
+        if png_path.is_file():
+            try:
+                bmp = Bitmap(str(png_path))
+                try:
+                    return Icon.FromHandle(bmp.GetHicon())
+                finally:
+                    bmp.Dispose()
+            except Exception:
+                pass
+    return Icon.ExtractAssociatedIcon(sys.executable)
+
+
+def _sync_windows_shortcut_icons():
+    """Upgrade existing PASADHI Work.lnk shortcuts that still lack pasadhi.ico (zero-cost if already set)."""
+    if sys.platform != 'win32' or not ICON_ICO.is_file():
+        return
+    ico_marker = b'p\x00a\x00s\x00a\x00d\x00h\x00i\x00.\x00i\x00c\x00o\x00'
+    appdata = Path(os.environ.get('APPDATA', ''))
+    userprofile = Path(os.environ.get('USERPROFILE', ''))
+    candidates = [
+        userprofile / 'Desktop' / 'PASADHI Work.lnk',
+        appdata / 'Microsoft' / 'Windows' / 'Start Menu' / 'Programs' / 'PASADHI Work.lnk',
+        appdata / 'Microsoft' / 'Windows' / 'Start Menu' / 'Programs' / 'Startup' / 'PASADHI Work.lnk',
+    ]
+    stale = []
+    for lnk in candidates:
+        try:
+            if lnk.is_file() and ico_marker not in lnk.read_bytes().lower():
+                stale.append(str(lnk))
+        except OSError:
+            continue
+    if not stale:
+        return
+
+    def _patch():
+        ps = Path(os.environ.get('SystemRoot', r'C:\Windows')) / 'System32' / 'WindowsPowerShell' / 'v1.0' / 'powershell.exe'
+        if not ps.is_file():
+            return
+        env = dict(os.environ)
+        env['PASADHI_ICON_ICO'] = str(ICON_ICO)
+        env['PASADHI_LNK_LIST'] = '\n'.join(stale)
+        script = (
+            "$ico = $env:PASADHI_ICON_ICO; "
+            "$wsh = New-Object -ComObject WScript.Shell; "
+            "foreach ($p in ($env:PASADHI_LNK_LIST -split \"`n\")) { "
+            "  if ($p -and (Test-Path $p)) { "
+            "    $s = $wsh.CreateShortcut($p); "
+            "    if ($s.TargetPath -match 'pasadhi') { $s.IconLocation = \"$ico,0\"; $s.Save() } "
+            "  } "
+            "}"
+        )
+        try:
+            subprocess.run(
+                [str(ps), '-NoProfile', '-NonInteractive', '-Command', script],
+                env=env,
+                capture_output=True,
+                timeout=10,
+                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+            )
+        except Exception:
+            pass
+
+    Thread(target=_patch, name='pasadhi-shortcut-icon', daemon=True).start()
+
+
+def _sync_linux_xdg_icon():
+    """Ensure the XDG hicolor icon exists so GNOME/KDE/XFCE docks & panels resolve pasadhi-work."""
+    if not sys.platform.startswith('linux'):
+        return
+    src = ICON_PNG if ICON_PNG.is_file() else LOGO
+    if not src.is_file():
+        return
+    data_home = Path(os.environ.get('XDG_DATA_HOME') or (Path.home() / '.local' / 'share'))
+    for dest in (
+        data_home / 'icons' / 'hicolor' / '256x256' / 'apps' / f'{LINUX_APP_ID}.png',
+        data_home / 'pixmaps' / f'{LINUX_APP_ID}.png',
+    ):
+        try:
+            if not dest.is_file() or dest.stat().st_size != src.stat().st_size:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, dest)
+        except OSError:
+            pass
+
+
+def _set_macos_dock_icon():
+    """Set the macOS Dock / Application Bar icon from PASADHI's square PNG."""
+    if sys.platform != 'darwin':
+        return False
+    src = ICON_PNG if ICON_PNG.is_file() else LOGO
+    if not src.is_file():
+        return False
+    try:
+        from AppKit import NSApplication, NSImage
+
+        app = NSApplication.sharedApplication()
+        img = NSImage.alloc().initWithContentsOfFile_(str(src))
+        if img is not None:
+            app.setApplicationIconImage_(img)
+            return True
+    except Exception:
+        pass
+    return False
 
 
 def windows_glass(window):
@@ -66,6 +237,50 @@ def _detect_linux_gui():
     )
 
 
+def _configure_linux_app_icon(linux_gui):
+    """Set default GTK/Qt application icon and WM class so Linux taskbars match pasadhi-work.desktop."""
+    icon_file = ICON_PNG if ICON_PNG.is_file() else LOGO
+    if not icon_file.is_file():
+        return
+    if linux_gui == 'gtk':
+        try:
+            from gi.repository import GLib, Gtk
+
+            GLib.set_prgname(LINUX_APP_ID)
+            GLib.set_application_name('PASADHI Work')
+            Gtk.Window.set_default_icon_from_file(str(icon_file))
+        except Exception:
+            pass
+
+
+def _apply_qt_window_icon(window):
+    """Apply QIcon & desktopFileName on Qt backends (KDE Plasma / CachyOS taskbar)."""
+    icon_file = ICON_PNG if ICON_PNG.is_file() else LOGO
+    if not icon_file.is_file():
+        return
+    for qt_gui_mod, qt_widgets_mod in (
+        ('PyQt6.QtGui', 'PyQt6.QtWidgets'),
+        ('PySide6.QtGui', 'PySide6.QtWidgets'),
+        ('PyQt5.QtGui', 'PyQt5.QtWidgets'),
+        ('qtpy.QtGui', 'qtpy.QtWidgets'),
+    ):
+        try:
+            QIcon = __import__(qt_gui_mod, fromlist=['QIcon']).QIcon
+            QApplication = __import__(qt_widgets_mod, fromlist=['QApplication']).QApplication
+            qicon = QIcon(str(icon_file))
+            app = QApplication.instance()
+            if app is not None:
+                app.setWindowIcon(qicon)
+                if hasattr(app, 'setDesktopFileName'):
+                    app.setDesktopFileName(LINUX_APP_ID)
+            native = getattr(window, 'native', None)
+            if native is not None and hasattr(native, 'setWindowIcon'):
+                native.setWindowIcon(qicon)
+            return
+        except Exception:
+            continue
+
+
 def show(server, link, title):
     import webview
     from webview.window import FixPoint
@@ -76,7 +291,15 @@ def show(server, link, title):
     linux_gui = _detect_linux_gui() if linux else None
     min_width, min_height = 320, 320
     if windows:
+        _set_windows_app_id()
+        _sync_windows_shortcut_icons()
         os.environ['WEBVIEW2_DEFAULT_BACKGROUND_COLOR'] = '00000000'
+    elif linux:
+        _sync_linux_xdg_icon()
+        _configure_linux_app_icon(linux_gui)
+    elif mac:
+        _set_macos_dock_icon()
+
     webview.settings['ALLOW_DOWNLOADS'] = True
     glass = '&glass=1' if not windows or sys.getwindowsversion().build >= 22621 else ''
     link = link.replace('/#', f'/?window=1{glass}#', 1)
@@ -94,7 +317,7 @@ def show(server, link, title):
 
     def shown():
         from System import Action
-        from System.Drawing import Color, Icon
+        from System.Drawing import Color
         from System.Windows.Forms import ContextMenuStrip, NotifyIcon
 
         def reopen_windows(*_):
@@ -104,8 +327,19 @@ def show(server, link, title):
 
         def apply():
             nonlocal native_tray
+            app_icon = _load_winforms_icon()
+            try:
+                window.native.ShowIcon = True
+                window.native.ShowInTaskbar = True
+                window.native.Icon = app_icon
+            except Exception:
+                pass
+            try:
+                _windows_apply_hwnd_icon(window.native.Handle.ToInt64(), ICON_ICO)
+            except Exception:
+                pass
             native_tray = NotifyIcon()
-            native_tray.Icon = Icon.ExtractAssociatedIcon(sys.executable)
+            native_tray.Icon = app_icon
             native_tray.Text = 'PASADHI Work'
             menu = ContextMenuStrip()
             menu.Items.Add('เปิด PASADHI Work').Click += reopen_windows
@@ -118,9 +352,15 @@ def show(server, link, title):
         if window.native.IsHandleCreated:
             window.native.BeginInvoke(Action(apply))
 
+    def shown_linux():
+        if linux_gui == 'qt':
+            _apply_qt_window_icon(window)
+
     window.events.closing += closing
     if windows:
         window.events.shown += shown
+    elif linux:
+        window.events.shown += shown_linux
     tray = None
     tray_ready = Event()
 
@@ -134,7 +374,8 @@ def show(server, link, title):
             import pystray
             from PIL import Image
 
-            with Image.open(LOGO) as logo:
+            tray_src = ICON_PNG if ICON_PNG.is_file() else LOGO
+            with Image.open(tray_src) as logo:
                 image = logo.convert('RGBA')
             menu = pystray.Menu(pystray.MenuItem('เปิด PASADHI Work', reopen, default=True))
             tray = pystray.Icon('pasadhi-work', image, title, menu)
@@ -194,7 +435,11 @@ def show(server, link, title):
     server.on_quit = window.destroy
     try:
         try:
-            webview.start(gui='edgechromium' if windows else linux_gui if linux else None)
+            start_kwargs = {'gui': 'edgechromium' if windows else linux_gui if linux else None}
+            icon_candidate = ICON_PNG if ICON_PNG.is_file() else LOGO
+            if icon_candidate.is_file() and 'icon' in inspect.signature(webview.start).parameters:
+                start_kwargs['icon'] = str(icon_candidate)
+            webview.start(**start_kwargs)
         except Exception as error:
             raise RuntimeError(f'Desktop window backend failed: {error}') from error
     finally:

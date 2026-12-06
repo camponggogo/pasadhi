@@ -24,6 +24,10 @@ def stage_source(stage):
         shutil.copytree(ROOT / directory, package / directory,
                         ignore=shutil.ignore_patterns('__pycache__', 'test_*.py', '*.png', 'target', '*.exe', 'pasadhi-kernel'))
     shutil.copy2(ROOT / 'brand' / 'logo-light-transparent.png', package / 'app' / 'work_ui')
+    for extra_icon in ('pasadhi.ico', 'pasadhi-256.png'):
+        icon_src = ROOT / 'brand' / extra_icon
+        if icon_src.is_file():
+            shutil.copy2(icon_src, package / 'app' / 'work_ui')
     shutil.copy2(ROOT / '__init__.py', package)
     for filename in ('work_cli_launcher.py', 'work_gui_launcher.py', 'LICENSE', 'NOTICE'):
         shutil.copy2(ROOT / filename, stage)
@@ -166,10 +170,16 @@ def build_native(stage, build, output, pqc_binaries=None):
     if system == 'windows':
         work_ver = _write_windows_version_file(build, 'pasadhi-work', 'PASADHI Work — Sovereign Offline AI & Local Compute')
         cli_ver = _write_windows_version_file(build, 'pasadhi-cli', 'PASADHI CLI — Local AI & Hybrid Compute Core')
-        options += ['--onefile', '--icon', str(ROOT / 'brand' / 'logo-light-transparent.png'), '--version-file', str(work_ver)]
-        cli_extra += ['--version-file', str(cli_ver)]
+        win_icon = ROOT / 'brand' / 'pasadhi.ico'
+        if not win_icon.is_file():
+            win_icon = ROOT / 'brand' / 'logo-light-transparent.png'
+        options += ['--onefile', '--icon', str(win_icon), '--version-file', str(work_ver)]
+        cli_extra += ['--icon', str(win_icon), '--version-file', str(cli_ver)]
     elif system == 'darwin':
-        options += ['--onedir', '--osx-bundle-identifier', 'online.campong.pasadhi']
+        mac_icon = ROOT / 'brand' / 'pasadhi-256.png'
+        if not mac_icon.is_file():
+            mac_icon = ROOT / 'brand' / 'logo-light-transparent.png'
+        options += ['--onedir', '--icon', str(mac_icon), '--osx-bundle-identifier', 'th.co.campong.pasadhi.work']
     else:
         options += ['--onefile']
     common = ['--noconfirm', '--paths', str(stage), '--distpath', str(product),

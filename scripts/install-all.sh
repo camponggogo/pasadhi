@@ -342,7 +342,26 @@ step "7/8 Running native engine self-tests & CLI smoke check"
 step "8/8 Desktop shortcut & system Startup setup"
 CREATED_DESKTOP=0
 CREATED_STARTUP=0
-ICON_PATH="$INSTALL_DIR/brand/logo-light-transparent.png"
+ICON_PATH="$INSTALL_DIR/brand/pasadhi-256.png"
+if [[ ! -f "$ICON_PATH" ]]; then
+    ICON_PATH="$INSTALL_DIR/brand/logo-light-transparent.png"
+fi
+
+install_linux_icon_theme() {
+    if [[ ! -f "$ICON_PATH" ]]; then
+        return
+    fi
+    local data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+    mkdir -p "$data_home/icons/hicolor/256x256/apps" "$data_home/pixmaps"
+    cp -f "$ICON_PATH" "$data_home/icons/hicolor/256x256/apps/pasadhi-work.png"
+    cp -f "$ICON_PATH" "$data_home/pixmaps/pasadhi-work.png"
+    if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+        gtk-update-icon-cache -f -t "$data_home/icons/hicolor" >/dev/null 2>&1 || true
+    fi
+    if command -v update-desktop-database >/dev/null 2>&1; then
+        update-desktop-database "$data_home/applications" >/dev/null 2>&1 || true
+    fi
+}
 
 write_linux_desktop_entry() {
     local out_file="$1"
@@ -358,7 +377,10 @@ write_linux_desktop_entry() {
         echo "Path=$INSTALL_DIR"
         if [[ -f "$ICON_PATH" ]]; then
             echo "Icon=$ICON_PATH"
+        else
+            echo "Icon=pasadhi-work"
         fi
+        echo "StartupWMClass=pasadhi-work"
         echo "Terminal=false"
         echo "Categories=Development;Utility;Network;"
         echo "StartupNotify=true"
@@ -403,6 +425,7 @@ EOF
         echo "  [skip] Android Startup script not created."
     fi
 elif [[ "$OS" == "linux" ]]; then
+    install_linux_icon_theme
     if ask_yes_no "Create a Desktop shortcut for PASADHI Work?" "$DESKTOP_SHORTCUT_OPT"; then
         DESKTOP_DIR=""
         if command -v xdg-user-dir >/dev/null 2>&1; then
@@ -419,6 +442,7 @@ elif [[ "$OS" == "linux" ]]; then
         fi
         APP_MENU_FILE="${XDG_DATA_HOME:-$HOME/.local/share}/applications/pasadhi-work.desktop"
         write_linux_desktop_entry "$APP_MENU_FILE" 0
+        install_linux_icon_theme
         CREATED_DESKTOP=1
         echo "  [ok] Desktop shortcut created: $DESKTOP_FILE"
         echo "  [ok] App menu entry created  : $APP_MENU_FILE"
@@ -435,16 +459,45 @@ elif [[ "$OS" == "linux" ]]; then
         echo "  [skip] Linux Startup entry not created."
     fi
 elif [[ "$OS" == "darwin" ]]; then
-    if ask_yes_no "Create a Desktop shortcut for PASADHI Work?" "$DESKTOP_SHORTCUT_OPT"; then
-        mkdir -p "$HOME/Desktop"
-        MAC_SHORTCUT="$HOME/Desktop/PASADHI Work.command"
-        cat > "$MAC_SHORTCUT" <<EOF
+    if ask_yes_no "Create a Desktop & Applications shortcut for PASADHI Work?" "$DESKTOP_SHORTCUT_OPT"; then
+        MAC_APP="$HOME/Applications/PASADHI Work.app"
+        mkdir -p "$MAC_APP/Contents/MacOS" "$MAC_APP/Contents/Resources" "$HOME/Desktop"
+        cat > "$MAC_APP/Contents/MacOS/PASADHI Work" <<EOF
 #!/usr/bin/env bash
 exec "$INSTALL_DIR/start-pasadhi.sh" "\$@"
 EOF
-        chmod 755 "$MAC_SHORTCUT"
+        chmod 755 "$MAC_APP/Contents/MacOS/PASADHI Work"
+        if [[ -f "$ICON_PATH" ]] && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
+            ICONSET_DIR="$(mktemp -d)/AppIcon.iconset"
+            mkdir -p "$ICONSET_DIR"
+            for sz in 16 32 64 128 256 512; do
+                sips -z "$sz" "$sz" "$ICON_PATH" --out "$ICONSET_DIR/icon_${sz}x${sz}.png" >/dev/null 2>&1 || true
+                dbl=$((sz * 2))
+                sips -z "$dbl" "$dbl" "$ICON_PATH" --out "$ICONSET_DIR/icon_${sz}x${sz}@2x.png" >/dev/null 2>&1 || true
+            done
+            iconutil -c icns "$ICONSET_DIR" -o "$MAC_APP/Contents/Resources/AppIcon.icns" >/dev/null 2>&1 || true
+            rm -rf "$(dirname "$ICONSET_DIR")"
+        fi
+        "$INSTALL_DIR/.venv/bin/python" - "$MAC_APP/Contents/Info.plist" <<'PYEOF'
+import pathlib, plistlib, sys
+data = {
+    "CFBundleName": "PASADHI Work",
+    "CFBundleDisplayName": "PASADHI Work",
+    "CFBundleIdentifier": "th.co.campong.pasadhi.work",
+    "CFBundleVersion": "1.1.3",
+    "CFBundleShortVersionString": "1.1.3",
+    "CFBundleExecutable": "PASADHI Work",
+    "CFBundleIconFile": "AppIcon",
+    "CFBundlePackageType": "APPL",
+    "NSHighResolutionCapable": True,
+}
+with pathlib.Path(sys.argv[1]).open("wb") as fh:
+    plistlib.dump(data, fh)
+PYEOF
+        ln -sfn "$MAC_APP" "$HOME/Desktop/PASADHI Work.app"
         CREATED_DESKTOP=1
-        echo "  [ok] macOS Desktop shortcut created: $MAC_SHORTCUT"
+        echo "  [ok] macOS App bundle created : $MAC_APP"
+        echo "  [ok] macOS Desktop shortcut   : $HOME/Desktop/PASADHI Work.app"
     else
         echo "  [skip] macOS Desktop shortcut not created."
     fi
