@@ -1,9 +1,9 @@
-# PASADHI v1.1.2 — Verified OS & Version Compatibility Matrix
+# PASADHI v1.1.3 — Verified OS & Version Compatibility Matrix
 
 Every row marked **Verified Pass** below was tested end-to-end on clean OS containers or clean runners using the real one-line installer (`scripts/install-all.sh` / `scripts/install-all.ps1`), compiling and self-testing **Rust `pasadhi-core`** (Sexagesimal `60^4` + 512-trit POPCNT), **C++20 `pasadhi-kernel`** (`f32`/`int8` + `Trit` LUT-5 & POPCNT `self-test`), **Go `pasadhi-pqc`** (`TLS 1.3 X25519MLKEM768` tests + build), and verifying `start-pasadhi-cli --help`.
 
 - **Live Multi-OS CI Verification Run (12/12 Passed):** https://github.com/camponggogo/pasadhi/actions/runs/47641227668 *(2026-12-06, commit `18b8a45`)*
-- **All-OS Release Packages (`v1.1.2`):** https://github.com/camponggogo/pasadhi/releases/tag/v1.1.2
+- **All-OS Release Packages (`v1.1.3`):** https://github.com/camponggogo/pasadhi/releases/tag/v1.1.3
 - **Local Docker Reproduction Harness:** `python scripts/test_install_matrix.py`
 
 ---

@@ -4,6 +4,27 @@
 
 ---
 
+## 2026-12-07 03:07 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เพิ่มหน้า **Interactive Resource Dashboard** (แสดงทรัพยากรรวมทั้งระบบ Pool + ทรัพยากรเครื่องนี้ที่แชร์ พร้อม **SVG Radial Gauges แบบ Interactive** + สไลเดอร์ปรับโควตาสด + **Live Graphs บน HTML5 Canvas**) และอัปเวอร์ชันระบบทั้งหมดเป็น **`v1.1.3`** พร้อมติด tag `v1.1.3`
+- **วิธีแก้ไข:**
+  - `app/work_gui.py`: เพิ่ม `Workspace.dashboard_snapshot()` และ endpoint `GET /api/dashboard` คืนข้อมูลแบบเรียลไทม์ทั้งทรัพยากรรวมของ Pool (รวมทุกเครื่องออนไลน์ในกลุ่ม, per-node breakdown) และเครื่องนี้ (ความจุฮาร์ดแวร์, โควตาที่แชร์, โหลด CPU/RAM จริงจาก `psutil`, Sexagesimal `60^4` impact)
+  - `app/work_ui/index.html`, `app/work_ui/work.js`, `app/work_ui/work.css`:
+    - เพิ่มเมนู **`◫ Dashboard`** ในแถบข้างพร้อมปุ่มสลับมุมมอง (`เทียบทั้ง 2 ฝั่ง` / `รวมทั้งระบบ` / `เฉพาะเครื่องนี้`) และปุ่ม `พัก / เปิดแชร์` สด
+    - เพิ่มการ์ด KPI รวมทั้งระบบ 4 ช่อง (CPU คอร์, RAM GiB, GPU VRAM GiB, Storage GiB)
+    - เพิ่ม **4 Interactive SVG Radial Gauges** (CPU, RAM, GPU, Disk) พร้อมสไลเดอร์ปรับโควตาสดใต้เกจที่ซิงก์กับหน้าตั้งค่าและอัปเดตกราฟทันที
+    - เพิ่ม **2 Live HTML5 Canvas Graphs** (100% CSP-safe offline): กราฟเส้น/พื้นที่เรียลไทม์อัปเดตทุก 2 วินาทีพร้อม hover tooltip และกราฟแท่งสัดส่วนทรัพยากรแยกตามเครื่องใน LAN (สลับ CPU/RAM/VRAM/Disk ได้)
+  - อัปเวอร์ชันเป็น **`1.1.3`** ครบทุกไฟล์ (`app/__init__.py`, `app/test_core_runtime.py`, `android/app/build.gradle` `versionCode 113`, `core/rust/Cargo.toml`, `core/rust/src/main.rs`, `scripts/install-all.ps1`, `scripts/install-all.sh`, `scripts/prepare_website_release.py`, `README.md`, `docs/OS-COMPATIBILITY-MATRIX.md`) และเพิ่ม unit test `test_dashboard_snapshot_combines_pool_and_local_resources`
+- **วันเวลา:** 2026-12-07 03:07 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work.py app/test_work_update.py app/test_core_runtime.py -v`: **32 passed in 11.26s**
+  - `cargo +stable-x86_64-pc-windows-gnullvm test` (`pasadhi-core v1.1.3`): **5 passed; 0 failed**
+  - `node --check app/work_ui/work.js`: **OK**, `install-all.ps1` pure 7-bit ASCII + PS 5.1 AST OK, `install-all.sh` LF-only, `README.md` 0 Thai chars, `prepare_website_release.py --check` ผ่านครบ
+  - Push `main` และ annotated tag `v1.1.3` ขึ้น GitHub เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ติดตาม GitHub Actions `build` workflow ของ tag `v1.1.3` ที่ https://github.com/camponggogo/pasadhi/actions
+
+---
+
 ## 2026-12-07 03:02 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เพิ่มระบบ **Auto-Discover & Auto-Activate Group** ในหน้า **Worker List** ให้ค้นหากลุ่มในเครือข่าย LAN อัตโนมัติและเข้าร่วมทันทีเมื่อค้นเจอ โดยไม่ต้องกดปุ่ม "ค้นหากลุ่ม"
 - **วิธีแก้ไข:**

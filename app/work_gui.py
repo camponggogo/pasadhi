@@ -574,6 +574,96 @@ class Workspace:
         data['broadcasting'] = group in active_broadcasts
         return data
 
+    def dashboard_snapshot(self):
+        _, share = self.read_settings()
+        info = probe.hardware_summary()
+        storage = work_storage.storage_status(self.config.parent, share)
+        local_res = self.worker_resources()
+        local_offered = local_res.get('offered', {})
+        cpu_used = 0.0
+        ram_used = 0.0
+        try:
+            import psutil
+            cpu_used = round(float(psutil.cpu_percent(interval=None)), 1)
+            ram_used = round(float(psutil.virtual_memory().percent), 1)
+        except Exception:
+            pass
+        disk_total_gib = round(float(storage.get('free_bytes', 0) or 0) / 1024**3, 2)
+        if disk_total_gib <= 0:
+            disk_total_gib = round(float(info.get('disk_free_gib', 0) or 0), 2)
+        local_host = work_groups.host_coordinator_id().replace('coordinator:', '', 1)
+        local_worker_id = f'worker:{local_host}'
+
+        fleet_error = None
+        fleet = {'configured': False, 'group': 'local', 'coordinator': '', 'workers': [], 'broadcasting': False}
+        try:
+            fleet = self.fleet_view()
+        except Exception as error:
+            fleet_error = str(error)
+
+        nodes = []
+        raw_workers = fleet.get('workers') or []
+        if fleet.get('configured') and raw_workers:
+            for item in raw_workers:
+                offered = (item.get('resource') or {}).get('offered') or {}
+                wid = str(item.get('id') or 'worker')
+                nodes.append({
+                    'id': wid,
+                    'online': bool(item.get('online')),
+                    'is_self': local_worker_id in wid or 'เครื่องนี้' in wid,
+                    'cpu_cores': round(float(offered.get('cpu_cores', 0) or 0), 2),
+                    'ram_gib': round(float(offered.get('ram_gib', 0) or 0), 2),
+                    'gpu_vram_gib': round(float(offered.get('gpu_vram_gib', 0) or 0), 2),
+                    'disk_gib': round(float(offered.get('disk_gib', 0) or 0), 2),
+                })
+        else:
+            nodes.append({
+                'id': f'{local_worker_id} (เครื่องนี้)',
+                'online': not share.paused,
+                'is_self': True,
+                'cpu_cores': round(float(local_offered.get('cpu_cores', 0) or 0), 2),
+                'ram_gib': round(float(local_offered.get('ram_gib', 0) or 0), 2),
+                'gpu_vram_gib': round(float(local_offered.get('gpu_vram_gib', 0) or 0), 2),
+                'disk_gib': round(float(local_offered.get('disk_gib', 0) or 0), 2),
+            })
+
+        online_nodes = [n for n in nodes if n['online']]
+        pool_offered = {
+            'cpu_cores': round(sum(n['cpu_cores'] for n in online_nodes), 2),
+            'ram_gib': round(sum(n['ram_gib'] for n in online_nodes), 2),
+            'gpu_vram_gib': round(sum(n['gpu_vram_gib'] for n in online_nodes), 2),
+            'disk_gib': round(sum(n['disk_gib'] for n in online_nodes), 2),
+        }
+        return {
+            'timestamp': int(time.time()),
+            'version': DESKTOP_VERSION,
+            'local': {
+                'host': local_host,
+                'share': share.to_dict(),
+                'capacity': {
+                    'cpu_cores': int(info.get('threads') or 1),
+                    'ram_gib': round(float(info.get('ram_gib') or 0), 2),
+                    'gpu_vram_gib': round(float(info.get('gpu_memory_gib') or 0), 2),
+                    'disk_gib': disk_total_gib,
+                },
+                'offered': local_offered,
+                'live_usage': {'cpu_used_pct': cpu_used, 'ram_used_pct': ram_used},
+                'runtime': local_res.get('runtime', {}),
+            },
+            'pool': {
+                'configured': bool(fleet.get('configured')),
+                'group': fleet.get('group') if fleet.get('configured') else 'local-only',
+                'coordinator': fleet.get('coordinator') or f'coordinator:{local_host}',
+                'broadcasting': bool(fleet.get('broadcasting')),
+                'tcp_listening': bool(fleet.get('tcp_listening')),
+                'nodes_online': len(online_nodes),
+                'nodes_total': len(nodes),
+                'offered': pool_offered,
+                'nodes': nodes,
+                'error': fleet_error,
+            },
+        }
+
     def save_vps_model(self, tag, activate=False):
         with self.config_lock:
             config, _ = self.read_settings()
@@ -795,6 +885,8 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.respond(200, {'models': shared_ai.installed_ollama_models()})
             elif path == '/api/vps-models':
                 self.respond(200, state.vps_models())
+            elif path == '/api/dashboard':
+                self.respond(200, state.dashboard_snapshot())
             elif path == '/api/fleet':
                 self.respond(200, state.fleet_view())
             elif path == '/api/fleet-groups':

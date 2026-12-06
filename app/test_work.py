@@ -489,3 +489,36 @@ def test_auto_discover_activates_group_immediately_and_respects_exit(tmp_path, m
         assert ws.fleet_group() == 'none'
     finally:
         ws.close()
+
+
+def test_dashboard_snapshot_combines_pool_and_local_resources(tmp_path, monkeypatch):
+    from pasadhi.app import identity, work_groups, work_gui
+
+    monkeypatch.setattr(identity, 'config_dir', lambda: tmp_path)
+    ws = work_gui.Workspace(tmp_path / 'storage')
+    ws.broadcaster = work_groups.GroupBroadcaster(enable_mdns=False, enable_udp=False)
+    monkeypatch.setattr(ws, 'fleet_view', lambda: {
+        'configured': True,
+        'group': 'wapakpetch',
+        'coordinator': 'coordinator:cachyos',
+        'broadcasting': False,
+        'tcp_listening': True,
+        'workers': [
+            {'id': 'worker:cachyos (192.168.1.47)', 'online': True,
+             'resource': {'offered': {'cpu_cores': 4.0, 'ram_gib': 8.0, 'gpu_vram_gib': 4.0, 'disk_gib': 10.0}}},
+            {'id': 'worker:peer2 (192.168.1.38)', 'online': True,
+             'resource': {'offered': {'cpu_cores': 2.0, 'ram_gib': 3.5, 'gpu_vram_gib': 2.0, 'disk_gib': 5.0}}},
+        ],
+    })
+    try:
+        snap = ws.dashboard_snapshot()
+        assert snap['version'] == '1.1.3'
+        assert snap['pool']['group'] == 'wapakpetch'
+        assert snap['pool']['nodes_online'] == 2
+        assert snap['pool']['offered']['cpu_cores'] == 6.0
+        assert snap['pool']['offered']['ram_gib'] == 11.5
+        assert snap['pool']['offered']['gpu_vram_gib'] == 6.0
+        assert snap['pool']['offered']['disk_gib'] == 15.0
+        assert 'share' in snap['local'] and 'live_usage' in snap['local']
+    finally:
+        ws.close()

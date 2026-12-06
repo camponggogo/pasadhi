@@ -22,7 +22,7 @@ QUICK_BEGIN = '<!-- PASADHI QUICK START START -->'
 QUICK_END = '<!-- PASADHI QUICK START END -->'
 GITHUB_RELEASES = 'https://github.com/camponggogo/pasadhi/releases/download'
 GITHUB_RAW_DOWNLOAD = 'https://github.com/camponggogo/pasadhi/raw/main/web/download'
-PUBLISHED_RELEASES = {'0.2.21', '0.2.24', '0.2.25', '1.1.0', '1.1.1', '1.1.2'}
+PUBLISHED_RELEASES = {'0.2.21', '0.2.24', '0.2.25', '1.1.0', '1.1.1', '1.1.2', '1.1.3'}
 
 
 def _github_download_url(folder, row_or_name, version=None):

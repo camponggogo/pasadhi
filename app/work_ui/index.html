@@ -13,6 +13,7 @@
     <aside class="rail">
       <div class="brand"><span class="logo"><img src="/pasadhi-logo.png" alt=""></span><div><strong>PASADHI</strong><span>Work</span></div></div>
       <nav aria-label="พื้นที่ทำงาน">
+        <button class="nav" data-view="dashboard"><span aria-hidden="true">◫</span> Dashboard</button>
         <button class="nav current" data-view="chat"><span aria-hidden="true">◉</span> แชต</button>
         <button class="nav" data-view="media"><span aria-hidden="true">◇</span> ภาพและวิดีโอ</button>
         <button class="nav" data-view="workers"><span aria-hidden="true">◈</span> Worker List</button>
@@ -44,6 +45,140 @@
         </button>
       </header>
       <div class="workspace">
+        <section class="view stacked" id="dashboard" hidden>
+          <div class="dash-header">
+            <div class="heading">
+              <h1>Resource Dashboard</h1>
+              <p id="dash-subtitle">กำลังโหลดข้อมูลทรัพยากรรวมทั้งระบบและเครื่องนี้…</p>
+            </div>
+            <div class="actions">
+              <div class="dash-seg" role="tablist" aria-label="โหมดแสดงผล Dashboard">
+                <button type="button" class="dash-seg-btn active" data-dash-scope="both">เทียบทั้ง 2 ฝั่ง</button>
+                <button type="button" class="dash-seg-btn" data-dash-scope="pool">รวมทั้งระบบ</button>
+                <button type="button" class="dash-seg-btn" data-dash-scope="local">เฉพาะเครื่องนี้</button>
+              </div>
+              <button type="button" class="subtle" id="dash-toggle-share">พัก / เปิดแชร์</button>
+              <button type="button" class="subtle" id="dash-refresh">รีเฟรช</button>
+            </div>
+          </div>
+
+          <div class="dash-kpi-grid" id="dash-pool-kpis">
+            <article class="plate dash-kpi">
+              <span class="dash-kpi-label">รวม CPU ทั้งระบบ (Pool)</span>
+              <strong class="dash-kpi-val" id="kpi-pool-cpu">0.0 คอร์</strong>
+              <small id="kpi-pool-nodes">0/0 เครื่องออนไลน์</small>
+            </article>
+            <article class="plate dash-kpi">
+              <span class="dash-kpi-label">รวม RAM ทั้งระบบ (Pool)</span>
+              <strong class="dash-kpi-val" id="kpi-pool-ram">0.00 GiB</strong>
+              <small id="kpi-pool-group">กลุ่ม: -</small>
+            </article>
+            <article class="plate dash-kpi">
+              <span class="dash-kpi-label">รวม GPU VRAM ทั้งระบบ</span>
+              <strong class="dash-kpi-val" id="kpi-pool-vram">0.00 GiB</strong>
+              <small id="kpi-local-impact">Impact (60^4): 0;00,00</small>
+            </article>
+            <article class="plate dash-kpi">
+              <span class="dash-kpi-label">รวม Storage ทั้งระบบ</span>
+              <strong class="dash-kpi-val" id="kpi-pool-disk">0.00 GiB</strong>
+              <small id="kpi-host-live">เครื่องนี้ CPU 0% · RAM 0%</small>
+            </article>
+          </div>
+
+          <div class="plate form-stack" id="dash-gauges-panel">
+            <div class="dash-panel-head">
+              <div>
+                <h2>เกจทรัพยากรเครื่องนี้ที่กำลังแชร์ (Interactive Gauges)</h2>
+                <p class="device-note">เลื่อนสไลเดอร์ใต้เกจเพื่อปรับโควตาแชร์ของเครื่องนี้แบบสด ๆ เกจและกราฟรวมทั้งระบบจะอัปเดตทันที</p>
+              </div>
+              <span class="dash-pill" id="dash-share-pill">กำลังแชร์</span>
+            </div>
+            <div class="gauge-grid">
+              <div class="gauge-card">
+                <div class="gauge-wrap">
+                  <svg viewBox="0 0 120 120" class="gauge-svg" aria-hidden="true">
+                    <circle class="gauge-track" cx="60" cy="60" r="46"></circle>
+                    <circle class="gauge-fill gauge-cpu" id="gauge-arc-cpu" cx="60" cy="60" r="46" stroke-dasharray="289.03" stroke-dashoffset="289.03"></circle>
+                  </svg>
+                  <div class="gauge-center"><strong id="gauge-val-cpu">0%</strong><span>CPU</span></div>
+                </div>
+                <small class="gauge-sub" id="gauge-sub-cpu">0.0 / 0 คอร์</small>
+                <input type="range" class="dash-slider" id="dash-slider-cpu" data-share-key="cpu_pct" min="0" max="90" step="5" aria-label="ปรับ CPU ที่แชร์">
+              </div>
+
+              <div class="gauge-card">
+                <div class="gauge-wrap">
+                  <svg viewBox="0 0 120 120" class="gauge-svg" aria-hidden="true">
+                    <circle class="gauge-track" cx="60" cy="60" r="46"></circle>
+                    <circle class="gauge-fill gauge-ram" id="gauge-arc-ram" cx="60" cy="60" r="46" stroke-dasharray="289.03" stroke-dashoffset="289.03"></circle>
+                  </svg>
+                  <div class="gauge-center"><strong id="gauge-val-ram">0%</strong><span>RAM</span></div>
+                </div>
+                <small class="gauge-sub" id="gauge-sub-ram">0.0 / 0.0 GiB</small>
+                <input type="range" class="dash-slider" id="dash-slider-ram" data-share-key="ram_pct" min="0" max="80" step="5" aria-label="ปรับ RAM ที่แชร์">
+              </div>
+
+              <div class="gauge-card">
+                <div class="gauge-wrap">
+                  <svg viewBox="0 0 120 120" class="gauge-svg" aria-hidden="true">
+                    <circle class="gauge-track" cx="60" cy="60" r="46"></circle>
+                    <circle class="gauge-fill gauge-gpu" id="gauge-arc-gpu" cx="60" cy="60" r="46" stroke-dasharray="289.03" stroke-dashoffset="289.03"></circle>
+                  </svg>
+                  <div class="gauge-center"><strong id="gauge-val-gpu">0%</strong><span>GPU</span></div>
+                </div>
+                <small class="gauge-sub" id="gauge-sub-gpu">0.0 / 0.0 GiB</small>
+                <input type="range" class="dash-slider" id="dash-slider-gpu" data-share-key="gpu_pct" min="0" max="100" step="10" aria-label="ปรับ GPU ที่แชร์">
+              </div>
+
+              <div class="gauge-card">
+                <div class="gauge-wrap">
+                  <svg viewBox="0 0 120 120" class="gauge-svg" aria-hidden="true">
+                    <circle class="gauge-track" cx="60" cy="60" r="46"></circle>
+                    <circle class="gauge-fill gauge-disk" id="gauge-arc-disk" cx="60" cy="60" r="46" stroke-dasharray="289.03" stroke-dashoffset="289.03"></circle>
+                  </svg>
+                  <div class="gauge-center"><strong id="gauge-val-disk">0%</strong><span>Disk</span></div>
+                </div>
+                <small class="gauge-sub" id="gauge-sub-disk">0.0 GiB</small>
+                <input type="range" class="dash-slider" id="dash-slider-disk" data-share-key="disk_pct" min="0" max="50" step="5" aria-label="ปรับ Disk ที่แชร์">
+              </div>
+            </div>
+          </div>
+
+          <div class="dash-charts-grid">
+            <article class="plate form-stack" id="dash-ts-panel">
+              <div class="dash-panel-head">
+                <div>
+                  <h2>กราฟทรัพยากรแบบเรียลไทม์ (Live Graph)</h2>
+                  <p class="device-note" id="dash-ts-hover">เลื่อนเมาส์บนกราฟเพื่อดูค่าแต่ละวินาที</p>
+                </div>
+                <div class="dash-seg">
+                  <button type="button" class="dash-seg-btn active" data-ts-mode="pool">รวมทั้งระบบ</button>
+                  <button type="button" class="dash-seg-btn" data-ts-mode="usage">โหลดเครื่องนี้ (%)</button>
+                </div>
+              </div>
+              <div class="canvas-box"><canvas id="dash-ts-canvas" aria-label="กราฟทรัพยากรเรียลไทม์"></canvas></div>
+              <div class="dash-legend" id="dash-ts-legend"></div>
+            </article>
+
+            <article class="plate form-stack" id="dash-nodes-panel">
+              <div class="dash-panel-head">
+                <div>
+                  <h2>สัดส่วนทรัพยากรแยกตามเครื่องในเครือข่าย</h2>
+                  <p class="device-note" id="dash-nodes-hover">คลิกเลือกชนิดทรัพยากรเพื่อเทียบสัดส่วนเครื่องนี้กับเครื่องอื่น</p>
+                </div>
+                <div class="dash-seg">
+                  <button type="button" class="dash-seg-btn active" data-node-metric="cpu_cores">CPU</button>
+                  <button type="button" class="dash-seg-btn" data-node-metric="ram_gib">RAM</button>
+                  <button type="button" class="dash-seg-btn" data-node-metric="gpu_vram_gib">VRAM</button>
+                  <button type="button" class="dash-seg-btn" data-node-metric="disk_gib">Disk</button>
+                </div>
+              </div>
+              <div class="canvas-box"><canvas id="dash-nodes-canvas" aria-label="กราฟเทียบทรัพยากรแต่ละเครื่อง"></canvas></div>
+              <p class="device-note" id="dash-nodes-summary"></p>
+            </article>
+          </div>
+        </section>
+
         <section class="view" id="chat">
           <div class="intro" id="intro">
             <span class="intro-icon"><img src="/pasadhi-logo.png" alt=""></span>

@@ -12,7 +12,7 @@ if (location.hash) {
 let share, presets = {}, attachment, activeReview, currentTask, stopped = false;
 let recording = null, requestingMicrophone = false, capturingCamera = false;
 let conversation = [], conversationKey = '';
-const names = {chat: 'แชต', media: 'ภาพและวิดีโอ', settings: 'ตั้งค่าในเครื่อง', workers: 'Worker List', credits: 'ซื้อเครดิต · Global Center', updates: 'Update'};
+const names = {dashboard: 'Dashboard', chat: 'แชต', media: 'ภาพและวิดีโอ', settings: 'ตั้งค่าในเครื่อง', workers: 'Worker List', credits: 'ซื้อเครดิต · Global Center', updates: 'Update'};
 const settingIds = ['workspace', 'model', 'whisper-model', 'whisper', 'language'];
 const modelPicker = $('model');
 const refreshModelsButton = $('refresh-models');
@@ -557,6 +557,9 @@ function view(name) {
     else button.removeAttribute('aria-current');
   }
   $('location').textContent = names[name];
+  if (name === 'dashboard') {
+    void refreshDashboard();
+  }
   if (name === 'workers') {
     void handle(loadGroups)();
     void refreshFleet();
@@ -1251,3 +1254,382 @@ if (token) {
     poll();
   }).catch(error => status(error.message));
 } else status('เปิดหน้านี้จากตัวเรียก PASADHI Work เพื่อเริ่ม session');
+
+
+// === Interactive Resource Dashboard (Gauges + Live Graphs) ===
+const GAUGE_CIRC = 2 * Math.PI * 46;
+const dashHistory = [];
+const DASH_MAX_POINTS = 30;
+let dashBusy = false;
+let dashLastData = null;
+let dashScope = 'both';
+let dashTsMode = 'pool';
+let dashNodeMetric = 'cpu_cores';
+let dashHoverIdx = -1;
+
+function setGaugeArc(id, pct) {
+  const el = $(id);
+  if (!el) return;
+  const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+  const offset = GAUGE_CIRC * (1 - clamped / 100);
+  el.setAttribute('stroke-dashoffset', offset.toFixed(2));
+}
+
+function applyDashScope() {
+  const kpis = $('dash-pool-kpis');
+  const gauges = $('dash-gauges-panel');
+  const nodesPanel = $('dash-nodes-panel');
+  if (kpis) kpis.hidden = dashScope === 'local';
+  if (gauges) gauges.hidden = dashScope === 'pool';
+  if (nodesPanel) nodesPanel.hidden = dashScope === 'local';
+}
+
+function sizeCanvas(canvas) {
+  const rect = canvas.getBoundingClientRect();
+  const w = Math.max(240, Math.round(rect.width || 420));
+  const h = Math.max(160, Math.round(rect.height || 220));
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return {ctx, w, h};
+}
+
+function renderDashLegend() {
+  const box = $('dash-ts-legend');
+  if (!box) return;
+  const items = dashTsMode === 'pool'
+    ? [['lg-cpu', 'Pool CPU (คอร์)'], ['lg-ram', 'Pool RAM (GiB)'], ['lg-gpu', 'Pool VRAM (GiB)']]
+    : [['lg-cpu', 'Host CPU Load (%)'], ['lg-ram', 'Host RAM Used (%)'], ['lg-gpu', 'CPU Quota แชร์ (%)']];
+  box.replaceChildren(...items.map(([cls, text]) => {
+    const span = document.createElement('span');
+    const dot = document.createElement('i');
+    dot.className = cls;
+    span.append(dot, document.createTextNode(text));
+    return span;
+  }));
+}
+
+function drawTimeSeriesGraph() {
+  const canvas = $('dash-ts-canvas');
+  if (!canvas || $('dashboard').hidden) return;
+  const {ctx, w, h} = sizeCanvas(canvas);
+  ctx.clearRect(0, 0, w, h);
+  const pad = {l: 42, r: 16, t: 16, b: 24};
+  const pw = w - pad.l - pad.r;
+  const ph = h - pad.t - pad.b;
+
+  const series = dashTsMode === 'pool'
+    ? [
+        {key: 'pool_cpu', color: '#5a389e', fill: 'rgba(90,56,158,0.14)', label: 'CPU'},
+        {key: 'pool_ram', color: '#1e8a7a', fill: 'rgba(30,138,122,0.12)', label: 'RAM'},
+        {key: 'pool_vram', color: '#d47b1c', fill: 'rgba(212,123,28,0.10)', label: 'VRAM'},
+      ]
+    : [
+        {key: 'cpu_used', color: '#5a389e', fill: 'rgba(90,56,158,0.14)', label: 'CPU%'},
+        {key: 'ram_used', color: '#1e8a7a', fill: 'rgba(30,138,122,0.12)', label: 'RAM%'},
+        {key: 'cpu_share', color: '#d47b1c', fill: 'rgba(212,123,28,0.08)', label: 'Share%'},
+      ];
+
+  let maxVal = dashTsMode === 'usage' ? 100 : 4;
+  if (dashTsMode === 'pool') {
+    for (const pt of dashHistory) {
+      for (const s of series) maxVal = Math.max(maxVal, Number(pt[s.key]) || 0);
+    }
+    maxVal = Math.ceil(maxVal * 1.2);
+  }
+
+  // Grid & Y labels
+  ctx.strokeStyle = '#e7dff5';
+  ctx.fillStyle = '#6f6587';
+  ctx.font = '11px system-ui, sans-serif';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i += 1) {
+    const y = pad.t + (ph * i) / 4;
+    ctx.beginPath();
+    ctx.moveTo(pad.l, y);
+    ctx.lineTo(w - pad.r, y);
+    ctx.stroke();
+    const val = (maxVal * (4 - i)) / 4;
+    ctx.fillText(dashTsMode === 'usage' ? `${Math.round(val)}%` : val.toFixed(1), 6, y + 4);
+  }
+
+  if (dashHistory.length < 1) {
+    ctx.fillStyle = '#7c7194';
+    ctx.fillText('กำลังเก็บข้อมูลเรียลไทม์…', pad.l + 12, pad.t + ph / 2);
+    return;
+  }
+
+  const count = Math.max(2, dashHistory.length);
+  const xFor = i => pad.l + (pw * i) / (count - 1);
+  const yFor = v => pad.t + ph - (Math.min(maxVal, Math.max(0, v)) / maxVal) * ph;
+
+  for (const s of series) {
+    ctx.beginPath();
+    dashHistory.forEach((pt, idx) => {
+      const x = dashHistory.length === 1 ? pad.l + pw : xFor(idx);
+      const y = yFor(Number(pt[s.key]) || 0);
+      if (idx === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    if (dashHistory.length >= 2) {
+      ctx.lineTo(xFor(dashHistory.length - 1), pad.t + ph);
+      ctx.lineTo(xFor(0), pad.t + ph);
+      ctx.closePath();
+      ctx.fillStyle = s.fill;
+      ctx.fill();
+    }
+  }
+
+  // Hover crosshair & point markers
+  if (dashHoverIdx >= 0 && dashHoverIdx < dashHistory.length) {
+    const pt = dashHistory[dashHoverIdx];
+    const hx = dashHistory.length === 1 ? pad.l + pw : xFor(dashHoverIdx);
+    ctx.strokeStyle = '#9c84cc';
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(hx, pad.t);
+    ctx.lineTo(hx, pad.t + ph);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for (const s of series) {
+      const hy = yFor(Number(pt[s.key]) || 0);
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(hx, hy, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if ($('dash-ts-hover')) {
+      $('dash-ts-hover').textContent = dashTsMode === 'pool'
+        ? `[${pt.time}] Pool CPU ${pt.pool_cpu.toFixed(1)} คอร์ · RAM ${pt.pool_ram.toFixed(2)} GiB · VRAM ${pt.pool_vram.toFixed(2)} GiB`
+        : `[${pt.time}] เครื่องนี้ CPU ${pt.cpu_used.toFixed(1)}% · RAM ${pt.ram_used.toFixed(1)}% · แชร์ CPU ${pt.cpu_share}%`;
+    }
+  }
+}
+
+function drawNodesGraph() {
+  const canvas = $('dash-nodes-canvas');
+  if (!canvas || $('dashboard').hidden || !dashLastData) return;
+  const {ctx, w, h} = sizeCanvas(canvas);
+  ctx.clearRect(0, 0, w, h);
+  const nodes = (dashLastData.pool?.nodes || []).slice(0, 8);
+  const units = {cpu_cores: 'คอร์', ram_gib: 'GiB', gpu_vram_gib: 'GiB', disk_gib: 'GiB'};
+  const unit = units[dashNodeMetric] || '';
+  if (!nodes.length) {
+    ctx.fillStyle = '#7c7194';
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.fillText('ยังไม่มีข้อมูลเครื่องในเครือข่าย', 18, h / 2);
+    return;
+  }
+  const vals = nodes.map(n => (n.online ? Number(n[dashNodeMetric]) || 0 : 0));
+  const total = vals.reduce((a, b) => a + b, 0);
+  const maxV = Math.max(1, ...vals);
+  const padL = 132, padR = 76, padT = 16, padB = 14;
+  const rowH = Math.min(36, Math.max(22, (h - padT - padB) / nodes.length));
+  ctx.font = '11.5px system-ui, sans-serif';
+
+  nodes.forEach((node, idx) => {
+    const y = padT + idx * rowH;
+    const barH = Math.max(12, rowH - 10);
+    const val = vals[idx];
+    const barW = Math.max(val > 0 ? 6 : 0, ((w - padL - padR) * val) / maxV);
+    const shortName = node.id.length > 20 ? node.id.slice(0, 19) + '…' : node.id;
+
+    ctx.fillStyle = node.online ? '#1b182e' : '#9c93ad';
+    ctx.fillText(shortName, 10, y + barH - 2);
+
+    ctx.fillStyle = '#ece6f8';
+    ctx.fillRect(padL, y, w - padL - padR, barH);
+
+    ctx.fillStyle = !node.online ? '#c9c2d6' : (node.is_self ? '#5a389e' : '#1e8a7a');
+    ctx.fillRect(padL, y, barW, barH);
+
+    const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+    ctx.fillStyle = '#4a3d66';
+    ctx.fillText(`${val.toFixed(1)} ${unit} (${pct}%)`, w - padR + 6, y + barH - 2);
+  });
+
+  if ($('dash-nodes-summary')) {
+    const selfTotal = nodes.filter(n => n.is_self && n.online).reduce((s, n) => s + (Number(n[dashNodeMetric]) || 0), 0);
+    const selfPct = total > 0 ? Math.round((selfTotal / total) * 100) : 0;
+    $('dash-nodes-summary').textContent =
+      `รวมทั้งระบบ ${total.toFixed(2)} ${unit} · เครื่องนี้มีส่วนร่วม ${selfTotal.toFixed(2)} ${unit} (${selfPct}%) · สีม่วง = เครื่องนี้ · สีเขียว = เครื่องอื่นใน LAN`;
+  }
+}
+
+function renderDashboard(data) {
+  dashLastData = data;
+  const loc = data.local || {};
+  const pool = data.pool || {};
+  const sh = loc.share || {};
+  const cap = loc.capacity || {};
+  const off = loc.offered || {};
+  const live = loc.live_usage || {};
+  const pOff = pool.offered || {};
+
+  if ($('dash-subtitle')) {
+    $('dash-subtitle').textContent =
+      `เครื่องนี้: ${loc.host || '-'} · กลุ่ม: ${pool.group || 'local-only'} · ออนไลน์ ${pool.nodes_online ?? 1}/${pool.nodes_total ?? 1} เครื่อง` +
+      (pool.error ? ` · (${pool.error})` : '');
+  }
+  if ($('kpi-pool-cpu')) $('kpi-pool-cpu').textContent = `${Number(pOff.cpu_cores || 0).toFixed(1)} คอร์`;
+  if ($('kpi-pool-nodes')) $('kpi-pool-nodes').textContent = `${pool.nodes_online ?? 1}/${pool.nodes_total ?? 1} เครื่องออนไลน์`;
+  if ($('kpi-pool-ram')) $('kpi-pool-ram').textContent = `${Number(pOff.ram_gib || 0).toFixed(2)} GiB`;
+  if ($('kpi-pool-group')) $('kpi-pool-group').textContent = `กลุ่ม: ${pool.group || 'local-only'}`;
+  if ($('kpi-pool-vram')) $('kpi-pool-vram').textContent = `${Number(pOff.gpu_vram_gib || 0).toFixed(2)} GiB`;
+  if ($('kpi-local-impact')) $('kpi-local-impact').textContent = `Impact (60^4): ${off.impact_sexa || '0;00,00'}`;
+  if ($('kpi-pool-disk')) $('kpi-pool-disk').textContent = `${Number(pOff.disk_gib || 0).toFixed(2)} GiB`;
+  if ($('kpi-host-live')) $('kpi-host-live').textContent = `โหลดจริงเครื่องนี้ CPU ${live.cpu_used_pct ?? 0}% · RAM ${live.ram_used_pct ?? 0}%`;
+
+  const pill = $('dash-share-pill');
+  if (pill) {
+    pill.textContent = sh.paused ? 'พักการแชร์อยู่' : 'กำลังแชร์ทรัพยากร';
+    pill.classList.toggle('paused', Boolean(sh.paused));
+  }
+
+  const paused = Boolean(sh.paused);
+  const cpuPct = paused ? 0 : (Number(sh.cpu_pct) || 0);
+  const ramPct = paused ? 0 : (Number(sh.ram_pct) || 0);
+  const gpuPct = paused ? 0 : (Number(sh.gpu_pct) || 0);
+  const diskPct = paused ? 0 : (Number(sh.disk_pct) || 0);
+
+  setGaugeArc('gauge-arc-cpu', cpuPct);
+  setGaugeArc('gauge-arc-ram', ramPct);
+  setGaugeArc('gauge-arc-gpu', gpuPct);
+  setGaugeArc('gauge-arc-disk', diskPct);
+
+  if ($('gauge-val-cpu')) $('gauge-val-cpu').textContent = `${cpuPct}%`;
+  if ($('gauge-val-ram')) $('gauge-val-ram').textContent = `${ramPct}%`;
+  if ($('gauge-val-gpu')) $('gauge-val-gpu').textContent = `${gpuPct}%`;
+  if ($('gauge-val-disk')) $('gauge-val-disk').textContent = `${diskPct}%`;
+
+  if ($('gauge-sub-cpu')) $('gauge-sub-cpu').textContent = `${Number(off.cpu_cores || 0).toFixed(1)} / ${cap.cpu_cores || 1} คอร์ (ใช้จริง ${live.cpu_used_pct ?? 0}%)`;
+  if ($('gauge-sub-ram')) $('gauge-sub-ram').textContent = `${Number(off.ram_gib || 0).toFixed(2)} / ${Number(cap.ram_gib || 0).toFixed(1)} GiB (ใช้จริง ${live.ram_used_pct ?? 0}%)`;
+  if ($('gauge-sub-gpu')) $('gauge-sub-gpu').textContent = `${Number(off.gpu_vram_gib || 0).toFixed(2)} / ${Number(cap.gpu_vram_gib || 0).toFixed(1)} GiB`;
+  if ($('gauge-sub-disk')) $('gauge-sub-disk').textContent = `${Number(off.disk_gib || 0).toFixed(2)} GiB ที่จองแชร์`;
+
+  if ($('dash-slider-cpu')) $('dash-slider-cpu').value = String(sh.cpu_pct ?? 20);
+  if ($('dash-slider-ram')) $('dash-slider-ram').value = String(sh.ram_pct ?? 10);
+  if ($('dash-slider-gpu')) $('dash-slider-gpu').value = String(sh.gpu_pct ?? 0);
+  if ($('dash-slider-disk')) $('dash-slider-disk').value = String(sh.disk_pct ?? 5);
+
+  const now = new Date();
+  const hhmmss = now.toTimeString().slice(0, 8);
+  dashHistory.push({
+    time: hhmmss,
+    pool_cpu: Number(pOff.cpu_cores || 0),
+    pool_ram: Number(pOff.ram_gib || 0),
+    pool_vram: Number(pOff.gpu_vram_gib || 0),
+    cpu_used: Number(live.cpu_used_pct || 0),
+    ram_used: Number(live.ram_used_pct || 0),
+    cpu_share: cpuPct,
+  });
+  if (dashHistory.length > DASH_MAX_POINTS) dashHistory.shift();
+
+  applyDashScope();
+  renderDashLegend();
+  drawTimeSeriesGraph();
+  drawNodesGraph();
+}
+
+async function refreshDashboard() {
+  if (dashBusy || !token || stopped) return;
+  dashBusy = true;
+  try {
+    const data = await api('dashboard');
+    renderDashboard(data);
+  } catch (error) {
+    if ($('dash-subtitle')) $('dash-subtitle').textContent = error.message;
+  } finally {
+    dashBusy = false;
+  }
+}
+
+for (const btn of document.querySelectorAll('[data-dash-scope]')) {
+  btn.addEventListener('click', () => {
+    dashScope = btn.dataset.dashScope || 'both';
+    for (const b of document.querySelectorAll('[data-dash-scope]')) {
+      b.classList.toggle('active', b === btn);
+    }
+    applyDashScope();
+    drawTimeSeriesGraph();
+    drawNodesGraph();
+  });
+}
+for (const btn of document.querySelectorAll('[data-ts-mode]')) {
+  btn.addEventListener('click', () => {
+    dashTsMode = btn.dataset.tsMode || 'pool';
+    for (const b of document.querySelectorAll('[data-ts-mode]')) {
+      b.classList.toggle('active', b === btn);
+    }
+    renderDashLegend();
+    drawTimeSeriesGraph();
+  });
+}
+for (const btn of document.querySelectorAll('[data-node-metric]')) {
+  btn.addEventListener('click', () => {
+    dashNodeMetric = btn.dataset.nodeMetric || 'cpu_cores';
+    for (const b of document.querySelectorAll('[data-node-metric]')) {
+      b.classList.toggle('active', b === btn);
+    }
+    drawNodesGraph();
+  });
+}
+if ($('dash-refresh')) $('dash-refresh').onclick = () => void refreshDashboard();
+if ($('dash-toggle-share')) {
+  $('dash-toggle-share').onclick = handle(async () => {
+    if (!share) return;
+    const saved = await api('settings', {...share, paused: !share.paused});
+    setShare(saved);
+    await refreshDashboard();
+  });
+}
+for (const slider of document.querySelectorAll('.dash-slider')) {
+  const key = slider.dataset.shareKey;
+  const mapArc = {cpu_pct: 'cpu', ram_pct: 'ram', gpu_pct: 'gpu', disk_pct: 'disk'}[key];
+  slider.addEventListener('input', () => {
+    const val = Number(slider.value) || 0;
+    if (mapArc) {
+      setGaugeArc('gauge-arc-' + mapArc, val);
+      if ($('gauge-val-' + mapArc)) $('gauge-val-' + mapArc).textContent = `${val}%`;
+    }
+  });
+  slider.addEventListener('change', handle(async () => {
+    if (!share) return;
+    const next = {...share, [key]: Number(slider.value) || 0, paused: false};
+    const saved = await api('settings', next);
+    setShare(saved);
+    await refreshDashboard();
+    status('อัปเดตโควตาแชร์ทรัพยากรเรียบร้อยแล้ว');
+  }));
+}
+if ($('dash-ts-canvas')) {
+  $('dash-ts-canvas').addEventListener('mousemove', event => {
+    if (!dashHistory.length) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const relX = Math.max(0, Math.min(1, (event.clientX - rect.left - 42) / Math.max(1, rect.width - 58)));
+    dashHoverIdx = Math.round(relX * (dashHistory.length - 1));
+    drawTimeSeriesGraph();
+  });
+  $('dash-ts-canvas').addEventListener('mouseleave', () => {
+    dashHoverIdx = -1;
+    if ($('dash-ts-hover')) $('dash-ts-hover').textContent = 'เลื่อนเมาส์บนกราฟเพื่อดูค่าแต่ละวินาที';
+    drawTimeSeriesGraph();
+  });
+}
+window.addEventListener('resize', () => {
+  if (!$('dashboard')?.hidden) {
+    drawTimeSeriesGraph();
+    drawNodesGraph();
+  }
+});
+setInterval(() => {
+  if (!stopped && token && !$('dashboard')?.hidden) void refreshDashboard();
+}, 2000);
