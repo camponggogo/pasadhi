@@ -4,6 +4,21 @@
 
 ---
 
+## 2026-12-06 13:07 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** อัปเดตหน้า Landing Page ทั้งภาษาอังกฤษ (`web/index.html`) และภาษาไทย (`web/th/index.html`) พร้อมสไตล์ (`web/landing.css`) และปุ่มคัดลอกคำสั่ง (`web/landing-release.js`) ให้สอดคล้องกับ `v1.1.0` ครบทุกส่วนและ push ขึ้น GitHub `main`
+- **วิธีแก้ไข:**
+  - อัปเดต Hero, Meta/OG tags, แถบสถานะ (`v1.1.0 Hybrid Number-System Core`) และเมนูนำทางให้เชื่อมไปส่วนจุดแข็ง, แกน v1.1.0, ติดตั้งคำสั่งเดียว และ White Papers
+  - เพิ่มส่วน `Why PASADHI? Key Strengths` (จุดแข็ง 5 ข้อพร้อมตัวเลขจริง + การ์ดแค็ตตาล็อก Thai LLM 5 ตระกูลและโมเดลสากล), ส่วน `Major Version Upgrade (v0.2.x → v1.0.0 → v1.1.0)` อธิบายสถาปัตยกรรม Polyglot + Hybrid Number-System, และขยายส่วน `White Papers` ครบทั้ง 6 ชุดหลัก
+  - เพิ่มส่วน `One-Line Full-Stack Install` (Windows PowerShell + Linux/macOS พร้อมปุ่มคัดลอกใน `web/landing-release.js` แบบปลอด inline JS) และตาราง `Resource Preparation Guide` ครบทั้ง 5 ระดับ + หมายเหตุ Android APK
+  - แทนที่กล่อง `New in v0.1.3` เก่าในส่วน Download ด้วย `New in v1.1.0 · Hybrid Number-System Core, Offline Thai LLMs & PQC Transport` พร้อมปรับสีปุ่มหลักใน `web/landing.css` เป็น Royal-Violet เข้มขึ้น (`#6342a3` → `#442778`) และคงกรอบ `PASADHI DOWNLOADS` เดิมครบถ้วน
+- **วันเวลา:** 2026-12-06 13:07 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - ตรวจ HTML parse + `python scripts/prepare_website_release.py --check` (`Verified 25 download versions, download tables and latest v1.1.0.`) ผ่าน และ push ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - หากใช้งานเว็บไซต์จริงบน `pasadhi.tech` / `campong.online/projects/pasadhi/` สามารถ deploy โฟลเดอร์ `web/` ล่าสุดขึ้นโฮสต์ได้ทันที
+
+---
+
 ## 2026-12-06 12:57 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** ขยายรายละเอียดหัวข้อ `One-Line Full-Stack Install` และ `Resource Preparation Guide` ครบทั้ง 5 ระดับใน `README.md` และ push ขึ้น GitHub `main`
 - **วิธีแก้ไข:**

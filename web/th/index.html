@@ -1,8 +1,10 @@
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PASADHI — แชร์เครื่องที่คุณมีอยู่แล้ว ให้เป็น AI ขององค์กร</title>
-<meta name="description" content="PASADHI รวมคอมพิวเตอร์ในออฟฟิศเป็นคลัสเตอร์ AI ใช้ฟรีระหว่างสร้างเครือข่าย แชร์เครื่องที่ว่างเพื่อรับเครดิต และเปิดให้เช่าเมื่อมีกำลังเหลือ">
+<title>PASADHI v1.1.0 — เครื่องประมวลผลกระจายเสมือนสำหรับฮาร์ดแวร์เก่าและ AI ออฟไลน์ภาษาไทย</title>
+<meta name="description" content="PASADHI v1.1.0 เปลี่ยนคอมพิวเตอร์เก่าในออฟฟิศให้เป็นคลัสเตอร์ AI ออฟไลน์ด้วย Hybrid Number-System Core (Rust Sexagesimal/Trit, C++20, Go PQC, Python), เข้ารหัส Post-Quantum TLS 1.3 X25519MLKEM768, ความจำแชต RAM-only และ 20 โมเดลไทย/สากล">
 <link rel="canonical" href="https://pasadhi.tech/th/">
+<meta property="og:title" content="PASADHI v1.1.0 — เครื่องประมวลผลกระจายเสมือนสำหรับฮาร์ดแวร์เก่า">
+<meta property="og:description" content="Polyglot Hybrid Number-System Core (Rust, C++20, Go PQC, Python), เคอร์เนล Trit ลด RAM 4-5 เท่า, เข้ารหัส Post-Quantum และ Thai LLM ออฟไลน์">
 <meta property="og:image" content="https://campong.online/projects/pasadhi/brand/og.png">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <link rel="stylesheet" href="../theme.css">
@@ -15,24 +17,24 @@
 <header><div class="wrap nav">
   <a class="brand" href="../"><img class="brand-logo" src="../assets/pasadhi-logo.png" alt="" width="74" height="60"><b>PASADHI</b><small>ปัสสัทธิ</small></a>
   <nav>
-    <a href="#free">ฟรีก่อน</a><a href="#products">สินค้า</a><a href="#pricing">ราคา</a>
-    <a href="#onprem">On-prem</a><a href="#download">ดาวน์โหลด</a><a href="https://github.com/camponggogo/pasadhi#from-idle-machines-to-evidence">เรื่องเล่า</a>
-  <a href="../pitch/">Pitch</a></nav>
+    <a href="#strengths">จุดแข็ง</a><a href="#upgrade">แกน v1.1.0</a><a href="#install">ติดตั้งคำสั่งเดียว</a>
+    <a href="#white-papers">White Papers</a><a href="#pricing">ราคา</a><a href="#download">ดาวน์โหลด</a>
+    <a href="https://github.com/camponggogo/pasadhi#from-idle-machines-to-evidence">เรื่องเล่า</a><a href="../pitch/">Pitch</a></nav>
   <a class="cta" href="#download">รับแอป</a>
-</div></header><aside class="wrap prototype-status" id="prototype-status">สถานะ M0 prototype: แอปตรวจสเปกและควบคุมทรัพยากรพร้อมทดลอง ส่วนคลัสเตอร์หลายเครื่อง เครดิต รายได้ และบริการเชิงพาณิชย์เป็นแผนพัฒนา ราคาที่แสดงเป็นข้อเสนอ</aside>
+</div></header><aside class="wrap prototype-status" id="prototype-status"><strong>รุ่น v1.1.0 Hybrid Number-System Core พร้อมใช้งานจริง:</strong> แกน Rust Sexagesimal/Trit, เคอร์เนล C++20 Binary+Trit, Go PQC TLS 1.3 <code>X25519MLKEM768</code>, ความจำแชตเข้ารหัส RAM-only และแค็ตตาล็อก 20 โมเดล (รวม Thai LLM 5 ตระกูล) ผ่านการทดสอบครบแล้ว ส่วนระบบเครดิต เช่าเชิงพาณิชย์ และ Cloud เป็นแผนพัฒนา</aside>
 
 <section class="hero wrap">
   <div>
     <a class="release-pill" href="https://github.com/camponggogo/pasadhi/releases/latest"><span class="release-dot" aria-hidden="true"></span><span>รุ่นล่าสุด</span><strong data-release-version hidden></strong><span aria-hidden="true">↗</span></a>
-    <p class="eyebrow">แชร์กำลังประมวลผล · AI Agent · ฮาร์ดแวร์ของคุณเอง</p>
+    <p class="eyebrow">Polyglot Hybrid Number-System Core · Post-Quantum · AI ภาษาไทยแบบ Offline</p>
     <h1>คอมพิวเตอร์ในออฟฟิศคุณ<br><em>คือเครื่องที่คุณต้องการอยู่แล้ว</em></h1>
-    <p class="lead">PASADHI รวม PC เซิร์ฟเวอร์ และโน้ตบุ๊กที่องค์กรมีอยู่ ให้เป็นพื้นที่ประมวลผลเดียวที่ใช้งานง่าย
-      รัน AI Agent บนเครื่องเหล่านั้น ข้อมูลไม่ออกจากตึก และได้เครดิตเมื่อปล่อยเครื่องที่ว่างให้ส่วนรวม</p>
+    <p class="lead">PASADHI เปลี่ยน PC เก่า (RAM 2–8 GB, CPU SSE2/AVX2) ให้เป็นพื้นที่ประมวลผลและ AI ออฟไลน์หนึ่งเดียว
+      ผสาน Rust Sexagesimal &amp; Trit, เคอร์เนล C++20 ประหยัด RAM, Go Post-Quantum mTLS และ Docker/Ollama VPS ออฟไลน์ 20 โมเดล</p>
     <div class="actions">
-      <a class="btn primary" href="#download">ดาวน์โหลด · ฟรี</a>
-      <a class="btn ghost" href="#pricing">ดูว่าแชร์แล้วได้เท่าไร</a>
+      <a class="btn primary" href="#download">ดาวน์โหลด v1.1.0 · ฟรี</a>
+      <a class="btn ghost" href="#install">ติดตั้งครบระบบในคำสั่งเดียว</a>
     </div>
-    <div class="trust"><span>ไม่ต้องผูกบัตร</span><span>ไม่มีทดลองจำกัดเวลา</span><span>หยุดเมื่อไรก็ได้</span><span>แกนหลัก MIT</span></div>
+    <div class="trust"><span>ไร้ 3rd-party native deps</span><span>TLS 1.3 X25519MLKEM768</span><span>Thai LLM ออฟไลน์</span><span>แกนหลัก MIT</span></div>
   </div>
 
   <div class="hero-art release-snapshot">
@@ -46,6 +48,79 @@
   <span>แชร์ 20–30 % ของเครื่อง แล้วใช้ AI Agent ฟรี — เปิดให้เช่าเมื่อ pool มีกำลังเหลือเท่านั้น</span>
   <a href="#pricing">ดูรายละเอียด →</a>
 </div></div>
+
+<section class="wrap" id="strengths">
+  <p class="eyebrow">จุดแข็งและจุดขายหลัก · Why PASADHI?</p>
+  <h2>ออกแบบเพื่อเครื่องเก่า พิสูจน์ทุกชั้นด้วยผลวัดจริง</h2>
+  <p class="sub">ทุกชั้นเลือกภาษาและระบบเลขที่เร็วและประหยัดทรัพยากรที่สุดจากผล benchmark จริงบน CPU SSE2 และ AVX2 — ไม่ผูกขาด Cloud, ไร้ telemetry และไร้ 3rd-party native dependencies</p>
+  <div class="strengths-grid">
+    <article class="card">
+      <span class="tag live">รันบนเครื่องเก่าได้จริง</span>
+      <h3>ปลุกชีพ PC ออฟฟิศเก่า (ไม่ต้องพึ่ง GPU แพง)</h3>
+      <p>รวมเครื่อง RAM 2–8 GB (SSE2/AVX2) เป็น compute pool เดียว เคอร์เนล Balanced Ternary (<code>Trit</code>) ลด RAM น้ำหนักโมเดลลง <strong>4×–5× เทียบ INT8</strong> พอดีแคช L3 ขนาด 3–8 MB</p>
+      <span class="metric-chip">119.7 GOPS · เร็วกว่า AVX2 INT8 5.3× · FP32 75×</span>
+    </article>
+    <article class="card">
+      <span class="tag live">HYBRID NUMBER-SYSTEM CORE</span>
+      <h3>เลือกภาษาและระบบเลขที่ดีที่สุดในแต่ละชั้น</h3>
+      <p><strong>Rust</strong> (<code>std</code>-only) ใช้ <strong>Fixed-Point Sexagesimal (<code>60^4</code>)</strong> แบ่งงาน <code>2–60</code> เครื่องแบบ zero-drift + 512-trit POPCNT; <strong>C++20</strong> ทำคณิตศาสตร์; <strong>Go</strong> (<code>GOGC=50</code>) ทำ PQC</p>
+      <span class="metric-chip">เร็วกว่า f64 3.1×–3.6× · ลด RAM Go −23.6%</span>
+    </article>
+    <article class="card">
+      <span class="tag live">POST-QUANTUM &amp; RAM-ONLY</span>
+      <h3>ปลอดภัยระดับ Post-Quantum และส่วนตัวจริง</h3>
+      <p>เชื่อมต่อด้วย <strong>TLS 1.3 X25519MLKEM768</strong> mTLS, ซองเข้ารหัส <strong>ML-KEM-768 + AES-256-GCM</strong>, สแนปชอต <code>.psdi</code> และ<strong>ความจำแชตเข้ารหัสใน RAM ล้วน</strong> โดยปิดเครื่องมืออ่านไฟล์ใน workspace</p>
+      <span class="metric-chip">ไร้ไฟล์ชั่วคราว plaintext · p95 673 ms</span>
+    </article>
+    <article class="card">
+      <span class="tag live">OFFLINE AI VPS · 20 โมเดล</span>
+      <h3>พร้อมใช้ AI ภาษาไทยและโมเดลสากลแบบ Offline</h3>
+      <p>รันใน Docker/Ollama แบบตัดเครือข่าย (<code>--network none</code>) มีแค็ตตาล็อก <strong>Thai LLM 8 รายการ</strong> พร้อมโมเดลสากลชั้นนำ ติดตั้งครั้งเดียวแล้วแชตแบบออฟไลน์สมบูรณ์</p>
+      <span class="metric-chip">Thai LLM 5 ตระกูล · 20 โมเดลในแค็ตตาล็อก</span>
+    </article>
+    <article class="card">
+      <span class="tag live">EVIDENCE-LED · MIT</span>
+      <h3>ตรวจสอบซ้ำได้ ไร้ไลบรารีภายนอกใน Native Core</h3>
+      <p>แกน native ทั้งหมด (<code>core/rust</code>, <code>core/cpp</code>, <code>transport/pqc</code>) คอมไพล์ด้วย stdlib ล้วน ผ่าน self-test และสแกน CISA KEV พร้อมอ้างอิง White Papers ทุกข้อ</p>
+      <span class="metric-chip">0 third-party crates/libs · 0 KEV hits</span>
+    </article>
+    <article class="card">
+      <span class="tag">แค็ตตาล็อกโมเดลออฟไลน์</span>
+      <h3>รองรับ Thai LLM &amp; Global Models</h3>
+      <p>เลือกติดตั้งจาก Pasadhi VPS ในแอปเดสก์ท็อปได้ทันที:</p>
+      <div class="model-pills">
+        <span class="thai">OpenThaiGPT 1.5</span><span class="thai">Typhoon 2 / 2.1</span><span class="thai">Pathumma 1.0 &amp; 3.0</span><span class="thai">ThaiLLM 8B</span><span class="thai">THaLLE 0.1</span>
+        <span>Qwen3</span><span>Gemma 3</span><span>DeepSeek R1</span><span>Llama 3.2</span><span>Phi-4 Mini</span><span>Mistral 7B</span><span>gpt-oss:20b</span>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section class="wrap" id="upgrade">
+  <p class="eyebrow">อัปเกรด Major Version · v0.2.x → v1.0.0 → v1.1.0</p>
+  <h2>สถาปัตยกรรม Polyglot + Hybrid Number-System Core</h2>
+  <p class="sub">ยกระดับจากต้นแบบ Python สู่สถาปัตยกรรม 4 ภาษาที่ผสานเลขฐานสอง (Binary), ฐานสามสมดุล (Trit) และฐานหกสิบจุดตรึง (Fixed-Point Sexagesimal) ตามผลวัดจริงของแต่ละชั้นงาน</p>
+  <div class="grid2">
+    <article class="card">
+      <span class="tag live">L3 SCHEDULER &amp; L4 RECALL · RUST</span>
+      <h3><code>core/rust</code> → <code>pasadhi-core</code> (std-only)</h3>
+      <ul>
+        <li><strong>Fixed-Point Sexagesimal (<code>i64 × 60^4</code>):</strong> แบ่งโควตาและเวลางาน <code>2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60</code> เครื่องลงตัว 0 เศษ (<code>4.59 ms</code> SSE2 / <code>5.17 ms</code> AVX2)</li>
+        <li><strong>Bit-Sliced 512-Trit POPCNT:</strong> ค้นคืนความจำแชตภาษาไทย/อังกฤษแบบ RAM-only ใช้เพียง <code>128 B/entry</code> ผ่าน <code>work_memory.py</code></li>
+        <li><strong>Resource Budgeting &amp; Compute:</strong> น้ำหนักผลกระทบตาม Solution Paper v1.1, คิวจำกัดขอบเขต <code>sync_channel</code> และงาน <code>prime-range</code></li>
+      </ul>
+    </article>
+    <article class="card">
+      <span class="tag live">L4 KERNELS · C++20 + L1/L2/L5 PQC · GO</span>
+      <h3><code>core/cpp</code> + <code>transport/pqc</code> + <code>app/</code></h3>
+      <ul>
+        <li><strong>C++20 <code>pasadhi-kernel</code>:</strong> บล็อก <code>f32</code>/<code>int8</code> GEMM + <code>gemv-trit-lut5</code> (1.60 b/wt เร็วกว่า INT8 บนเครื่อง SSE2 ปี 2006–2012) และ <code>gemv-trit-popcnt</code> (119.7 GOPS)</li>
+        <li><strong>Tuned Go <code>pasadhi-pqc</code> (<code>GOGC=50</code>):</strong> TLS 1.3 <code>X25519MLKEM768</code> mTLS, ซอง ML-KEM-768, <code>.psdi</code> vault (ลด RAM คิว −23.6%) และส่งต่องานคำนวณให้ Rust</li>
+        <li><strong>Python + WebView2 <code>app/</code>:</strong> โทนสี Royal-Violet เข้มขึ้นสำหรับ v1.x, แค็ตตาล็อก VPS ออฟไลน์ และตัวอัปเดตตรวจ digest จาก GitHub</li>
+      </ul>
+    </article>
+  </div>
+</section>
 
 <section class="wrap pitch-promo" id="pitch"><p class="eyebrow">PASADHI · PITCH &amp; RESEARCH</p><h2>ใช้เครื่องที่มี ให้คุ้มกับงานที่ต้องทำ</h2><p class="sub">ชม pitch สำหรับนักลงทุนและงานวิจัย พร้อมแผนทุน 24 เดือน ผลวัดจริง ข้อจำกัด และเป้าหมายที่ตรวจสอบได้</p><div class="actions"><a class="btn primary" href="../pitch/">เปิด Presentation</a><a class="btn ghost" href="../download/PASADHI-pitch-2026.pptx" download>PowerPoint · 24 slides</a></div><p class="flow-hint">Mr. Supakrit Wapakpetch and AI Team · proposed plan, not a revenue forecast</p></section>
 <section class="wrap" id="how">
@@ -122,7 +197,56 @@
 </section>
 
 <section class="wrap landing-gallery" aria-label="Meta Global AI Developer Hackathon Gallery"><a href="https://cerebralvalley.ai/e/meta-ai-developer-hackathon/hackathon/gallery/152">PASADHI · Meta Global AI Developer Hackathon Gallery <span aria-hidden="true">↗</span></a></section>
-<section class="wrap" id="white-papers"><h2>White Papers</h2><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1.1-White-Paper.pdf">PASADHI v1.1 Hybrid Number-System Core (PDF)</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-Programming-Language-Benchmark-v1.0.pdf">แบบทดสอบภาษา v1.0 (PDF)</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PSDI-White-Paper-v1.2.pdf">รูปแบบไฟล์และอัลกอริทึม PSDI v1.2 (PDF)</a></p></section>
+<section class="wrap" id="white-papers">
+  <p class="eyebrow">หลักฐานและงานวิจัย · White Papers</p>
+  <h2>ทุกการตัดสินใจเชิงสถาปัตยกรรมมีรายงานและผลวัดจริงรองรับ</h2>
+  <div class="paper-grid">
+    <article class="card"><span class="tag live">ฉบับหลัก · v1.1.0</span><h3>PASADHI v1.1: Hybrid Number-System Core</h3><p>Sexagesimal L3, Bit-Sliced &amp; LUT-5 Trit L4, Binary PQC และแค็ตตาล็อก Thai LLM VPS</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1.1-White-Paper.pdf">PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1.1-White-Paper.md">Markdown</a></p></article>
+    <article class="card"><span class="tag">ฐานสถาปัตยกรรม · v1.0.0</span><h3>PASADHI v1.0: Polyglot Local AI &amp; Compute</h3><p>รายงานฐานรุ่น v1.0 ครอบคลุมการเปลี่ยนแกนสู่ Rust, Go, C++20 และ Python Work host</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1.0-White-Paper.pdf">PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1.0-White-Paper.md">Markdown</a></p></article>
+    <article class="card"><span class="tag">ผลเปรียบเทียบภาษา · v1.0</span><h3>Programming Language Benchmark</h3><p>ผลวัดจริงเบื้องหลังการเลือก Rust core, Go PQC (<code>GOGC=50</code>), C++20 kernel และ Python host</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-Programming-Language-Benchmark-v1.0.pdf">PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-Language-Benchmark-Reproduction-v1.0.zip">Reproduction ZIP</a></p></article>
+    <article class="card"><span class="tag">ความปลอดภัย · v1.2</span><h3>PSDI Encrypted Snapshot Format</h3><p>รูปแบบไฟล์เข้ารหัส ML-KEM-768 + HKDF-SHA-256 + AES-256-GCM และความจำแชต RAM-only</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PSDI-White-Paper-v1.2.pdf">PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PSDI-White-Paper-v1.2.md">Markdown</a></p></article>
+    <article class="card"><span class="tag">สถาปัตยกรรม · v1.1</span><h3>Solution &amp; Full Architecture Papers</h3><p>กระบวนการ 5 ชั้น L1–L5, bounded queues, local inner loop และการคิดน้ำหนักผลกระทบ</p><p><a href="../download/PASADHI-solution.pdf">Solution PDF</a> · <a href="../download/PASADHI-full-paper.pdf">Full PDF (46 กราฟ)</a></p></article>
+    <article class="card"><span class="tag">ผลวัดจริง · v1.1</span><h3>Docker Fleet &amp; Fireworks Evaluation</h3><p>การทดสอบคลัสเตอร์ Docker หลาย Worker และการวัด useful completion พร้อม p50/p95</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/output/pdf/PASADHI-docker-fleet-benchmark.pdf">Docker Fleet PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md">Fireworks MD</a></p></article>
+  </div>
+</section>
+
+<section class="wrap" id="install">
+  <p class="eyebrow">ติดตั้งครบระบบในคำสั่งเดียว · One-Line Full-Stack Install</p>
+  <h2>ติดตั้ง SDK, Compiler, Lib และคอมไพล์พร้อมใช้งานในคำสั่งเดียว</h2>
+  <p class="sub">ติดตั้ง Git, Python 3.12+, Rust, C++20 (บน Windows ใช้ LLVM-MinGW ประหยัดพื้นที่ 5–6 GB ไม่ต้องลง Visual Studio), Go &ge; 1.25, Python libs แบบ pin version, clone แบบ sparse (&lt; 25 MB ข้ามไฟล์ archive เก่า ~1.3 GB), คอมไพล์ + ทดสอบ native engines ครบ 3 ตัว และสร้างตัวเปิด GUI/CLI พร้อมใช้งาน</p>
+  <div class="grid2">
+    <div class="cmd-card">
+      <div class="cmd-head"><h3>Windows (PowerShell 5.1 / 7+)</h3><button type="button" class="copy-btn" data-copy-target="cmd-win-std-th" data-copied-label="คัดลอกแล้ว">คัดลอก</button></div>
+      <p class="cmd-label">ติดตั้งครบ SDK + Compiler + Build &amp; Test</p>
+      <pre class="cmd-code" id="cmd-win-std-th"><code>irm https://raw.githubusercontent.com/camponggogo/pasadhi/main/scripts/install-all.ps1 | iex</code></pre>
+      <div class="cmd-head" style="margin-top:.85rem"><span class="cmd-label" style="margin:0">รวม Docker Desktop (Offline AI VPS) + เปิดแอปทันที</span><button type="button" class="copy-btn" data-copy-target="cmd-win-full-th" data-copied-label="คัดลอกแล้ว">คัดลอก</button></div>
+      <pre class="cmd-code" id="cmd-win-full-th"><code>$env:PASADHI_WITH_DOCKER='1'; $env:PASADHI_LAUNCH='1'; irm https://raw.githubusercontent.com/camponggogo/pasadhi/main/scripts/install-all.ps1 | iex</code></pre>
+    </div>
+    <div class="cmd-card">
+      <div class="cmd-head"><h3>Linux (Ubuntu/Debian/Fedora/Arch) และ macOS</h3><button type="button" class="copy-btn" data-copy-target="cmd-unix-std-th" data-copied-label="คัดลอกแล้ว">คัดลอก</button></div>
+      <p class="cmd-label">ติดตั้งครบ SDK + Compiler + Build &amp; Test</p>
+      <pre class="cmd-code" id="cmd-unix-std-th"><code>curl -fsSL https://raw.githubusercontent.com/camponggogo/pasadhi/main/scripts/install-all.sh | bash</code></pre>
+      <div class="cmd-head" style="margin-top:.85rem"><span class="cmd-label" style="margin:0">รวม Docker (Offline AI VPS) + เปิดแอปทันที</span><button type="button" class="copy-btn" data-copy-target="cmd-unix-full-th" data-copied-label="คัดลอกแล้ว">คัดลอก</button></div>
+      <pre class="cmd-code" id="cmd-unix-full-th"><code>curl -fsSL https://raw.githubusercontent.com/camponggogo/pasadhi/main/scripts/install-all.sh | PASADHI_WITH_DOCKER=1 PASADHI_LAUNCH=1 bash</code></pre>
+    </div>
+  </div>
+  <p class="note">ตัวแปรเสริม: <code>PASADHI_DIR</code>, <code>PASADHI_REF</code>, <code>PASADHI_WITH_DOCKER=1</code>, <code>PASADHI_LAUNCH=1</code> · ตรวจสอบโค้ดก่อนรันได้ที่ <a href="https://github.com/camponggogo/pasadhi/blob/main/scripts/install-all.ps1">install-all.ps1</a> และ <a href="https://github.com/camponggogo/pasadhi/blob/main/scripts/install-all.sh">install-all.sh</a></p>
+
+  <h3 style="margin-top:1.75rem">Resource ที่ต้องเตรียมไว้</h3>
+  <div class="resource-table" tabindex="0">
+    <table>
+      <thead><tr><th>รูปแบบการใช้งาน</th><th>ดาวน์โหลดตอนติดตั้ง</th><th>พื้นที่ดิสก์ว่างที่ต้องเตรียม</th><th>RAM (ขั้นต่ำ / แนะนำ)</th><th>CPU</th></tr></thead>
+      <tbody>
+        <tr><td><strong>1. รันอย่างเดียว (Windows ZIP สำเร็จรูป)</strong></td><td>~25–30 MB</td><td><strong>~150 MB</strong></td><td>512 MB / 2 GB</td><td>x86_64 (SSE2+) หรือ ARM64, 2+ cores</td></tr>
+        <tr><td><strong>2. ติดตั้งครบระบบด้วย One-Line</strong> (SDK + Compiler + Build)</td><td>~0.7–1.1 GB</td><td><strong>4 – 5 GB</strong></td><td><strong>4 GB</strong> / <strong>8 GB</strong> <small>(Rust LTO link พีค ~1–2 GB; ตอนรันใช้ ~100–300 MB)</small></td><td>2+ cores (~1–3 นาทีเครื่องใหม่ / ~4–8 นาทีเครื่องเก่า)</td></tr>
+        <tr><td><strong>3. + Offline AI VPS (โมเดลเบา 270M–1.7B)</strong> <small>(gemma3:270m, qwen3:0.6b, gemma3:1b)</small></td><td>+2.5–3.5 GB</td><td><strong>12 – 15 GB</strong></td><td><strong>4 – 8 GB</strong></td><td>2–4+ cores</td></tr>
+        <tr><td><strong>4. + Offline AI VPS (โมเดลไทย/สากล 4B–8B)</strong> <small>(OpenThaiGPT, Typhoon, Pathumma, ThaiLLM, THaLLE)</small></td><td>+5–10 GB (~2.0–5.2 GB/โมเดล)</td><td><strong>25 – 35 GB</strong> (เผื่อ 2–3 โมเดล)</td><td><strong>8 GB</strong> (3B–4B) / <strong>16 GB</strong> (7B–8B)</td><td>4+ cores (แนะนำ AVX2)</td></tr>
+        <tr><td><strong>5. + โมเดลใหญ่ <code>gpt-oss:20b</code></strong></td><td>+16 GB</td><td><strong>40 – 50 GB</strong></td><td><strong>16 – 32 GB</strong></td><td>6–8+ cores (หรือ GPU VRAM &ge; 16 GB)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">กรณีต้องการ Build Android APK เพิ่ม (<code>android/</code>): เผื่อพื้นที่เพิ่มอีก <strong>+3 – 4 GB</strong> สำหรับ JDK 17 (Temurin), Gradle 8.9 และ Android SDK API 35</p>
+</section>
 <section class="wrap" id="download">
   <p class="eyebrow">ดาวน์โหลด</p>
   <h2>แอปเดียว Windows, Linux, macOS, Android</h2>
@@ -167,7 +291,7 @@
     <a href="https://github.com/camponggogo/pasadhi#from-idle-machines-to-evidence"><b>อ่านเรื่องราวการสร้าง</b><span>หกการวัด หกภาพ</span></a>
   </div>
 
-<div class="note" style="padding:18px;border:1px solid #2a5360;border-radius:14px;margin-top:18px"><b>ใหม่ใน v0.1.3 · ภาพรวม Coordinator</b><p><strong>Linux: <a href="http://127.0.0.1:8766/dashboard">http://127.0.0.1:8766/dashboard</a></strong> · .sh ใช้พอร์ตเริ่มต้น 8766 ส่วน Windows/macOS เข้า <a href="http://127.0.0.1:8765/dashboard">http://127.0.0.1:8765/dashboard</a> โปรแกรมจะแสดงลิงก์ local, LAN และ DNS ที่ตั้งไว้ใน terminal ดาวน์โหลดแพ็กเกจปรับปรุงทุกเครื่อง แล้วเปิด PASADHI.bat (Windows), pasadhi.sh (Linux/Termux) หรือ PASADHI.command (macOS) โดย launcher หลักเปิด LAN เป็นค่าเริ่มต้น และค้นหาเครื่องใน LAN อัตโนมัติ เครื่องที่เปิดเฉพาะ localhost จะแสดง LAN disabled การ์ดแสดงใช้จริง / ทั้งหมด และใช้ snapshot ร่วมจาก coordinator ทุก 15 วินาที ตัวเลขใช้งานรวมแอปอื่นบนเครื่องด้วย</p><a href="https://github.com/camponggogo/pasadhi/blob/main/docs/DISCOVERY.md">วิธีค้นหาและเชื่อมทุกเครื่องใน LAN →</a></div>
+<div class="note" style="padding:18px;border:1px solid var(--line);border-radius:14px;margin-top:18px"><b>ใหม่ใน v1.1.0 · Hybrid Number-System Core, Thai LLM ออฟไลน์ และ PQC Transport</b><p>แพ็กเกจ Windows แบบ standalone ฝังไบนารี native ครบทั้ง 3 ตัว (<strong>Rust <code>pasadhi-core</code></strong>, <strong>C++20 <code>pasadhi-kernel</code></strong> และ <strong>Go <code>pasadhi-pqc</code></strong> ตั้งค่า <code>GOGC=50</code>) ใช้งาน Share Resource แบ่งสัดส่วนด้วย Fixed-Point Sexagesimal (<code>60^4</code>) แบบ zero-drift, เลือกเปิดโมเดลออฟไลน์ 20 รุ่น (รวม OpenThaiGPT, Typhoon, Pathumma, ThaiLLM, THaLLE) ใน Docker/Ollama <code>--network none</code> และเปิดความจำแชตส่วนตัวเข้ารหัส <code>.psdi</code> แบบ RAM-only ได้ทันที</p><a href="https://github.com/camponggogo/pasadhi/blob/main/docs/HYBRID-NUMBER-SYSTEM-v1.1.md">สถาปัตยกรรม Hybrid Number-System v1.1 →</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/PQC-TRANSPORT.th.md">คู่มือ Worker, Coordinator และ PQC →</a></div>
 </section>
 
 <section class="wrap faq" id="faq">

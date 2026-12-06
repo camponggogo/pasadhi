@@ -37,4 +37,19 @@
   }).catch(() => {
     // The checked-in download table remains usable when GitHub is unavailable.
   });
+
+  document.querySelectorAll('.copy-btn[data-copy-target]').forEach(button => {
+    button.addEventListener('click', async () => {
+      const target = document.getElementById(button.dataset.copyTarget);
+      if (!target) return;
+      const original = button.textContent;
+      try {
+        await navigator.clipboard.writeText(target.textContent.trim());
+        button.textContent = button.dataset.copiedLabel || 'Copied';
+        setTimeout(() => { button.textContent = original; }, 1800);
+      } catch {
+        // Clipboard permission unavailable; user can select the code block directly.
+      }
+    });
+  });
 })();

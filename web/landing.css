@@ -200,9 +200,9 @@ html[data-motion="on"] .landing-signal {
 .landing .cta,
 .landing .btn.primary {
   color: #fff !important;
-  background: linear-gradient(155deg, #8060ad, #5d438d) !important;
-  border-color: #62478e !important;
-  box-shadow: inset 0 1px #ffffff4d, 0 4px 9px #5d438d2b;
+  background: linear-gradient(155deg, #6342a3, #442778) !important;
+  border-color: #492d7c !important;
+  box-shadow: inset 0 1px #ffffff4d, 0 4px 12px #3b226938;
 }
 .landing .btn.ghost {
   background: #f7f4fc !important;
@@ -266,4 +266,154 @@ html[data-motion="on"] .landing-signal {
     max-width: 390px;
     margin-inline: auto;
   }
+}
+
+/* v1.1.0 Key Strengths, Architecture, One-Line Install & Resource Guide */
+.landing .grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.landing .strengths-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+.landing .strengths-grid .card h3 {
+  margin: .45rem 0 .4rem;
+  font-size: 1.05rem;
+}
+.landing .strengths-grid .card p {
+  margin: 0;
+  font-size: .94rem;
+  color: var(--muted);
+}
+.landing .metric-chip {
+  display: inline-block;
+  margin-top: .65rem;
+  padding: .18rem .6rem;
+  border-radius: 999px;
+  font-size: .78rem;
+  font-weight: 700;
+  background: #ece3fa;
+  color: var(--brand-dark);
+}
+.landing .model-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  margin-top: .9rem;
+}
+.landing .model-pills span {
+  padding: .24rem .68rem;
+  border-radius: 999px;
+  font-size: .82rem;
+  font-weight: 600;
+  background: #f2ecfb;
+  border: 1px solid var(--line);
+  color: var(--brand-dark);
+}
+.landing .model-pills span.thai {
+  background: #492d7c;
+  border-color: #3b2269;
+  color: #fff;
+}
+.landing .cmd-card {
+  padding: 1.15rem;
+  border-radius: 1rem;
+  background: linear-gradient(145deg, #fffffff5, #f6f2fcf0);
+  border: 1px solid #fff;
+  box-shadow: var(--shadow-sm);
+}
+.landing .cmd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  margin-bottom: .55rem;
+}
+.landing .cmd-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.landing .cmd-label {
+  margin: .8rem 0 .3rem;
+  font-size: .82rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+.landing .copy-btn {
+  padding: .28rem .72rem;
+  border-radius: .55rem;
+  border: 1px solid var(--line);
+  background: #f2ecfb;
+  color: var(--brand-dark);
+  font-size: .8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.landing .copy-btn:hover {
+  border-color: var(--brand);
+  background: #e7dcf8;
+}
+.landing pre.cmd-code {
+  margin: 0;
+  padding: .75rem .9rem;
+  border-radius: .7rem;
+  background: #1b182e;
+  color: #f3f0fa;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .82rem;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre;
+}
+.landing .install-steps {
+  margin: 1rem 0 0;
+  padding-left: 1.25rem;
+  color: var(--muted);
+  font-size: .93rem;
+}
+.landing .install-steps li {
+  margin-bottom: .38rem;
+}
+.landing .resource-table {
+  margin-top: 1.25rem;
+  max-width: 100%;
+  overflow-x: auto;
+  background: #ffffffbf;
+  border-radius: 15px;
+  border: 1px solid var(--line);
+}
+.landing .resource-table table {
+  width: 100%;
+  min-width: 44rem;
+  border-collapse: collapse;
+}
+.landing .resource-table th,
+.landing .resource-table td {
+  padding: .65rem .8rem;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  font-size: .9rem;
+}
+.landing .resource-table thead {
+  background: #efe7fa;
+  color: var(--brand-dark);
+}
+.landing .paper-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .9rem;
+  margin-top: 1rem;
+}
+@media (max-width: 900px) {
+  .landing .strengths-grid,
+  .landing .paper-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .landing .grid2 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .landing .strengths-grid,
+  .landing .paper-grid { grid-template-columns: minmax(0, 1fr); }
 }
