@@ -17,7 +17,7 @@ compute surface — matrix-first, process-layered, and honest about what each ge
 - **Rust resource core (`core/rust` -> `pasadhi-core`).** Adopted from [Programming Language Benchmark v1.0](paper/PASADHI-Programming-Language-Benchmark-v1.0.pdf) (lowest peak RAM 5.02 MiB, 56.84 MiB queue vs 118.81 MiB Go, lowest client CPU 15.6 ms) and [Solution Paper v1.1](paper/SOLUTION.md) for resource budgeting with impact weights, bounded-queue L3 scheduling, worker compute delegation, and loopback AI dispatch telemetry ([Fireworks White Paper v1.1](paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md)).
 - **Tuned Go Coordinator, PQC transport & PSDI vault (`transport/pqc` -> `pasadhi-pqc`).** Retains Go for lowest request p95 (673 ms) and native `X25519MLKEM768` / `ML-KEM-768` cryptography ([PSDI White Paper v1.2](paper/PSDI-White-Paper-v1.2.pdf)), tuned with `GOGC=50` (−23.6% queue RAM) and optional delegation of worker compute to `pasadhi-core`.
 - **C++20 isolated native matrix kernel (`core/cpp` -> `pasadhi-kernel`).** Cache-blocked `f32` and `int8` GEMM with deterministic self-test verification ([Solution Paper v1.1](paper/SOLUTION.md), [Docker Fleet Benchmark](output/pdf/PASADHI-docker-fleet-benchmark.pdf)) and NumPy fallback in `core/matrix.py`.
-- **Python Work host & v1.0.0 UI refresh (`app/`).** Deepened royal-violet and high-contrast light palette (`app/work_ui/work.css`, `web/landing.css`), private encrypted VPS chat memory (`.psdi` RAM-only), and expanded 10-model VPS catalog.
+- **Python Work host, Thai LLM VPS & v1.0.0 UI refresh (`app/`).** Deepened royal-violet and high-contrast light palette (`app/work_ui/work.css`, `web/landing.css`), private encrypted VPS chat memory (`.psdi` RAM-only), and expanded 20-model offline VPS catalog including **Thai LLMs (OpenThaiGPT, Typhoon, Pathumma, ThaiLLM, THaLLE)**.
 
 ## PASADHI Work
 
@@ -42,6 +42,7 @@ English UI previews of the chat workspace. The published v0.2.24 app uses the Th
 
 | Paper | Version | Role in v1.0.0 | Formats |
 |---|---|---|---|
+| **PASADHI v1.0: Polyglot Local AI & Compute** *(Curated v1.0 Flagship)* | **1.0.0** | Unified v1.0 architecture, benchmark basis, PQC/`.psdi`, Thai LLM VPS, verified tests | [PDF](paper/PASADHI-v1.0-White-Paper.pdf) · [Markdown](paper/PASADHI-v1.0-White-Paper.md) |
 | Selecting a Language for PASADHI (Programming Language Benchmark) | 1.0 | Rust core/worker, Go PQC (`GOGC=50`), C++20 kernel, Python UI host | [PDF](paper/PASADHI-Programming-Language-Benchmark-v1.0.pdf) · [Markdown](paper/PASADHI-Programming-Language-Benchmark-v1.0.md) · [Reproduction ZIP](paper/PASADHI-Language-Benchmark-Reproduction-v1.0.zip) |
 | PSDI: An Encrypted Directory Snapshot Format | 1.2 | `.psdi` encrypted snapshots & RAM-only private chat memory | [PDF](paper/PSDI-White-Paper-v1.2.pdf) · [Markdown](paper/PSDI-White-Paper-v1.2.md) |
 | PASADHI Solution Paper & Full Architecture Paper | 1.1 | L1–L5 Multi-Layer Process, bounded queues, local inner loop, impact pricing | [Solution MD](paper/SOLUTION.md) · [Full Paper MD](paper/SOLUTION_FULL.md) |

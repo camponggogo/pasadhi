@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-12-06 11:36 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เพิ่มแค็ตตาล็อกโมเดลภาษาไทย (`OpenThaiGPT`, `Typhoon`, `Pathumma`, `ThaiLLM`, `THaLLE`) ใน Pasadhi VPS และจัดทำ White Paper ฉบับคัดสรรสำหรับ v1.0.0 (`PASADHI-v1.0-White-Paper.pdf`/`.md`)
+- **วิธีแก้ไข:**
+  - เพิ่ม 7 รายการโมเดลภาษาไทยที่ยืนยัน tag จริงบน Ollama / Hugging Face GGUF (`hf.co/...`) เข้า `app/work_vps.py::CATALOG` (รวมกับ `openthai/openthai-1.5-7b:latest` เดิมเป็น 8 รายการโมเดลไทย / 20 โมเดลรวมใน VPS ออฟไลน์): OpenThaiGPT 1.5 GGUF, Typhoon 2.1 Gemma3 4B, Typhoon 2 Llama3.1 8B, Pathumma-ThaiLLM 3.0 Think 8B, Pathumma 1.0 Text 7B, ThaiLLM 8B Instruct และ THaLLE 0.1 Finance 7B พร้อมแสดงชื่อและแท็ก `· ภาษาไทย` ใน `app/work_ui/work.js` และเพิ่มเทสต์ allowlist ใน `app/test_work_vps.py`
+  - จัดทำ White Paper ฉบับหลักของ v1.0.0 ที่คัดเอาเฉพาะองค์ประกอบที่มีจริงในรุ่นนี้และสนับสนุนงาน v1.0.0 อย่างเต็มที่: `paper/PASADHI-v1.0-White-Paper.pdf` (4 หน้า, โทน Royal-Violet v1.0, แผนผังสถาปัตยกรรม + กราฟ RAM 6 ภาษาและคิว `GOGC=50` + ตาราง Thai LLM VPS + ตารางผลทดสอบจริง), `paper/PASADHI-v1.0-White-Paper.md` และสคริปต์สร้าง `scripts/build_v1_white_paper.py`
+  - อัปเดต `README.md`, `docs/DESKTOP.th.md`, `docs/RESEARCH-RELEASES.md` และ `app/core_runtime.py` ให้เชื่อมโยง White Paper ฉบับ v1.0.0 เป็นเอกสารหลัก
+- **วันเวลา:** 2026-12-06 11:36 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `scripts/build_v1_white_paper.py`: สร้าง PDF 4 หน้าผ่านการตรวจ layout ทุกหน้าด้วย PyMuPDF
+  - `pytest` (`test_work`, `test_work_vps`, `test_work_update`, `test_core_runtime`), `prepare_website_release.py --check`, และ CISA KEV scan ผ่านทั้งหมด
+  - Push ขึ้น branch `gBrnach` บน GitHub
+- **ค้าง/ต่อไป:**
+  - เมื่อพร้อมปล่อย Release `v1.0.0`: บิลด์แพ็กเกจ `1.0.0` + จับภาพ Snapshot UI `1.0.0` (1024 × 780 PNG) + merge `gBrnach` → `main` และสร้าง GitHub Release `v1.0.0`
+
+---
+
 ## 2026-12-06 11:30 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** ปรับ Major Version เป็น `1.0.0` บน branch `gBrnach` — เปลี่ยนสถาปัตยกรรมเป็นแบบหลายภาษาตามผลเปรียบเทียบใน White Papers ทั้งหมด พร้อมปรับความเข้มสี UI
 - **วิธีแก้ไข:**

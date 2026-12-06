@@ -29,7 +29,15 @@ CATALOG = {
     'phi4-mini:3.8b': {'size': '2.5 GB', 'vision': False},
     'mistral:7b': {'size': '4.4 GB', 'vision': False},
     'gpt-oss:20b': {'size': '14 GB', 'vision': False},
-    'openthai/openthai-1.5-7b:latest': {'size': '7B parameters', 'vision': False},
+    # Thai LLM ecosystem (verified Ollama & Hugging Face GGUF tags)
+    'openthai/openthai-1.5-7b:latest': {'label': 'OpenThaiGPT 1.5 (7B)', 'size': '7B parameters', 'vision': False, 'thai': True},
+    'hf.co/openthaigpt/openthaigpt1.5-7b-instruct-GGUF:Q4_K_M': {'label': 'OpenThaiGPT 1.5 Instruct (GGUF)', 'size': '4.7 GB · 7B Q4_K_M', 'vision': False, 'thai': True},
+    'scb10x/typhoon2.1-gemma3-4b:latest': {'label': 'Typhoon 2.1 Gemma3 (4B)', 'size': '4B parameters', 'vision': False, 'thai': True},
+    'scb10x/llama3.1-typhoon2-8b-instruct:latest': {'label': 'Typhoon 2 Llama3.1 (8B)', 'size': '8B parameters', 'vision': False, 'thai': True},
+    'hf.co/nectec/pathumma-thaillm-8b-think-3.0.0-GGUF:Q4_K_M': {'label': 'Pathumma-ThaiLLM 3.0 Think (8B)', 'size': '8B Q4_K_M', 'vision': False, 'thai': True},
+    'hf.co/nectec/Pathumma-llm-text-1.0.0:Q4_K_M': {'label': 'Pathumma 1.0 Text (7B)', 'size': '7B Q4_K_M', 'vision': False, 'thai': True},
+    'hf.co/mradermacher/ThaiLLM-8B-Instruct-GGUF:Q4_K_M': {'label': 'ThaiLLM 8B Instruct', 'size': '8B Q4_K_M', 'vision': False, 'thai': True},
+    'hf.co/KBTG-Labs/THaLLE-0.1-7B-fa-GGUF:Q4_K_M': {'label': 'THaLLE 0.1 Finance (7B)', 'size': '7B Q4_K_M', 'vision': False, 'thai': True},
 }
 _HTTP = 'exec 3<>/dev/tcp/127.0.0.1/11434; cat >&3; cat <&3'
 _ROUTES = {'/api/version', '/api/show', '/api/chat', '/api/pull'}

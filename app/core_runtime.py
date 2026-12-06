@@ -21,6 +21,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 ARCHITECTURE_PAPERS = (
     {
+        'id': 'pasadhi-v1.0-white-paper',
+        'title': 'PASADHI v1.0: Polyglot Local AI & Resource-Managed Compute',
+        'path': 'paper/PASADHI-v1.0-White-Paper.pdf',
+        'governs': 'Curated flagship v1.0.0 white paper unifying polyglot core, PQC/.psdi, Thai LLM VPS, and verified checks',
+    },
+    {
         'id': 'language-benchmark-v1.0',
         'title': 'Selecting a Language for PASADHI (Programming Language Benchmark v1.0)',
         'path': 'paper/PASADHI-Programming-Language-Benchmark-v1.0.pdf',

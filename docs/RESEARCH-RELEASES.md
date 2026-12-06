@@ -2,6 +2,15 @@
 
 Research versions are per document series and are independent of application versions.
 
+## PASADHI v1.0 Technical White Paper — 6 December 2026
+
+- Curated 4-page flagship white paper covering exclusively the implemented v1.0.0
+  polyglot architecture (Rust resource core, tuned Go `GOGC=50` PQC/PSDI transport,
+  C++20 tiled matrix kernel, Python Work host, RAM-only encrypted chat memory, and
+  verified Thai LLM offline VPS catalog: OpenThaiGPT, Typhoon, Pathumma, ThaiLLM, THaLLE).
+- Consolidates empirical language/memory evidence, cryptographic boundaries, and
+  verified build/test/KEV checks into `paper/PASADHI-v1.0-White-Paper.pdf` and `.md`.
+
 ## Programming Language Benchmark v1.0 — 6 December 2026
 
 - Evaluates six orchestration languages (Modula-2, Rust, Go, C++, Java/JVM, Python)
