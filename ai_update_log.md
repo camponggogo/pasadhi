@@ -4,6 +4,26 @@
 
 ---
 
+## 2026-12-07 01:40 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** อัปเวอร์ชันระบบเป็น **`v1.1.2`** ครบทุกแพลตฟอร์ม (`app/__init__.py`, `android/app/build.gradle`, `core/rust`, `scripts/install-all.*`, `README.md`, `docs/OS-COMPATIBILITY-MATRIX.md`) พร้อม push `main` และติด tag `v1.1.2` ให้ GitHub Actions สร้าง Release อัตโนมัติ
+- **วิธีแก้ไข:**
+  - ปรับ `DESKTOP_VERSION = '1.1.2'` ใน `app/__init__.py` และอัปเดต `test_patch_version_is_1_1_2` ใน `app/test_core_runtime.py`
+  - ปรับ `versionCode 112` / `versionName '1.1.2'` ใน `android/app/build.gradle`
+  - ปรับ `version = "1.1.2"` ใน `core/rust/Cargo.toml` และ `VERSION = "1.1.2"` ใน `core/rust/src/main.rs`
+  - ปรับสคริปต์ติดตั้ง `scripts/install-all.ps1` (pure 7-bit ASCII, no BOM) และ `scripts/install-all.sh` (LF-only) เป็น `v1.1.2`, เพิ่ม `'1.1.2'` ใน `PUBLISHED_RELEASES` ของ `scripts/prepare_website_release.py`
+  - เพิ่มตารางเวอร์ชัน **`v1.1.2`** ใน `README.md` (100% ภาษาอังกฤษ) และอัปเดต `docs/OS-COMPATIBILITY-MATRIX.md`
+  - ติด annotated tag `v1.1.2` และ push ขึ้น `origin` เพื่อทริกเกอร์ `.github/workflows/release.yml` สร้างแพ็กเกจทุก OS อัตโนมัติ
+- **วันเวลา:** 2026-12-07 01:40 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work.py app/test_core_runtime.py -v`: **21 passed in 5.54s**
+  - `cargo +stable-x86_64-pc-windows-gnullvm test` (`pasadhi-core v1.1.2`): **5 passed; 0 failed**
+  - `scripts/install-all.ps1` pure 7-bit ASCII + PowerShell 5.1 AST OK, `scripts/install-all.sh` LF-only, `README.md` 0 Thai chars, `prepare_website_release.py --check` ผ่านครบ
+  - Push `main` และ tag `v1.1.2` ขึ้น GitHub เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ติดตาม GitHub Actions `build` workflow ของ tag `v1.1.2` ให้สร้างและอัปโหลด Release assets ครบทุก OS ที่ https://github.com/camponggogo/pasadhi/actions
+
+---
+
 ## 2026-12-07 01:33 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** แก้บั๊ก `RuntimeError: pasadhi-core-windows-amd64.exe failed (2)` บน `GET /api/fleet` เมื่อผู้ใช้ตั้งค่าแชร์ GPU (`gpu_pct`) เป็น `91–100%`
 - **วิธีแก้ไข:**
