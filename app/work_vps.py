@@ -23,6 +23,13 @@ CATALOG = {
     'qwen3:1.7b': {'size': '1.4 GB', 'vision': False},
     'qwen3:4b': {'size': '2.5 GB', 'vision': False},
     'gemma3:4b': {'size': '3.4 GB', 'vision': True},
+    'deepseek-r1:1.5b': {'size': '1.1 GB', 'vision': False},
+    'deepseek-r1:8b': {'size': '5.2 GB', 'vision': False},
+    'llama3.2:3b': {'size': '2.0 GB', 'vision': False},
+    'phi4-mini:3.8b': {'size': '2.5 GB', 'vision': False},
+    'mistral:7b': {'size': '4.4 GB', 'vision': False},
+    'gpt-oss:20b': {'size': '14 GB', 'vision': False},
+    'openthai/openthai-1.5-7b:latest': {'size': '7B parameters', 'vision': False},
 }
 _HTTP = 'exec 3<>/dev/tcp/127.0.0.1/11434; cat >&3; cat <&3'
 _ROUTES = {'/api/version', '/api/show', '/api/chat', '/api/pull'}
@@ -34,7 +41,42 @@ def published_model(tag):
     return tag
 
 
-def _command(args, *, env=None, data=None, timeout=15, limit=32768):
+def _memory_command(args, env, data, timeout, limit):
+    # Private chat must not put its HTTP response in a plaintext temporary file.
+    with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, env=env,
+                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)) as process:
+        def send():
+            try:
+                with process.stdin:
+                    process.stdin.write(data or b'')
+            except BrokenPipeError:
+                pass
+
+        result = []
+        writer = Thread(target=send)
+        reader = Thread(target=lambda: result.append(process.stdout.read(limit + 1)))
+        writer.start()
+        reader.start()
+        try:
+            reader.join(timeout)
+            if reader.is_alive():
+                raise subprocess.TimeoutExpired(args, timeout)
+            if not result or len(result[0]) > limit:
+                raise ValueError('ผลตอบกลับจาก VPS มีขนาดเกินกำหนด')
+            if process.wait(timeout=5):
+                raise RuntimeError('Isolated VPS request failed')
+            return result[0]
+        finally:
+            if process.poll() is None:
+                process.kill()
+            writer.join()
+            reader.join()
+
+
+def _command(args, *, env=None, data=None, timeout=15, limit=32768, memory_only=False):
+    if memory_only:
+        return _memory_command(args, env, data, timeout, limit)
     with tempfile.TemporaryFile() as output:
         process = subprocess.run(args, input=data, stdout=output, stderr=subprocess.PIPE,
                                  env=env, timeout=timeout,
@@ -123,7 +165,7 @@ def runtime(directory, status, *, install=False):
             remove()
             return
 
-    def request(endpoint, payload=None, timeout=180, limit=32 * 1024**2):
+    def request(endpoint, payload=None, timeout=180, limit=32 * 1024**2, memory_only=False):
         if revoked.is_set():
             raise PermissionError('Share Resource ถูกพักหรือมีการเปลี่ยนโควตา')
         if endpoint not in _ROUTES or (endpoint == '/api/pull' and not install):
@@ -134,10 +176,12 @@ def runtime(directory, status, *, install=False):
                    f'Content-Type: application/json\r\nContent-Length: {len(data)}\r\n'
                    'Connection: close\r\n\r\n').encode('ascii')
         raw = docker('exec', '-i', container, '/bin/bash', '-ec', _HTTP, data=headers + data,
-                     timeout=timeout, limit=limit + 65536)
+                     timeout=timeout, limit=limit + 65536, **({'memory_only': True} if memory_only else {}))
         with HTTPResponse(_ResponseSocket(raw)) as response:
             response.begin()
             body = response.read(limit + 1)
+            if response.status != 200 and memory_only:
+                raise RuntimeError(f'Isolated VPS HTTP {response.status}')
             if response.status != 200:
                 raise RuntimeError(f'VPS Ollama HTTP {response.status}: {body[:500].decode("utf-8", "replace")}')
         if len(body) > limit:

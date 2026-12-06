@@ -525,6 +525,14 @@ function finish() {
   currentTask = null;
   document.querySelectorAll('.send, #media-form .primary').forEach(button => { button.disabled = false; });
 }
+$('private-memory-clear').onclick = handle(async () => {
+  const workspace = $('workspace').value.trim();
+  if (!workspace) throw new Error('โปรดเลือก Workspace ก่อน');
+  if (!window.confirm('ล้างหน่วยความจำส่วนตัวที่บันทึกสำหรับ Workspace นี้หรือไม่')) return;
+  await start({kind: 'memory-clear', workspace}, 'chat-log');
+  conversation = [];
+  conversationKey = '';
+});
 $('chat-form').onsubmit = handle(async event => {
   event.preventDefault();
   const prompt = $('prompt').value.trim();
@@ -542,10 +550,12 @@ $('chat-form').onsubmit = handle(async event => {
       $(workspace ? 'model' : 'workspace').focus();
       return;
     }
-    const key = JSON.stringify([workspace, selected]);
+    const privateMemory = $('private-memory').checked;
+    if (privateMemory && !vps) throw new Error('เลือกโมเดล VPS สำหรับแชตที่ใช้หน่วยความจำส่วนตัว');
+    const key = JSON.stringify([workspace, selected, privateMemory]);
     if (key !== conversationKey) { conversation = []; conversationKey = key; }
     await start({kind: 'chat', prompt, workspace, model, runtime: vps ? 'vps' : 'local',
-      attachment, history: conversation.slice(-12)}, 'chat-log');
+      attachment, private_memory: privateMemory, history: conversation.slice(-12)}, 'chat-log');
   }
   $('prompt').value = '';
 });

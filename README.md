@@ -10,14 +10,14 @@ compute surface — matrix-first, process-layered, and honest about what each ge
 > Status: **M0 prototype.** Kernel and pipeline benchmarks run on one host; the app
 > runs on Windows and from source elsewhere. The PQC coordinator can schedule the fixed CPU job across opted-in workers.
 
-## PASADHI Work v0.2.24 · Latest release
+## PASADHI Work v0.2.25 · Latest release
 
 [Download the latest release](https://github.com/camponggogo/pasadhi/releases/latest) · [Platform download table](#quick-start)
 
-- **Worker groups.** Discover configured PQC groups, inspect online workers and their coordinator, and join or leave a group in Work. Fleet operations are limited to the supported job and status APIs.
-- **Updates.** Work checks GitHub stable releases, verifies available asset digests, and lets users install or skip an update. Windows supports side-by-side full updates. Platform-specific update packages and optional CSS patches depend on the assets available for each release.
-- **HDD and PSDI.** Windows can reserve disk space in a fixed VHDX. The directory snapshot prototype encrypts names and contents and restores to a new directory. Released v0.2.24 writes the legacy suffix. Current source writes `.psdi` and still reads earlier Pasadhi archives.
-- **PQC payload envelope.** With recipient keys configured per role, the Client–Coordinator and Coordinator–Worker hops wrap payloads with ML-KEM-768 and AES-256-GCM over hybrid mTLS. The Coordinator decrypts and rewraps each hop.
+- **Private encrypted chat memory (VPS).** Opt-in per-workspace chat memory (`private-chat-memory/*.psdi`) encrypted with ML-KEM-768, HKDF-SHA-256 and AES-256-GCM. Stores up to 32 recent exchanges per workspace and recalls up to 3 excerpts via local character-trigram vectors, using RAM-only IPC to the offline VPS container with file tools disabled and a one-click workspace clear control. Off by default and isolated from Worker jobs.
+- **Expanded VPS model catalog.** Adds DeepSeek R1 (`1.5b`, `8b`), Llama 3.2 (`3b`), Phi-4 Mini (`3.8b`), Mistral (`7b`), `gpt-oss:20b` and OpenThai (`openthai-1.5-7b`) alongside Qwen3 and Gemma 3.
+- **HDD and PSDI.** Windows can reserve disk space in a fixed VHDX. The directory snapshot prototype encrypts names and contents, writes `.psdi` by default while still reading legacy `.psdx` archives, and restores to a new directory.
+- **Worker groups, updates, and PQC envelope.** Discover configured PQC groups, inspect online workers and their coordinator, verify GitHub release digests for updates, and optionally wrap Client–Coordinator and Coordinator–Worker payloads with ML-KEM-768 and AES-256-GCM over hybrid mTLS.
 
 ## PASADHI Work
 
@@ -183,7 +183,7 @@ paper sits on a white background. The landing page with the same downloads:
 ## Quick start
 
 <!-- PASADHI QUICK START START -->
-### Release downloads · v0.2.24
+### Release downloads · v0.2.25
 
 | OS | Download | Requirements |
 |---|---|---|
@@ -333,7 +333,8 @@ packages. Android Termux and Android APK are listed by their package type.
 <!-- PASADHI DOWNLOADS START -->
 | Version | Windows | Linux | macOS | Android | PQC | Source | SHA-256 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Latest · v0.2.24 | [ZIP](web/download/latest/PASADHI-windows.zip) | [Source](web/download/latest/PASADHI-linux.tar.gz) | [Source](web/download/latest/PASADHI-macos.tar.gz) | [Termux](web/download/latest/PASADHI-android-termux.zip) | [tar.gz](web/download/latest/PASADHI-PQC.tar.gz) · [ZIP](web/download/latest/PASADHI-PQC.zip) | — | [SHA-256](web/download/latest/SHA256SUMS.txt) |
+| Latest · v0.2.25 | [ZIP](web/download/latest/PASADHI-windows.zip) | [Source](web/download/latest/PASADHI-linux.tar.gz) | [Source](web/download/latest/PASADHI-macos.tar.gz) | [Termux](web/download/latest/PASADHI-android-termux.zip) | [tar.gz](web/download/latest/PASADHI-PQC.tar.gz) · [ZIP](web/download/latest/PASADHI-PQC.zip) | — | [SHA-256](web/download/latest/SHA256SUMS.txt) |
+| v0.2.25 | [ZIP](web/download/v0.2.25/PASADHI-0.2.25-windows-x64.zip) | [Source](web/download/v0.2.25/PASADHI-Desktop-0.2.25-linux-source.tar.gz) | [Source](web/download/v0.2.25/PASADHI-Desktop-0.2.25-macos-source.tar.gz) | [Termux](web/download/v0.2.25/PASADHI-0.2.25-android-termux.zip) | [tar.gz](web/download/v0.2.25/PASADHI-0.2.25-PQC.tar.gz) · [ZIP](web/download/v0.2.25/PASADHI-0.2.25-PQC.zip) | — | [SHA-256](web/download/v0.2.25/SHA256SUMS.txt) |
 | v0.2.24 | [ZIP](web/download/v0.2.24/PASADHI-0.2.24-windows-x64.zip) | [Source](web/download/v0.2.24/PASADHI-Desktop-0.2.24-linux-source.tar.gz) | [Source](web/download/v0.2.24/PASADHI-Desktop-0.2.24-macos-source.tar.gz) | [Termux](web/download/v0.2.24/PASADHI-0.2.24-android-termux.zip) | [tar.gz](web/download/v0.2.24/PASADHI-0.2.24-PQC.tar.gz) · [ZIP](web/download/v0.2.24/PASADHI-0.2.24-PQC.zip) | — | [SHA-256](web/download/v0.2.24/SHA256SUMS.txt) |
 | v0.2.21 | [ZIP](web/download/v0.2.21/PASADHI-0.2.21-windows-x64.zip) | [Source](web/download/v0.2.21/PASADHI-Desktop-0.2.21-linux-source.tar.gz) | [Source](web/download/v0.2.21/PASADHI-Desktop-0.2.21-macos-source.tar.gz) | [Termux](web/download/v0.2.21/PASADHI-0.2.21-android-termux.zip) | [tar.gz](web/download/v0.2.21/PASADHI-0.2.21-PQC.tar.gz) · [ZIP](web/download/v0.2.21/PASADHI-0.2.21-PQC.zip) | — | [SHA-256](web/download/v0.2.21/SHA256SUMS.txt) |
 | v0.2.20 | [ZIP](web/download/v0.2.20/PASADHI-0.2.20-windows-x64.zip) | [Source](web/download/v0.2.20/PASADHI-Desktop-0.2.20-linux-source.tar.gz) | [Source](web/download/v0.2.20/PASADHI-Desktop-0.2.20-macos-source.tar.gz) | [Termux](web/download/v0.2.20/PASADHI-0.2.20-android-termux.zip) | — | — | [SHA-256](web/download/v0.2.20/SHA256SUMS.txt) |

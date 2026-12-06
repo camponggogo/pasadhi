@@ -192,6 +192,9 @@ func runVault(mode, keyPath, input, output string) error {
 	if keyPath == "" {
 		return errors.New("vault requires -key")
 	}
+	if mode == "memory-read" || mode == "memory-write" {
+		return memoryVault(mode, keyPath, input)
+	}
 	if mode == "init" {
 		return vaultInit(keyPath)
 	}

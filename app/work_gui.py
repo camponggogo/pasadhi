@@ -17,7 +17,7 @@ import time
 from urllib.parse import urlsplit
 import webbrowser
 
-from pasadhi.app import DESKTOP_VERSION, budget, identity, probe, shared_ai, work_agent, work_fleet, work_media, work_presets, work_storage, work_update, work_vps
+from pasadhi.app import DESKTOP_VERSION, budget, identity, probe, shared_ai, work_agent, work_fleet, work_media, work_memory, work_presets, work_storage, work_update, work_vps
 
 
 ASSETS = Path(__file__).with_name('work_ui')
@@ -242,17 +242,33 @@ class Workspace:
             if kind == 'chat':
                 history = [item for item in data.get('history', [])[-12:] if isinstance(item, dict)
                            and item.get('role') in ('user', 'assistant') and isinstance(item.get('content'), str)]
+                memory = None
+                if data.get('private_memory') is True:
+                    if data.get('runtime') != 'vps':
+                        raise ValueError('หน่วยความจำส่วนตัวใช้ได้กับโมเดล VPS ที่แยกเครือข่ายเท่านั้น')
+                    memory = work_memory.Memory(self.config.parent, Path(data['workspace']).expanduser())
+                recalled = memory.recall(data['prompt']) if memory else None
+
                 def chat(**runtime):
                     return work_agent.chat(data['prompt'], data['model'], Path(data['workspace']).expanduser(),
-                                           self.approve, (path,) if path else (), history, status=status, **runtime)
+                                           self.approve, (path,) if path else (), history, status=status, private_context=recalled, **runtime)
                 if data.get('runtime') == 'vps':
                     if work_vps.published_model(data['model']) != self.vps_models()['active']:
                         raise ValueError('เปิดใช้งานโมเดล VPS นี้ก่อนเริ่มแชต')
                     with work_vps.runtime(self.config.parent, status) as request:
-                        result = chat(request=request)
+                        if memory:
+                            result = chat(request=lambda *args, **kwargs: request(
+                                *args, **kwargs, memory_only=True))
+                        else:
+                            result = chat(request=request)
                 else:
                     result = shared_ai.run('ollama', lambda port: chat(port=port), status)
                 self.emit('answer', result)
+                if memory and result:
+                    memory.remember(data['prompt'], result)
+            elif kind == 'memory-clear':
+                work_memory.Memory(self.config.parent, Path(data['workspace']).expanduser()).clear()
+                self.emit('status', 'ล้างหน่วยความจำส่วนตัวของ Workspace แล้ว')
             elif kind in ('vps-install', 'vps-activate'):
                 tag = work_vps.published_model(data['model'])
                 if kind == 'vps-install':
