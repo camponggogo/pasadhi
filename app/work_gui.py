@@ -84,6 +84,48 @@ class Workspace:
         self.thread = None
         self._restore_active_lan_group()
 
+    def discover_groups(self, *, auto_join=False):
+        result = work_fleet.discover(self.config.parent, broadcaster=self.broadcaster)
+        result['auto_joined'] = None
+        if not auto_join:
+            return result
+        current = self.fleet_group()
+        profiles = work_fleet.profiles(self.config.parent)
+        # Do not disrupt a machine actively hosting its own Coordinator group or explicitly exited.
+        if current == 'none':
+            return result
+        if current in profiles:
+            meta = work_groups.load_group_profile(profiles[current])
+            if work_fleet._is_lan_group_profile(meta) and meta.get('local_host'):
+                return result
+        remote_peers = [item for item in result.get('discovered', []) if not item.get('is_local')]
+        if not remote_peers:
+            return result
+        # If not yet in a valid configured group, or if the currently joined remote group disappeared/changed host, auto-activate.
+        target = None
+        if current not in profiles:
+            target = remote_peers[0]
+        else:
+            meta = work_groups.load_group_profile(profiles[current])
+            if work_fleet._is_lan_group_profile(meta) and not meta.get('local_host'):
+                cur_host = str(meta.get('host') or '')
+                cur_port = int(meta.get('port') or 9443)
+                still_live = any(
+                    item['id'] == current and item.get('host') == cur_host and int(item.get('port', 9443)) == cur_port
+                    for item in remote_peers
+                )
+                if not still_live:
+                    same_name = next((item for item in remote_peers if item['id'] == current), None)
+                    target = same_name or remote_peers[0]
+        if target is not None:
+            try:
+                self.join_group(target['id'], discovered=target)
+                result['auto_joined'] = target['id']
+                result['auto_joined_host'] = f"{target.get('host', '')}:{target.get('port', 9443)}"
+            except ValueError:
+                pass
+        return result
+
     def _restore_active_lan_group(self):
         try:
             group = self.fleet_group()
@@ -826,7 +868,7 @@ class WorkRequest(BaseHTTPRequestHandler):
             elif self.path == '/api/fleet-join':
                 self.respond(200, state.join_group(payload.get('group'), payload.get('discovered')))
             elif self.path == '/api/fleet-discover':
-                self.respond(200, work_fleet.discover(state.config.parent, broadcaster=state.broadcaster))
+                self.respond(200, state.discover_groups(auto_join=payload.get('auto_join') is True))
             elif self.path == '/api/update-download':
                 state.updater.start(payload.get('kind'))
                 self.respond(202, {'ok': True})

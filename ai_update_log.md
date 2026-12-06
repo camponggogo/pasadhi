@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-12-07 03:02 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เพิ่มระบบ **Auto-Discover & Auto-Activate Group** ในหน้า **Worker List** ให้ค้นหากลุ่มในเครือข่าย LAN อัตโนมัติและเข้าร่วมทันทีเมื่อค้นเจอ โดยไม่ต้องกดปุ่ม "ค้นหากลุ่ม"
+- **วิธีแก้ไข:**
+  - `app/work_gui.py`: เพิ่ม `Workspace.discover_groups(auto_join=True)` ใน `/api/fleet-discover` — เมื่อพบกลุ่มที่ประกาศใน LAN และเครื่องนี้ยังไม่ได้เป็น Coordinator เอง (และไม่ได้กด `Exit group` ออกมา) จะเรียก `join_group()` เข้าร่วมและเริ่มส่ง heartbeat ทันทีโดยอัตโนมัติ (รวมถึงสลับอัตโนมัติหาก Coordinator เดิมเปลี่ยน IP/หายไป)
+  - `app/work_ui/work.js`: เรียก `discoverGroups({silent: true, autoJoin: true})` อัตโนมัติทันทีตอนเปิดแอป, ตอนเปิดแท็บ **Worker List**, และสแกนเบื้องหลังทุก 12 วินาที (เคารพปุ่ม `Exit group` ไม่ดึงกลับหากผู้ใช้ตั้งใจออก และลบ interval ซ้ำออก)
+  - `app/test_work.py`: เพิ่ม `test_auto_discover_activates_group_immediately_and_respects_exit`
+- **วันเวลา:** 2026-12-07 03:02 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work.py app/test_work_update.py app/test_core_runtime.py -v`: **31 passed in 10.42s**
+  - `node --check app/work_ui/work.js`: **OK**
+  - Push ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง
+
+---
+
 ## 2026-12-07 02:47 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** แก้สาเหตุ `telnet <IP> 9443` ไม่ติดและ 2 เครื่องใน LAN มองไม่เห็นกันใน Worker List — เพิ่ม **TCP LAN Coordinator Server จริงบนพอร์ต `9443`** (`LanGroupServer`), **Worker Heartbeat อัตโนมัติ** (`LanHeartbeatRunner`), และแก้บั๊กกดเข้าร่วมกลุ่มชื่อซ้ำกัน (`wapakpetch`)
 - **วิธีแก้ไข:**

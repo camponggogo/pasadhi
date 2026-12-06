@@ -452,3 +452,40 @@ def test_two_machine_lan_tcp_coordinator_and_same_name_group_join(tmp_path, monk
         assert after['coordinator']['id'] == 'coordinator:cachyos'
     finally:
         ws.close()
+
+
+def test_auto_discover_activates_group_immediately_and_respects_exit(tmp_path, monkeypatch):
+    from pasadhi.app import identity, work_fleet, work_groups, work_gui
+
+    monkeypatch.setattr(identity, 'config_dir', lambda: tmp_path)
+    ws = work_gui.Workspace(tmp_path / 'storage')
+    ws.broadcaster = work_groups.GroupBroadcaster(enable_mdns=False, enable_udp=False)
+    monkeypatch.setattr(ws.lan_heartbeat, 'set_target', lambda h, p, g: None)
+    discovered_peer = {
+        'id': 'wapakpetch',
+        'label': 'wapakpetch',
+        'coordinator': 'coordinator:cachyos',
+        'host': '192.168.1.47',
+        'port': 9443,
+        'fingerprint': 'grp_fdb09e2ef9669451',
+        'is_local': False,
+        'broadcasting': False,
+    }
+    monkeypatch.setattr(work_fleet, 'discover', lambda *a, **kw: {
+        'groups': [],
+        'discovered': [discovered_peer],
+        'broadcasting': [],
+    })
+    try:
+        # Fresh machine automatically discovers and activates 'wapakpetch' immediately without clicking Join!
+        res = ws.discover_groups(auto_join=True)
+        assert res['auto_joined'] == 'wapakpetch'
+        assert ws.fleet_group() == 'wapakpetch'
+
+        # After user explicitly clicks Exit group ('none'), auto-discover must NOT force them back in.
+        ws.join_group('none')
+        res2 = ws.discover_groups(auto_join=True)
+        assert res2['auto_joined'] is None
+        assert ws.fleet_group() == 'none'
+    finally:
+        ws.close()
