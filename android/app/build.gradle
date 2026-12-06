@@ -16,8 +16,18 @@ android {
 }
 
 def brand = tasks.register('copyPasadhiLogo', Copy) {
-    from '../../brand/logo-light-transparent.png'
+    from '../../brand/pasadhi-512.png'
     into layout.buildDirectory.dir('generated/pasadhiBrand/drawable')
     rename { 'pasadhi_logo.png' }
 }
-tasks.named('preBuild').configure { dependsOn brand }
+def launcherIcon = tasks.register('copyPasadhiLauncher', Copy) {
+    from '../../brand/pasadhi-512.png'
+    into layout.buildDirectory.dir('generated/pasadhiBrand/mipmap-xxxhdpi')
+    rename { 'ic_launcher.png' }
+}
+def launcherRound = tasks.register('copyPasadhiLauncherRound', Copy) {
+    from '../../brand/pasadhi-512.png'
+    into layout.buildDirectory.dir('generated/pasadhiBrand/mipmap-xxxhdpi')
+    rename { 'ic_launcher_round.png' }
+}
+tasks.named('preBuild').configure { dependsOn brand, launcherIcon, launcherRound }

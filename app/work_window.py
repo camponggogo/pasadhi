@@ -139,13 +139,14 @@ def _sync_windows_shortcut_icons():
 
 
 def _sync_linux_xdg_icon():
-    """Ensure the XDG hicolor icon exists so GNOME/KDE/XFCE docks & panels resolve pasadhi-work."""
+    """Ensure the XDG hicolor icon & existing .desktop entries match pasadhi-work across GNOME/KDE/XFCE."""
     if not sys.platform.startswith('linux'):
         return
     src = ICON_PNG if ICON_PNG.is_file() else LOGO
     if not src.is_file():
         return
     data_home = Path(os.environ.get('XDG_DATA_HOME') or (Path.home() / '.local' / 'share'))
+    config_home = Path(os.environ.get('XDG_CONFIG_HOME') or (Path.home() / '.config'))
     for dest in (
         data_home / 'icons' / 'hicolor' / '256x256' / 'apps' / f'{LINUX_APP_ID}.png',
         data_home / 'pixmaps' / f'{LINUX_APP_ID}.png',
@@ -156,6 +157,28 @@ def _sync_linux_xdg_icon():
                 shutil.copy2(src, dest)
         except OSError:
             pass
+
+    # Upgrade any existing pasadhi-work.desktop entry so taskbar/dock binds StartupWMClass & crisp square icon.
+    for entry in (
+        data_home / 'applications' / f'{LINUX_APP_ID}.desktop',
+        Path.home() / 'Desktop' / f'{LINUX_APP_ID}.desktop',
+        config_home / 'autostart' / f'{LINUX_APP_ID}.desktop',
+    ):
+        try:
+            if not entry.is_file() or entry.is_symlink():
+                continue
+            text = entry.read_text(encoding='utf-8')
+            changed = False
+            if 'StartupWMClass=' not in text:
+                text = text.rstrip('\n') + f'\nStartupWMClass={LINUX_APP_ID}\n'
+                changed = True
+            if 'logo-light-transparent.png' in text and ICON_PNG.is_file():
+                text = text.replace('logo-light-transparent.png', ICON_PNG.name)
+                changed = True
+            if changed:
+                entry.write_text(text, encoding='utf-8', newline='\n')
+        except OSError:
+            continue
 
 
 def _set_macos_dock_icon():

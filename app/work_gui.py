@@ -31,6 +31,11 @@ if not ICON_PNG.is_file():
     ICON_PNG = ASSETS.parents[1] / 'brand' / 'pasadhi-256.png'
 if not ICON_PNG.is_file():
     ICON_PNG = LOGO
+ICON_PNG_512 = ASSETS / 'pasadhi-512.png'
+if not ICON_PNG_512.is_file():
+    ICON_PNG_512 = ASSETS.parents[1] / 'brand' / 'pasadhi-512.png'
+if not ICON_PNG_512.is_file():
+    ICON_PNG_512 = ICON_PNG
 ICON_ICO = ASSETS / 'pasadhi.ico'
 if not ICON_ICO.is_file():
     ICON_ICO = ASSETS.parents[1] / 'brand' / 'pasadhi.ico'
@@ -963,10 +968,27 @@ class WorkRequest(BaseHTTPRequestHandler):
                   '/work.js': (ASSETS / 'work.js', 'text/javascript; charset=utf-8'),
                   '/pasadhi-logo.png': (LOGO, 'image/png'),
                   '/pasadhi-icon.png': (ICON_PNG, 'image/png'),
+                  '/pasadhi-icon-512.png': (ICON_PNG_512, 'image/png'),
                   '/favicon.ico': (ICON_ICO if ICON_ICO.is_file() else ICON_PNG,
                                    'image/x-icon' if ICON_ICO.is_file() else 'image/png')}
         try:
-            if path in assets:
+            if path == '/manifest.webmanifest':
+                manifest = {
+                    'name': 'PASADHI Work',
+                    'short_name': 'PASADHI',
+                    'start_url': '/',
+                    'display': 'standalone',
+                    'background_color': '#f4f0fa',
+                    'theme_color': '#5a389e',
+                    'icons': [
+                        {'src': '/pasadhi-icon.png', 'sizes': '256x256', 'type': 'image/png', 'purpose': 'any'},
+                        {'src': '/pasadhi-icon-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'any maskable'},
+                    ],
+                }
+                body = json.dumps(manifest, ensure_ascii=False).encode('utf-8')
+                self.headers_for(200, 'application/manifest+json; charset=utf-8', len(body))
+                self.wfile.write(body)
+            elif path in assets:
                 filename, mime = assets[path]
                 body = (state.patched_css() if path == '/work.css' else None) or filename.read_bytes()
                 self.headers_for(200, mime, len(body))

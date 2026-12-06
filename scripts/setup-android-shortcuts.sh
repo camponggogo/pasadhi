@@ -25,7 +25,12 @@ else
 fi
 
 ICON_PATH=""
-for candidate in "$DIR/brand/logo-light-transparent.png" "$DIR/pasadhi/app/work_ui/logo-light-transparent.png"; do
+for candidate in \
+    "$DIR/brand/pasadhi-256.png" \
+    "$DIR/brand/pasadhi-512.png" \
+    "$DIR/pasadhi/app/work_ui/pasadhi-256.png" \
+    "$DIR/brand/logo-light-transparent.png" \
+    "$DIR/pasadhi/app/work_ui/logo-light-transparent.png"; do
     if [[ -f "$candidate" ]]; then
         ICON_PATH="$candidate"
         break

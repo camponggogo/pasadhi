@@ -467,13 +467,17 @@ elif [[ "$OS" == "darwin" ]]; then
 exec "$INSTALL_DIR/start-pasadhi.sh" "\$@"
 EOF
         chmod 755 "$MAC_APP/Contents/MacOS/PASADHI Work"
-        if [[ -f "$ICON_PATH" ]] && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
+        MAC_ICON_SRC="$INSTALL_DIR/brand/pasadhi-512.png"
+        if [[ ! -f "$MAC_ICON_SRC" ]]; then
+            MAC_ICON_SRC="$ICON_PATH"
+        fi
+        if [[ -f "$MAC_ICON_SRC" ]] && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then
             ICONSET_DIR="$(mktemp -d)/AppIcon.iconset"
             mkdir -p "$ICONSET_DIR"
             for sz in 16 32 64 128 256 512; do
-                sips -z "$sz" "$sz" "$ICON_PATH" --out "$ICONSET_DIR/icon_${sz}x${sz}.png" >/dev/null 2>&1 || true
+                sips -z "$sz" "$sz" "$MAC_ICON_SRC" --out "$ICONSET_DIR/icon_${sz}x${sz}.png" >/dev/null 2>&1 || true
                 dbl=$((sz * 2))
-                sips -z "$dbl" "$dbl" "$ICON_PATH" --out "$ICONSET_DIR/icon_${sz}x${sz}@2x.png" >/dev/null 2>&1 || true
+                sips -z "$dbl" "$dbl" "$MAC_ICON_SRC" --out "$ICONSET_DIR/icon_${sz}x${sz}@2x.png" >/dev/null 2>&1 || true
             done
             iconutil -c icns "$ICONSET_DIR" -o "$MAC_APP/Contents/Resources/AppIcon.icns" >/dev/null 2>&1 || true
             rm -rf "$(dirname "$ICONSET_DIR")"

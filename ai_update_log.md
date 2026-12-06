@@ -4,6 +4,26 @@
 
 ---
 
+## 2026-12-07 03:44 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เติมเต็ม **ไอคอนแอป PASADHI ครบทุกแพลตฟอร์มและ OS** เพิ่ม **Android Adaptive Launcher Icon (APK + Termux)**, **PWA Web App Manifest (`/manifest.webmanifest`)**, **macOS Retina 512px `.icns`** และ **Linux `.desktop` Auto-Sync**
+- **วิธีแก้ไข:**
+  - `brand/pasadhi-512.png`: สร้างไอคอนสี่เหลี่ยมจัตุรัสความละเอียดสูง `512x512` สำหรับ Android `xxxhdpi`, macOS Retina `.icns` และ PWA
+  - **Android APK:** เพิ่ม `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`, `ic_launcher_round.xml`, `values/colors.xml` (`#F4F0FA`), อัปเดต `AndroidManifest.xml` (`@mipmap/ic_launcher` + `@mipmap/ic_launcher_round`) และ `android/app/build.gradle` ให้คัดลอก `pasadhi-512.png` ลงทั้ง `drawable` และ `mipmap-xxxhdpi`
+  - **Android Termux:** อัปเดต `scripts/setup-android-shortcuts.sh` ให้ใช้ `pasadhi-256.png` / `pasadhi-512.png` กับ `Termux:Widget`
+  - **Linux (GNOME / KDE / CachyOS / XFCE):** เพิ่มการอัปเกรดไฟล์ `pasadhi-work.desktop` เดิมอัตโนมัติใน `app/work_window.py` (`StartupWMClass=pasadhi-work` + ไอคอนสี่เหลี่ยม `pasadhi-256.png`) เมื่อเปิดแอปหลังอัปเดต
+  - **macOS:** อัปเดต `scripts/install-all.sh` และ `scripts/build_desktop.py` ให้สร้าง `.icns` / `.app` จาก `pasadhi-512.png`
+  - **Web / PWA (Chrome, Edge, Safari, Android, iOS):** เพิ่ม `/manifest.webmanifest` และ `/pasadhi-icon-512.png` ใน `app/work_gui.py` + `app/work_ui/index.html`
+  - `app/test_work.py`: ขยาย `test_app_icon_assets_and_favicon_ready` ตรวจครบทั้ง `.ico`, `256px`, `512px` และ Android Adaptive Icon XML
+- **วันเวลา:** 2026-12-07 03:44 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work_vps.py app/test_work.py app/test_work_update.py app/test_core_runtime.py -v`: **41 passed in 14.57s**
+  - `scripts/install-all.sh` & `scripts/setup-android-shortcuts.sh`: LF-only **OK**
+  - Push `main` และอัปเดต tag `v1.1.3` ขึ้น GitHub เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง (ไอคอนแอป PASADHI พร้อมแสดงครบทั้ง Windows, Linux, macOS, Android APK, Android Termux และ Web/PWA)
+
+---
+
 ## 2026-12-07 03:42 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เพิ่มและผูก **ไอคอนแอป PASADHI** ให้แสดงครบทั้งบน **Desktop Shortcut, Start Menu, Application Bar / Taskbar / Dock, System Tray และ Browser Tab** ทุก OS (Windows, Linux, macOS, Android)
 - **วิธีแก้ไข:**

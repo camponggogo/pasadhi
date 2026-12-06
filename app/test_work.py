@@ -670,7 +670,11 @@ def test_unlimited_machines_in_lan_group_including_duplicate_hostnames():
 def test_app_icon_assets_and_favicon_ready():
     from pasadhi.app import work_gui, work_window
 
+    root = Path(__file__).resolve().parents[1]
     assert work_gui.ICON_ICO.is_file() and work_gui.ICON_ICO.stat().st_size > 1024
     assert work_gui.ICON_PNG.is_file() and work_gui.ICON_PNG.stat().st_size > 1024
+    assert work_gui.ICON_PNG_512.is_file() and work_gui.ICON_PNG_512.stat().st_size > 1024
+    assert (root / 'android' / 'app' / 'src' / 'main' / 'res' / 'mipmap-anydpi-v26' / 'ic_launcher.xml').is_file()
+    assert (root / 'android' / 'app' / 'src' / 'main' / 'res' / 'mipmap-anydpi-v26' / 'ic_launcher_round.xml').is_file()
     assert work_window.WINDOWS_APP_USER_MODEL_ID == 'th.co.campong.pasadhi.work'
     assert work_window.LINUX_APP_ID == 'pasadhi-work'

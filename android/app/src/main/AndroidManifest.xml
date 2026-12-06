@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
-    <application android:label="PASADHI Work" android:icon="@drawable/pasadhi_logo" android:allowBackup="false"
+    <application android:label="PASADHI Work" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:allowBackup="false"
         android:networkSecurityConfig="@xml/local_network" android:theme="@style/WorkTheme">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>

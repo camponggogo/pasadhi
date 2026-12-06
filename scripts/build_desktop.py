@@ -24,7 +24,7 @@ def stage_source(stage):
         shutil.copytree(ROOT / directory, package / directory,
                         ignore=shutil.ignore_patterns('__pycache__', 'test_*.py', '*.png', 'target', '*.exe', 'pasadhi-kernel'))
     shutil.copy2(ROOT / 'brand' / 'logo-light-transparent.png', package / 'app' / 'work_ui')
-    for extra_icon in ('pasadhi.ico', 'pasadhi-256.png'):
+    for extra_icon in ('pasadhi.ico', 'pasadhi-256.png', 'pasadhi-512.png'):
         icon_src = ROOT / 'brand' / extra_icon
         if icon_src.is_file():
             shutil.copy2(icon_src, package / 'app' / 'work_ui')
@@ -176,7 +176,9 @@ def build_native(stage, build, output, pqc_binaries=None):
         options += ['--onefile', '--icon', str(win_icon), '--version-file', str(work_ver)]
         cli_extra += ['--icon', str(win_icon), '--version-file', str(cli_ver)]
     elif system == 'darwin':
-        mac_icon = ROOT / 'brand' / 'pasadhi-256.png'
+        mac_icon = ROOT / 'brand' / 'pasadhi-512.png'
+        if not mac_icon.is_file():
+            mac_icon = ROOT / 'brand' / 'pasadhi-256.png'
         if not mac_icon.is_file():
             mac_icon = ROOT / 'brand' / 'logo-light-transparent.png'
         options += ['--onedir', '--icon', str(mac_icon), '--osx-bundle-identifier', 'th.co.campong.pasadhi.work']
