@@ -52,7 +52,7 @@ case "$ARCH_RAW" in
 esac
 
 echo "=========================================================="
-echo "  PASADHI v1.1.0 Full-Stack Installer ($OS / $ARCH)"
+echo "  PASADHI v1.1.1 Full-Stack Installer ($OS / $ARCH)"
 echo "  Install Dir : $INSTALL_DIR"
 echo "  Git Ref     : $GIT_REF"
 echo "=========================================================="
@@ -68,29 +68,49 @@ if [[ "$OS" == "linux" ]]; then
         $SUDO apt-get update
         $SUDO apt-get install -y \
             git curl ca-certificates build-essential g++ pkg-config \
-            python3 python3-venv python3-pip python3-dev \
+            python3 python3-venv python3-pip python3-dev
+        $SUDO apt-get install -y \
             gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-ayatanaappindicator3-0.1 \
-            libgirepository-2.0-dev libcairo2-dev
+            libgirepository-2.0-dev libcairo2-dev || \
+            echo "  [warn] Optional GTK/WebKit desktop packages skipped; PASADHI Work will open cleanly in your browser."
         if [[ "$WITH_DOCKER" == "1" ]] && ! command -v docker >/dev/null 2>&1; then
-            $SUDO apt-get install -y docker.io
+            $SUDO apt-get install -y docker.io || echo "  [warn] Docker install skipped."
         fi
     elif command -v dnf >/dev/null 2>&1; then
         $SUDO dnf install -y \
             git curl ca-certificates gcc-c++ make pkgconfig \
-            python3 python3-pip python3-devel \
-            gtk3 webkit2gtk4.1 gobject-introspection-devel cairo-devel
+            python3 python3-pip python3-devel
+        $SUDO dnf install -y \
+            gtk3 webkit2gtk4.1 gobject-introspection-devel cairo-devel || \
+            echo "  [warn] Optional GTK/WebKit desktop packages skipped; PASADHI Work will open cleanly in your browser."
         if [[ "$WITH_DOCKER" == "1" ]] && ! command -v docker >/dev/null 2>&1; then
-            $SUDO dnf install -y docker
+            $SUDO dnf install -y docker || echo "  [warn] Docker install skipped."
         fi
     elif command -v pacman >/dev/null 2>&1; then
-        $SUDO pacman -Syu --noconfirm --needed \
-            git curl ca-certificates base-devel \
-            python python-pip gtk3 webkit2gtk-4.1 gobject-introspection cairo
+        # Never run full-OS 'pacman -Syu' inside an app installer (can pull 800+ packages / 2.5 GiB
+        # and fail with mirror 404s on Arch/CachyOS Live ISOs). Install only missing core tools.
+        arch_missing=()
+        command -v git >/dev/null 2>&1 || arch_missing+=(git)
+        command -v curl >/dev/null 2>&1 || arch_missing+=(curl)
+        command -v python3 >/dev/null 2>&1 || arch_missing+=(python)
+        if ! command -v c++ >/dev/null 2>&1 && ! command -v g++ >/dev/null 2>&1 && ! command -v clang++ >/dev/null 2>&1; then
+            arch_missing+=(gcc)
+        fi
+        if [[ ${#arch_missing[@]} -gt 0 ]]; then
+            echo "  [pacman] Installing missing core packages: ${arch_missing[*]}"
+            $SUDO pacman -S --noconfirm --needed "${arch_missing[@]}" || \
+                $SUDO pacman -Sy --noconfirm --needed "${arch_missing[@]}"
+        else
+            echo "  [ok] Core tools (git, curl, python3, C++20 compiler) already installed"
+        fi
+        # Optional GTK/WebKit for native window (browser fallback works if skipped)
+        $SUDO pacman -S --noconfirm --needed gtk3 webkit2gtk-4.1 gobject-introspection cairo 2>/dev/null || \
+            echo "  [warn] Optional GTK/WebKit packages skipped (mirror/DB); PASADHI Work will open cleanly in your browser."
         if [[ "$WITH_DOCKER" == "1" ]] && ! command -v docker >/dev/null 2>&1; then
-            $SUDO pacman -S --noconfirm --needed docker
+            $SUDO pacman -S --noconfirm --needed docker || echo "  [warn] Docker install skipped."
         fi
     else
-        echo "Warning: unknown Linux package manager. Ensure git, curl, g++/clang++, python3, and GTK/WebKit are installed." >&2
+        echo "Warning: unknown Linux package manager. Ensure git, curl, g++/clang++, and python3 are installed." >&2
     fi
 elif [[ "$OS" == "darwin" ]]; then
     if ! xcode-select -p >/dev/null 2>&1; then
@@ -160,8 +180,12 @@ fi
 step "4/7 Creating Python virtual environment & installing dependencies"
 PYTHON_BIN="$(command -v python3.12 || command -v python3)"
 "$PYTHON_BIN" -m venv "$INSTALL_DIR/.venv"
-"$INSTALL_DIR/.venv/bin/python" -m pip install --upgrade pip
-"$INSTALL_DIR/.venv/bin/python" -m pip install -r "$INSTALL_DIR/requirements.txt" pywebview==6.2.1 pystray==0.19.5
+"$INSTALL_DIR/.venv/bin/python" -m pip install --upgrade pip || true
+"$INSTALL_DIR/.venv/bin/python" -m pip install -r "$INSTALL_DIR/requirements.txt" || \
+    "$INSTALL_DIR/.venv/bin/python" -m pip install psutil zeroconf
+"$INSTALL_DIR/.venv/bin/python" -m pip install pywebview==6.2.1 pystray==0.19.5 || \
+    "$INSTALL_DIR/.venv/bin/python" -m pip install pywebview pystray || \
+    echo "  [warn] pywebview/pystray skipped; PASADHI Work will open cleanly in your browser."
 if [[ "$OS" == "linux" ]]; then
     "$INSTALL_DIR/.venv/bin/python" -m pip install PyGObject pycairo || \
         echo "  [warn] PyGObject/pycairo skipped (CLI and browser mode still work without GTK desktop window)."
@@ -244,7 +268,7 @@ step "7/7 Running native engine self-tests & CLI smoke check"
 
 echo ""
 echo "=========================================================="
-echo "  PASADHI v1.1.0 is installed and verified!"
+echo "  PASADHI v1.1.1 is installed and verified!"
 echo "  Location : $INSTALL_DIR"
 echo "  Run GUI  : $INSTALL_DIR/start-pasadhi.sh"
 echo "  Run CLI  : $INSTALL_DIR/start-pasadhi-cli.sh --help"

@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-12-06 17:34 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** แก้ไข `scripts/install-all.sh` บน Arch Linux และ CachyOS (เลิกสั่ง `pacman -Syu` อัปเกรดทั้งระบบ 828 แพ็กเกจ / 2.5 GiB และแยก GTK/WebKit เป็น optional พร้อมรองรับ Python 3.13/3.14)
+- **วิธีแก้ไข:**
+  - เปลี่ยนบล็อก `pacman` ใน `scripts/install-all.sh` จาก `pacman -Syu base-devel ...` เป็นการตรวจเฉพาะเครื่องมือหลักที่ขาดจริง (`git`, `curl`, `python`, `gcc`) แล้วติดตั้งเฉพาะตัวที่ขาดด้วย `pacman -S --noconfirm --needed` (fallback `-Sy`) ไม่ดึง `base-devel` (`flex` ฯลฯ) และไม่อัปเกรด OS ทั้งเครื่อง (ป้องกัน 404/HTTP2 mirror error บน CachyOS Live ISO)
+  - แยกการติดตั้ง GTK3/WebKit2 (`gtk3`, `webkit2gtk-4.1`, `gobject-introspection`, `cairo`) และ `pywebview`/`pystray` เป็น optional best-effort บนทุก distro (Arch/CachyOS/Debian/Ubuntu/Fedora) เพื่อให้ติดตั้งจบสมบูรณ์และเปิดผ่านเบราว์เซอร์หลักได้เสมอแม้ไม่มี GTK desktop libs หรือใช้ Python รุ่นใหม่ล่าสุด
+  - อัปเดตข้อความเวอร์ชันใน `install-all.sh` เป็น `v1.1.1` และตรวจ LF-only + `bash -n`
+- **วันเวลา:** 2026-12-06 17:34 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `bash -n scripts/install-all.sh` ผ่าน (`exit 0`), pure LF no-BOM, และ push ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ทดสอบรันคำสั่งบนเครื่อง CachyOS / Arch Linux ด้วย commit ล่าสุด
+
+---
+
 ## 2026-12-06 17:24 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** แก้ไข `scripts/install-all.ps1` ให้รันได้บนเครื่องที่มี Python 3.14+ (ไม่มี Python 3.12) และป้องกัน PowerShell 5.1 แครชจาก `NativeCommandError` เมื่อคำสั่ง native เขียนข้อความลง stderr
 - **วิธีแก้ไข:**
