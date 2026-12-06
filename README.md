@@ -112,13 +112,25 @@ Install the entire **PASADHI v1.1.0** polyglot stack — libraries, SDKs, compil
   # Full-stack + Docker Desktop (Offline AI VPS) + auto-launch PASADHI Work
   $env:PASADHI_WITH_DOCKER='1'; $env:PASADHI_LAUNCH='1'; irm https://raw.githubusercontent.com/camponggogo/pasadhi/main/scripts/install-all.ps1 | iex
   ```
-- **Linux (Ubuntu/Debian/Fedora/Arch) & macOS:**
+- **Linux (Ubuntu/Debian/Fedora/Arch/CachyOS/openSUSE/Alpine) & macOS:**
   ```bash
-  # Standard full-stack install (Git, Python 3.12+, GTK/WebKit, C++20, Rust, Go >= 1.25 + build & test)
+  # Standard full-stack install (Git, Python 3.11+, GTK/Qt or browser UI, C++20, Rust, Go >= 1.25 + build & test)
   curl -fsSL https://raw.githubusercontent.com/camponggogo/pasadhi/main/scripts/install-all.sh | bash
 
   # Full-stack + Docker (Offline AI VPS) + auto-launch PASADHI Work
   curl -fsSL https://raw.githubusercontent.com/camponggogo/pasadhi/main/scripts/install-all.sh | PASADHI_WITH_DOCKER=1 PASADHI_LAUNCH=1 bash
+  ```
+- **Quick Update & Launch (Already Installed):**
+  ```bash
+  # Linux / macOS: pull latest fixes and launch PASADHI Work (auto GTK/Qt window or seamless browser fallback)
+  git -C "$HOME/pasadhi" fetch --depth 1 origin main && git -C "$HOME/pasadhi" checkout FETCH_HEAD && "$HOME/pasadhi/start-pasadhi.sh"
+
+  # Linux / macOS: launch directly in your system web browser (no GTK/Qt desktop window required)
+  "$HOME/pasadhi/start-pasadhi.sh" --browser
+  ```
+  ```powershell
+  # Windows (PowerShell): pull latest fixes and launch PASADHI Work
+  git -C "$env:USERPROFILE\pasadhi" fetch --depth 1 origin main; git -C "$env:USERPROFILE\pasadhi" checkout FETCH_HEAD; & "$env:USERPROFILE\pasadhi\start-pasadhi.cmd"
   ```
 - **Optional environment overrides & inspect-before-run:**
   - `PASADHI_DIR` (default `~/pasadhi`), `PASADHI_REF` (default `main`), `PASADHI_WITH_DOCKER=1`, `PASADHI_LAUNCH=1`.

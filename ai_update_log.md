@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-12-06 22:44 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เพิ่มคำสั่ง **Quick Update & Launch** (Linux/macOS และ Windows PowerShell + `--browser` mode) ลงใน `README.md` และ `docs/OS-COMPATIBILITY-MATRIX.md` แล้ว push ขึ้น GitHub `main`
+- **วิธีแก้ไข:**
+  - เพิ่มหัวข้อ `Quick Update & Launch (Already Installed)` ใน `README.md` ใต้ส่วน One-Line Full-Stack Install (รวมคำสั่ง `git -C "$HOME/pasadhi" fetch --depth 1 origin main && git -C "$HOME/pasadhi" checkout FETCH_HEAD && "$HOME/pasadhi/start-pasadhi.sh"` และ `--browser` รวมถึงคำสั่ง PowerShell ของ Windows)
+  - เพิ่มบันทึกบั๊กข้อ 9 (Linux GTK/Qt UI fallback) และส่วน `4. Quick Update & Launch Commands` ใน `docs/OS-COMPATIBILITY-MATRIX.md`
+- **วันเวลา:** 2026-12-06 22:44 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - ตรวจ `python scripts/prepare_website_release.py --check` ผ่าน (`Verified 26 download versions, download tables and latest v1.1.1.`) และ push ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง
+
+---
+
 ## 2026-12-06 22:33 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** แก้บั๊ก Linux GTK/Qt UI crash (`pywebview WebViewException`) ให้ตรวจจับทั้ง GTK+WebKit2 และ Qt WebEngine อัตโนมัติ, สลับเปิดเบราว์เซอร์อัตโนมัติพร้อมแสดง URL เมื่อไม่มี desktop webview backend, และเปิด `--system-site-packages` ใน Linux `.venv`
 - **วิธีแก้ไข:**

@@ -49,3 +49,21 @@ Every row marked **Verified Pass** below was tested end-to-end on clean OS conta
 6. **Ubuntu 22.04 LTS (Git 2.34 sparse-checkout):** Added `--cone` and replaced `__init__.py` file loading in `pasadhi_run.py` with a synthetic `types.ModuleType('pasadhi')` package loader.
 7. **openSUSE Leap 15.6 (GCC 7.5 / Python 3.6 default):** Installed `gcc13-c++` + `python311` from official Leap repos and prioritized `g++-14`/`g++-13`/`g++-12` and `python3.12`/`3.13`/`3.11`.
 8. **Alpine 3.21 (musl) & Rocky Linux 9 (`curl-minimal`):** Added `apk` native musl toolchain path, `DEBIAN_FRONTEND=noninteractive`, and `curl` presence check before `dnf install`.
+9. **Linux GTK/Qt Desktop UI Fallback (`WebViewException`):** Added `_detect_linux_gui()` (auto-detects GTK3+WebKit2 with `WEBKIT_DISABLE_DMABUF_RENDERER=1` or Qt WebEngine), catches `WebViewException` in `work_gui.py` to fall back cleanly to the system browser while printing the loopback URL, and creates Linux `.venv` with `--system-site-packages`.
+
+---
+
+## 4. Quick Update & Launch Commands (Existing Installs)
+
+```bash
+# Linux / macOS: update to latest main and launch (auto GTK/Qt or browser fallback)
+git -C "$HOME/pasadhi" fetch --depth 1 origin main && git -C "$HOME/pasadhi" checkout FETCH_HEAD && "$HOME/pasadhi/start-pasadhi.sh"
+
+# Linux / macOS: open directly in system browser
+"$HOME/pasadhi/start-pasadhi.sh" --browser
+```
+
+```powershell
+# Windows (PowerShell): update to latest main and launch
+git -C "$env:USERPROFILE\pasadhi" fetch --depth 1 origin main; git -C "$env:USERPROFILE\pasadhi" checkout FETCH_HEAD; & "$env:USERPROFILE\pasadhi\start-pasadhi.cmd"
+```
