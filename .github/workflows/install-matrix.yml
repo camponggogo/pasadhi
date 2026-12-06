@@ -87,17 +87,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - shell_name: "PowerShell 5.1"
-            shell: powershell
-          - shell_name: "PowerShell 7"
-            shell: pwsh
+        shell_name: ["PowerShell 5.1", "PowerShell 7"]
     steps:
       - uses: actions/checkout@v4
-      - name: Run scripts/install-all.ps1 under ${{ matrix.shell_name }}
-        shell: ${{ matrix.shell }}
+      - name: Run scripts/install-all.ps1 under PowerShell 5.1
+        if: matrix.shell_name == 'PowerShell 5.1'
+        shell: powershell
         env:
-          PASADHI_DIR: "${{ runner.temp }}\\pasadhi"
+          PASADHI_DIR: "${{ runner.temp }}\\pasadhi-ps5"
           PASADHI_REF: "main"
         run: |
           $script = Get-Content -Raw -Path "scripts\install-all.ps1"
@@ -105,4 +102,17 @@ jobs:
           & "$env:PASADHI_DIR\.venv\Scripts\python.exe" --version
           & "$env:PASADHI_DIR\start-pasadhi-cli.cmd" --help | Out-Null
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Write-Host "CLI smoke check (${{ matrix.shell_name }}): OK"
+          Write-Host "CLI smoke check (PowerShell 5.1): OK"
+      - name: Run scripts/install-all.ps1 under PowerShell 7
+        if: matrix.shell_name == 'PowerShell 7'
+        shell: pwsh
+        env:
+          PASADHI_DIR: "${{ runner.temp }}\\pasadhi-ps7"
+          PASADHI_REF: "main"
+        run: |
+          $script = Get-Content -Raw -Path "scripts\install-all.ps1"
+          Invoke-Expression $script
+          & "$env:PASADHI_DIR\.venv\Scripts\python.exe" --version
+          & "$env:PASADHI_DIR\start-pasadhi-cli.cmd" --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "CLI smoke check (PowerShell 7): OK"
