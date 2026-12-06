@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-12-06 12:48 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** สร้างสคริปต์ติดตั้งครบระบบในคำสั่งเดียว (`scripts/install-all.ps1` และ `scripts/install-all.sh`) พร้อมตารางประมาณการทรัพยากร (Disk / RAM / CPU / Download) ใน `README.md` และ push ขึ้น GitHub `main`
+- **วิธีแก้ไข:**
+  - สร้าง `scripts/install-all.ps1` (Windows PowerShell 5.1/7+ ใช้ `winget` ติดตั้ง Git, Python 3.12, Go >= 1.25, Rustup `stable-*-pc-windows-gnullvm`, LLVM-MinGW UCRT C++20 โดยไม่ต้องลง Visual Studio 5 GB, ตัวเลือก `PASADHI_WITH_DOCKER=1` และ `PASADHI_LAUNCH=1`)
+  - สร้าง `scripts/install-all.sh` (Linux Ubuntu/Debian/Fedora/Arch และ macOS ติดตั้ง system libs/GTK/WebKit, C++20, Rustup, Go >= 1.25, Python venv + pinned deps)
+  - ทั้งสองสคริปต์ใช้ `git clone --depth 1 --filter=blob:none --sparse` ข้ามโฟลเดอร์ archive เก่า (~1.3 GB เหลือโหลด source < 25 MB), คอมไพล์ + ทดสอบ Rust `pasadhi-core`, C++20 `pasadhi-kernel`, Go `pasadhi-pqc`, สร้าง `pasadhi_run.py` และตัวเปิด `start-pasadhi` / `start-pasadhi-cli` ที่ไม่ผูกกับชื่อโฟลเดอร์ พร้อมรัน `self-test` และ `--help` smoke check
+  - เพิ่มหัวข้อ `One-Line Full-Stack Install (SDKs, Compilers & Native Build)` และตารางทรัพยากรที่ต้องเตรียมใน `README.md` (นอกกรอบ marker `PASADHI QUICK START`)
+- **วันเวลา:** 2026-12-06 12:48 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - ตรวจ syntax: `install-all.ps1` (`Parser::ParseFile` 0 parse errors) และ `install-all.sh` (`bash -n` exit 0, UTF-8 LF)
+  - ตรวจ CISA KEV (`known_exploited_vulnerabilities 09-02-2026.csv`, 1,810 รายการ) สำหรับ `pywebview`, `pystray`, `rustup`, `llvm-mingw`: `Matches found: 0`
+  - ตรวจ `python scripts/prepare_website_release.py --check` ผ่าน และ push ขึ้น `origin/main` เพื่อให้คำสั่ง single-line ใช้งานได้จริงทันที
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง
+
+---
+
 ## 2026-12-06 12:38 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เพิ่มกฎ GitHub Linguist ใน `.gitattributes` เพื่อให้แถบ Languages บน GitHub แสดงภาษาจริงของสถาปัตยกรรม Polyglot `v1.1.0` (`Rust`, `C++`, `Go`, `Python`, `JavaScript`, `HTML`, `CSS`, `Java`) ครบถ้วน
 - **วิธีแก้ไข:**

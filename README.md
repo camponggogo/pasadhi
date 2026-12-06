@@ -99,8 +99,30 @@ Verified v1.1.0 UI snapshots with the deepened Royal-Violet theme (`#492d7c`), P
 [Desktop setup guide](docs/DESKTOP.th.md) · [SHA-256 checksums](web/download/latest/SHA256SUMS.txt) · [Release manifest](web/download/latest/release.json)
 <!-- PASADHI QUICK START END -->
 
+### One-Line Full-Stack Install (SDKs, Compilers & Native Build)
+
+Installs Git, Python 3.12+, Rust (`std`-only core), C++20 compiler (`LLVM-MinGW`/GCC/Clang), Go >= 1.25 (PQC transport), Python packages, sparse-clones PASADHI (skipping ~1.3 GB legacy download archives), builds all native engines, runs self-tests, and creates ready-to-run GUI/CLI launchers:
+
+- **Windows (PowerShell 5.1 / 7+):**
+  ```powershell
+  irm https://raw.githubusercontent.com/camponggogo/pasadhi/main/scripts/install-all.ps1 | iex
+  ```
+  *(Optional: set `$env:PASADHI_WITH_DOCKER='1'` to include Docker Desktop, or `$env:PASADHI_LAUNCH='1'` to launch immediately.)*
+- **Linux (Ubuntu/Debian/Fedora/Arch) & macOS:**
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/camponggogo/pasadhi/main/scripts/install-all.sh | bash
+  ```
+  *(Optional: prefix with `PASADHI_WITH_DOCKER=1` for Docker Engine/Desktop or `PASADHI_LAUNCH=1` to launch immediately. Scripts: [install-all.ps1](scripts/install-all.ps1) · [install-all.sh](scripts/install-all.sh).)*
+
+| Profile | Download | Free Disk Space | RAM | CPU |
+|---|---|---|---|---|
+| **Pre-built Desktop ZIP** (runtime only) | ~25–30 MB | ~150 MB | 512 MB – 2 GB | x86_64 (SSE2+) / ARM64, 2+ cores |
+| **Full-Stack One-Line Install** (all SDKs + compilers + native build) | ~0.7–1.1 GB | **4 – 5 GB** | **4 GB min** (8 GB rec. for Rust LTO) | 2+ cores (1–8 min compile) |
+| **+ Offline AI VPS (Light 270M–1.7B models)** | +2.5–3.5 GB | **12 – 15 GB** | **4 – 8 GB** | 2–4+ cores |
+| **+ Offline AI VPS (Thai / Global 4B–8B models)** | +5–10 GB | **25 – 35 GB** | **8 – 16 GB** | 4+ cores (AVX2 rec.) |
+
 ```bash
-# Build & test native Hybrid Number-System engines (v1.1.0)
+# Manual build & test of native Hybrid Number-System engines (v1.1.0)
 cargo test --manifest-path core/rust/Cargo.toml && cargo build --release --manifest-path core/rust/Cargo.toml
 clang++ -O3 -std=c++20 -o core/cpp/pasadhi-kernel core/cpp/pasadhi_kernel.cpp && ./core/cpp/pasadhi-kernel self-test
 (cd transport/pqc && go test -count=1 ./...)
