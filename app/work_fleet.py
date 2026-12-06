@@ -8,6 +8,7 @@ import shutil
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
+from . import work_groups
 from .work_vps import _command
 
 
@@ -27,17 +28,48 @@ def profiles(directory):
     return entries
 
 
-def discover(directory):
+def _is_lan_group_profile(meta):
+    return isinstance(meta, dict) and meta.get('mode') == 'lan-group' and not (
+        meta.get('cert') and meta.get('key') and meta.get('ca')
+    )
+
+
+def discover(directory, broadcaster=None, scan_lan=True):
     def check(group):
         try:
             data = query(directory, group=group)
-            return {'id': group, 'coordinator': data['coordinator'],
-                    'online': sum(bool(worker.get('online')) for worker in data['workers'])}
+            return {'id': group, 'coordinator': data.get('coordinator', ''),
+                    'url': data.get('coordinator_url', ''),
+                    'mode': data.get('mode', 'pqc-mtls'),
+                    'online': sum(bool(worker.get('online')) for worker in data.get('workers', []))}
         except (OSError, ValueError, TypeError, KeyError):
             return {'id': group, 'online': None}
 
     with ThreadPoolExecutor(max_workers=4) as pool:
-        return list(pool.map(check, profiles(directory)))
+        local_groups = list(pool.map(check, profiles(directory)))
+
+    lan_found = work_groups.discover_lan_groups() if scan_lan else []
+    broadcasting = broadcaster.active_groups() if broadcaster is not None else []
+    broadcasting_ids = {item['id'] for item in broadcasting}
+    merged = {}
+    for item in broadcasting:
+        entry = dict(item)
+        entry['broadcasting'] = True
+        entry['is_local'] = True
+        merged[entry['id']] = entry
+    for item in lan_found:
+        entry = dict(item)
+        entry['broadcasting'] = entry['id'] in broadcasting_ids
+        entry['is_local'] = entry['id'] in broadcasting_ids
+        if entry['id'] in merged:
+            merged[entry['id']]['via'] = sorted(set(merged[entry['id']].get('via', [])) | set(entry.get('via', [])))
+        else:
+            merged[entry['id']] = entry
+    return {
+        'groups': local_groups,
+        'discovered': [merged[key] for key in sorted(merged)],
+        'broadcasting': broadcasting,
+    }
 
 
 def pqc_binary():
@@ -59,6 +91,23 @@ def query(directory, *, group='default', limit=None, job_id=None):
     config = profiles(directory).get(group)
     if config is None:
         return {'configured': False, 'workers': [], 'compute': False}
+    meta = work_groups.load_group_profile(config)
+    if _is_lan_group_profile(meta):
+        if limit is not None or job_id is not None:
+            raise ValueError('คิวงานข้ามเครื่องต้องตั้งค่าใบรับรอง PQC mTLS ก่อน (ดู docs/PQC-TRANSPORT.th.md)')
+        coord = meta.get('coordinator') if isinstance(meta.get('coordinator'), dict) else {}
+        return {
+            'configured': True,
+            'mode': 'lan-group',
+            'coordinator': coord.get('id') or f'coordinator:{group}',
+            'coordinator_url': coord.get('url') or '',
+            'label': meta.get('label') or group,
+            'fingerprint': meta.get('fingerprint') or '',
+            'pqc': meta.get('pqc') or 'TLS1.3-X25519MLKEM768',
+            'local_host': bool(meta.get('local_host')),
+            'workers': [],
+            'compute': False,
+        }
     args = [pqc_binary(), '-role', 'client', '-config', str(config.resolve())]
     if limit is not None:
         if type(limit) is not int or not 2 <= limit <= 100000:

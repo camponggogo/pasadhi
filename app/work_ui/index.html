@@ -176,13 +176,28 @@
           <div class="heading"><h1>Worker List</h1><p id="fleet-coordinator">Coordinator · ยังไม่ได้เชื่อมต่อ</p></div>
           <div class="actions">
             <label for="fleet-group">กลุ่ม PQC</label><select id="fleet-group" class="group-picker"></select>
+            <button type="button" id="toggle-create-group" class="primary">+ สร้าง Group</button>
             <button type="button" id="join-fleet" class="subtle">Join</button>
             <button type="button" id="leave-fleet" class="subtle">Exit group</button>
             <button type="button" id="discover-fleet" class="subtle">ค้นหากลุ่ม</button>
             <button type="button" id="refresh-fleet" class="subtle">รีเฟรช</button>
           </div>
+          <form id="create-group-form" class="plate form-stack create-group-card" hidden>
+            <h2>สร้าง Group และประกาศให้ทุกเครื่องในเครือข่ายเห็น</h2>
+            <p class="device-note">เมื่อสร้างแล้ว ทุกเครื่องในเครือข่าย LAN เดียวกันที่เปิด PASADHI Work สามารถกด <strong>ค้นหากลุ่ม</strong> เพื่อมองเห็นและกดเข้าร่วมได้ทันที (mDNS + LAN Broadcast)</p>
+            <div class="group-form-grid">
+              <label>ชื่อกลุ่ม (Group Name / ID) <input id="new-group-name" placeholder="เช่น office-ai หรือ ทีมออฟฟิศ" maxlength="60" required></label>
+              <label>พอร์ต Coordinator <input id="new-group-port" type="number" min="1024" max="65535" value="9443" required></label>
+            </div>
+            <label class="check"><input type="checkbox" id="new-group-announce" checked> ประกาศให้ทุกเครื่องในเครือข่าย LAN เห็นอัตโนมัติ</label>
+            <div class="actions">
+              <button type="submit" id="submit-create-group" class="primary">สร้างและประกาศ Group</button>
+              <button type="button" id="cancel-create-group" class="subtle">ยกเลิก</button>
+            </div>
+          </form>
           <p id="group-status" class="device-note" role="status"></p>
           <p id="fleet-status" class="device-note" role="status"></p>
+          <div id="lan-groups" class="lan-groups"></div>
           <div id="fleet-workers" class="fleet-workers"></div>
           <form id="fleet-job-form" class="plate form-stack" hidden>
             <h2>คิวงาน Pasadhi VPS</h2>

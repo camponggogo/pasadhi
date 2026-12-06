@@ -165,3 +165,95 @@ def test_work_gui_falls_back_to_browser_on_webview_exception(monkeypatch):
     assert len(opened_links) == 1
     assert opened_links[0][0].startswith('http://127.0.0.1:')
     assert 'QT or GTK' in (opened_links[0][1] or '')
+
+
+def test_group_slug_and_lan_ip_security():
+    from pasadhi.app import work_groups
+
+    assert work_groups.normalize_slug('Office AI Team') == 'office-ai-team'
+    thai_slug = work_groups.normalize_slug('ทีมออฟฟิศ')
+    assert thai_slug.startswith('grp-') and work_groups.SLUG_RE.fullmatch(thai_slug)
+    for bad in ('', '   ', 'default', 'none'):
+        with pytest.raises(ValueError):
+            work_groups.normalize_slug(bad)
+
+    assert work_groups.validate_lan_ip('192.168.1.25') == '192.168.1.25'
+    assert work_groups.validate_lan_ip('10.10.0.8') == '10.10.0.8'
+    for bad_ip in ('8.8.8.8', '127.0.0.1', '169.254.169.254', 'not-an-ip'):
+        with pytest.raises(ValueError):
+            work_groups.validate_lan_ip(bad_ip)
+
+
+def test_workspace_create_broadcast_and_join_lan_group(tmp_path, monkeypatch):
+    from pasadhi.app import identity, work_fleet, work_groups, work_gui
+
+    monkeypatch.setattr(identity, 'config_dir', lambda: tmp_path)
+    monkeypatch.setattr(work_groups, 'primary_lan_ip', lambda: '192.168.50.10')
+    ws = work_gui.Workspace(tmp_path / 'storage')
+    ws.broadcaster = work_groups.GroupBroadcaster(enable_mdns=False, enable_udp=False)
+    try:
+        created = ws.create_group({'name': 'Office Lab', 'port': 9443, 'announce': True})
+        assert created['id'] == 'office-lab'
+        assert created['host'] == '192.168.50.10'
+        assert created['announced'] is True
+        assert (tmp_path / 'pqc-groups' / 'office-lab.json').is_file()
+
+        view = ws.fleet_view()
+        assert view['configured'] is True
+        assert view['group'] == 'office-lab'
+        assert view['broadcasting'] is True
+        assert len(view['workers']) == 1 and view['workers'][0]['online'] is True
+
+        stopped = ws.set_group_broadcast('office-lab', active=False)
+        assert stopped['broadcasting'] is False
+        assert ws.fleet_view()['broadcasting'] is False
+
+        # Joining a discovered peer group from another LAN machine saves its profile after IP validation.
+        ws.join_group('branch-b', discovered={
+            'id': 'branch-b',
+            'label': 'Branch B',
+            'coordinator': 'coordinator:branch-b',
+            'host': '192.168.50.22',
+            'port': 9443,
+            'fingerprint': 'grp_0123456789abcdef',
+        })
+        assert 'branch-b' in work_fleet.profiles(tmp_path)
+        assert ws.fleet_group() == 'branch-b'
+
+        # Reject SSRF public/metadata IP in discovered peer join.
+        with pytest.raises(ValueError):
+            ws.join_group('evil-group', discovered={'host': '169.254.169.254', 'port': 9443})
+    finally:
+        ws.close()
+
+
+def test_udp_group_broadcast_and_discover_roundtrip(monkeypatch):
+    import socket
+    from pasadhi.app import work_groups
+
+    # Bind an ephemeral free UDP port so the test never collides with a running instance.
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.bind(('127.0.0.1', 0))
+        test_port = probe.getsockname()[1]
+
+    monkeypatch.setattr(work_groups, '_broadcast_targets', lambda: ['127.0.0.1'])
+    orig_validate = work_groups.validate_lan_ip
+    monkeypatch.setattr(work_groups, 'validate_lan_ip',
+                        lambda ip, networks=None: '192.168.77.5' if str(ip) == '127.0.0.1' else orig_validate(ip, networks))
+
+    broadcaster = work_groups.GroupBroadcaster(udp_port=test_port, enable_mdns=False, enable_udp=True)
+    try:
+        broadcaster.announce({
+            'id': 'lan-demo',
+            'label': 'LAN Demo',
+            'coordinator': 'coordinator:demo-pc',
+            'host': '192.168.77.5',
+            'port': 9443,
+            'url': 'https://192.168.77.5:9443',
+            'pqc': 'TLS1.3-X25519MLKEM768',
+            'fingerprint': 'grp_abcdef1234567890',
+        })
+        found = work_groups.discover_lan_groups(timeout=0.5, udp_port=test_port, use_mdns=False, use_udp=True, networks=[])
+        assert any(item['id'] == 'lan-demo' and item['host'] == '192.168.77.5' and 'udp' in item['via'] for item in found)
+    finally:
+        broadcaster.close()

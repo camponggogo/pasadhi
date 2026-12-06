@@ -18,7 +18,7 @@ import time
 from urllib.parse import urlsplit
 import webbrowser
 
-from pasadhi.app import DESKTOP_VERSION, budget, core_runtime, identity, probe, shared_ai, work_agent, work_fleet, work_media, work_memory, work_presets, work_storage, work_update, work_vps
+from pasadhi.app import DESKTOP_VERSION, budget, core_runtime, identity, probe, shared_ai, work_agent, work_fleet, work_groups, work_media, work_memory, work_presets, work_storage, work_update, work_vps
 
 
 ASSETS = Path(__file__).with_name('work_ui')
@@ -49,9 +49,13 @@ class Workspace:
         self.lock = threading.Lock()
         self.config_lock = threading.Lock()
         self.updater = work_update.Updater(self.config.parent, DESKTOP_VERSION)
+        self.broadcaster = work_groups.GroupBroadcaster()
         self.events = deque()
         self.review = None
         self.thread = None
+
+    def close(self):
+        self.broadcaster.close()
 
     def emit(self, kind, value):
         with self.lock:
@@ -200,14 +204,137 @@ class Workspace:
             return {'reload': True}
         return result
 
-    def join_group(self, group):
-        if not isinstance(group, str) or (group != 'none' and group not in work_fleet.profiles(self.config.parent)):
+    def create_group(self, payload):
+        raw_name = payload.get('name', '')
+        slug = work_groups.normalize_slug(raw_name)
+        label = str(payload.get('label') or raw_name).strip()[:60] or slug
+        raw_port = payload.get('port', 9443)
+        port = work_groups.validate_port(int(raw_port) if isinstance(raw_port, str) and raw_port.isdigit() else raw_port)
+        announce = payload.get('announce', True) is not False
+        existing = work_fleet.profiles(self.config.parent)
+        if slug not in existing and len(existing) >= 16:
+            raise ValueError('สร้างกลุ่ม PQC ได้สูงสุด 16 กลุ่มต่อเครื่อง')
+        host = work_groups.primary_lan_ip()
+        coordinator_id = work_groups.host_coordinator_id()
+        fingerprint = work_groups.group_fingerprint(slug, coordinator_id)
+        url = f'https://{host}:{port}'
+        profile = {
+            'schema': work_groups.GROUP_SCHEMA,
+            'mode': 'lan-group',
+            'id': slug,
+            'label': label,
+            'coordinator': {'id': coordinator_id, 'url': url},
+            'host': host,
+            'port': port,
+            'pqc': 'TLS1.3-X25519MLKEM768',
+            'fingerprint': fingerprint,
+            'local_host': True,
+            'announced': bool(announce),
+            'created_at': int(time.time()),
+        }
+        with self.config_lock:
+            work_groups.save_group_profile(self.config.parent, slug, profile)
+            config, _ = self.read_settings()
+            config['work_fleet_group'] = slug
+            self.write_config(config)
+        record = {
+            'id': slug,
+            'label': label,
+            'coordinator': coordinator_id,
+            'host': host,
+            'port': port,
+            'url': url,
+            'pqc': profile['pqc'],
+            'fingerprint': fingerprint,
+        }
+        broadcast_methods = []
+        if announce:
+            announced = self.broadcaster.announce(record)
+            broadcast_methods = announced.get('broadcast_methods', [])
+        return {
+            **record,
+            'announced': bool(announce),
+            'broadcast_methods': broadcast_methods,
+        }
+
+    def set_group_broadcast(self, group, active=True):
+        if not isinstance(group, str) or group not in work_fleet.profiles(self.config.parent):
+            raise ValueError('ไม่พบกลุ่ม PQC ที่ระบุบนเครื่องนี้')
+        if not active:
+            self.broadcaster.unannounce(group)
+            return {'group': group, 'broadcasting': False}
+        meta = work_groups.load_group_profile(work_fleet.profiles(self.config.parent)[group])
+        coord = meta.get('coordinator') if isinstance(meta.get('coordinator'), dict) else {}
+        host = meta.get('host') or work_groups.primary_lan_ip()
+        port = work_groups.validate_port(int(meta.get('port', 9443)))
+        coordinator_id = coord.get('id') or work_groups.host_coordinator_id()
+        record = {
+            'id': group,
+            'label': str(meta.get('label') or group)[:60],
+            'coordinator': coordinator_id,
+            'host': host,
+            'port': port,
+            'url': coord.get('url') or f'https://{host}:{port}',
+            'pqc': str(meta.get('pqc') or 'TLS1.3-X25519MLKEM768'),
+            'fingerprint': str(meta.get('fingerprint') or work_groups.group_fingerprint(group, coordinator_id)),
+        }
+        announced = self.broadcaster.announce(record)
+        return {'group': group, 'broadcasting': True, 'broadcast_methods': announced.get('broadcast_methods', []),
+                'host': host, 'port': port}
+
+    def join_group(self, group, discovered=None):
+        if not isinstance(group, str):
             raise ValueError('เลือกกลุ่ม PQC ที่ตั้งค่าไว้บนเครื่อง')
+        profiles = work_fleet.profiles(self.config.parent)
+        if group != 'none' and group not in profiles:
+            if not isinstance(discovered, dict):
+                raise ValueError('เลือกกลุ่ม PQC ที่ตั้งค่าไว้บนเครื่อง')
+            slug = work_groups.normalize_slug(group)
+            if slug != group:
+                raise ValueError('ชื่อกลุ่มไม่ถูกต้อง')
+            host = work_groups.validate_lan_ip(discovered.get('host', ''))
+            port = work_groups.validate_port(int(discovered.get('port', 9443)))
+            coordinator_id = str(discovered.get('coordinator') or f'coordinator:{slug}').strip()[:80]
+            label = str(discovered.get('label') or slug).strip()[:60] or slug
+            fingerprint = str(discovered.get('fingerprint') or work_groups.group_fingerprint(slug, coordinator_id))[:32]
+            if len(profiles) >= 16:
+                raise ValueError('บันทึกกลุ่ม PQC ได้สูงสุด 16 กลุ่มต่อเครื่อง')
+            profile = {
+                'schema': work_groups.GROUP_SCHEMA,
+                'mode': 'lan-group',
+                'id': slug,
+                'label': label,
+                'coordinator': {'id': coordinator_id, 'url': f'https://{host}:{port}'},
+                'host': host,
+                'port': port,
+                'pqc': str(discovered.get('pqc') or 'TLS1.3-X25519MLKEM768')[:40],
+                'fingerprint': fingerprint,
+                'local_host': False,
+                'announced': False,
+                'joined_at': int(time.time()),
+            }
+            with self.config_lock:
+                work_groups.save_group_profile(self.config.parent, slug, profile)
         with self.config_lock:
             config, _ = self.read_settings()
             config['work_fleet_group'] = group
             self.write_config(config)
         return {'group': group}
+
+    def fleet_view(self):
+        group = self.fleet_group()
+        data = work_fleet.query(self.config.parent, group=group)
+        active_broadcasts = {item['id'] for item in self.broadcaster.active_groups()}
+        if data.get('mode') == 'lan-group' and data.get('local_host') and not data.get('workers'):
+            local_worker_id = work_groups.host_coordinator_id().replace('coordinator:', 'worker:', 1)
+            data['workers'] = [{
+                'id': local_worker_id + ' (เครื่องนี้)',
+                'online': True,
+                'resource': self.worker_resources(),
+            }]
+        data['group'] = group
+        data['broadcasting'] = group in active_broadcasts
+        return data
 
     def save_vps_model(self, tag, activate=False):
         with self.config_lock:
@@ -369,6 +496,12 @@ class WorkServer(ThreadingHTTPServer):
         connection.settimeout(15)
         return connection, address
 
+    def server_close(self):
+        try:
+            self.state.close()
+        finally:
+            super().server_close()
+
 
 class WorkRequest(BaseHTTPRequestHandler):
     def log_message(self, *args):
@@ -423,10 +556,13 @@ class WorkRequest(BaseHTTPRequestHandler):
             elif path == '/api/vps-models':
                 self.respond(200, state.vps_models())
             elif path == '/api/fleet':
-                group = state.fleet_group()
-                self.respond(200, {**work_fleet.query(state.config.parent, group=group), 'group': group})
+                self.respond(200, state.fleet_view())
             elif path == '/api/fleet-groups':
-                self.respond(200, {'active': state.fleet_group(), 'groups': list(work_fleet.profiles(state.config.parent))})
+                self.respond(200, {
+                    'active': state.fleet_group(),
+                    'groups': list(work_fleet.profiles(state.config.parent)),
+                    'broadcasting': state.broadcaster.active_groups(),
+                })
             elif path == '/api/update':
                 self.respond(200, state.update_status(self.path == '/api/update?force=1'))
             elif path == '/api/update-progress':
@@ -485,10 +621,14 @@ class WorkRequest(BaseHTTPRequestHandler):
                     self.respond(200, work_fleet.query(state.config.parent, group=group, limit=payload['limit']))
                 else:
                     raise ValueError('ต้องระบุขอบเขตหรือรหัสงานอย่างใดอย่างหนึ่ง')
+            elif self.path == '/api/fleet-create':
+                self.respond(200, state.create_group(payload))
+            elif self.path == '/api/fleet-broadcast':
+                self.respond(200, state.set_group_broadcast(payload.get('group'), payload.get('active', True) is not False))
             elif self.path == '/api/fleet-join':
-                self.respond(200, state.join_group(payload.get('group')))
+                self.respond(200, state.join_group(payload.get('group'), payload.get('discovered')))
             elif self.path == '/api/fleet-discover':
-                self.respond(200, {'groups': work_fleet.discover(state.config.parent)})
+                self.respond(200, work_fleet.discover(state.config.parent, broadcaster=state.broadcaster))
             elif self.path == '/api/update-download':
                 state.updater.start(payload.get('kind'))
                 self.respond(202, {'ok': True})

@@ -225,13 +225,16 @@ async function refreshFleet() {
   try {
     const data = await api('fleet');
     if (generation !== fleetGeneration) return;
-    $('fleet-coordinator').textContent = 'Coordinator · ' + (data.coordinator || 'ยังไม่ได้เชื่อมต่อ');
+    $('fleet-coordinator').textContent = 'Coordinator · ' + (data.coordinator || 'ยังไม่ได้เชื่อมต่อ') +
+      (data.coordinator_url ? ' (' + data.coordinator_url + ')' : '') +
+      (data.broadcasting ? ' · กำลังประกาศใน LAN' : '');
     const online = data.workers.filter(worker => worker.online);
     const totals = ['cpu_cores', 'ram_gib', 'gpu_vram_gib', 'disk_gib'].map(key =>
       online.reduce((sum, worker) => sum + (Number(worker.resource?.offered?.[key]) || 0), 0));
     $('fleet-status').textContent = data.configured
-      ? `${online.length}/${data.workers.length} ออนไลน์ · รวม CPU ${totals[0].toFixed(1)} คอร์ · RAM ${totals[1].toFixed(1)} GiB · VRAM ${totals[2].toFixed(1)} GiB · Disk ${totals[3].toFixed(1)} GiB`
-      : 'เลือกกลุ่ม PQC แล้วกด Join เพื่อดู Worker';
+      ? `${online.length}/${data.workers.length} ออนไลน์ · รวม CPU ${totals[0].toFixed(1)} คอร์ · RAM ${totals[1].toFixed(1)} GiB · VRAM ${totals[2].toFixed(1)} GiB · Disk ${totals[3].toFixed(1)} GiB` +
+        (data.fingerprint ? ` · รหัสกลุ่ม ${data.fingerprint}` : '')
+      : 'สร้าง Group ใหม่ หรือเลือกกลุ่ม PQC แล้วกด Join เพื่อดู Worker';
     $('fleet-job-form').hidden = !data.compute;
     $('fleet-workers').replaceChildren(...data.workers.map(worker => {
       const item = document.createElement('article');
@@ -260,19 +263,81 @@ async function refreshFleet() {
   }
 }
 $('refresh-fleet').onclick = refreshFleet;
+
+let discoveredLanGroups = [];
+function renderLanGroups(items = discoveredLanGroups) {
+  discoveredLanGroups = Array.isArray(items) ? items : [];
+  const box = $('lan-groups');
+  if (!discoveredLanGroups.length) {
+    box.replaceChildren();
+    return;
+  }
+  box.replaceChildren(...discoveredLanGroups.map(item => {
+    const card = document.createElement('article');
+    card.className = 'plate lan-group-card';
+    const info = document.createElement('div');
+    const title = document.createElement('strong');
+    const titleLabel = item.label && item.label !== item.id ? `${item.label} (${item.id})` : item.id;
+    title.textContent = titleLabel + (item.broadcasting ? ' · กำลังประกาศใน LAN' : ' · พบในเครือข่าย LAN');
+    const meta = document.createElement('p');
+    meta.className = 'hardware-detail';
+    const via = Array.isArray(item.via) && item.via.length ? ' · ผ่าน ' + item.via.join('+').toUpperCase() : '';
+    meta.textContent = `${item.coordinator || ''} · ${item.host || ''}:${item.port || 9443} · ${item.pqc || 'TLS1.3-X25519MLKEM768'}` +
+      (item.fingerprint ? ` · ${item.fingerprint}` : '') + via;
+    info.append(title, meta);
+
+    const controls = document.createElement('div');
+    controls.className = 'actions';
+    if (item.broadcasting) {
+      const stopBtn = document.createElement('button');
+      stopBtn.type = 'button';
+      stopBtn.className = 'subtle';
+      stopBtn.textContent = 'หยุดประกาศ';
+      stopBtn.onclick = handle(async () => {
+        await api('fleet-broadcast', {group: item.id, active: false});
+        $('group-status').textContent = `หยุดประกาศกลุ่ม "${item.id}" บนเครือข่าย LAN แล้ว`;
+        await loadGroups();
+        void refreshFleet();
+      });
+      controls.append(stopBtn);
+    } else {
+      const joinBtn = document.createElement('button');
+      joinBtn.type = 'button';
+      joinBtn.className = 'primary';
+      joinBtn.textContent = 'เข้าร่วมกลุ่มนี้';
+      joinBtn.onclick = handle(() => changeGroup(item.id, item));
+      controls.append(joinBtn);
+    }
+    card.append(info, controls);
+    return card;
+  }));
+}
+
 async function loadGroups() {
-  const {groups, active} = await api('fleet-groups');
+  const {groups, active, broadcasting} = await api('fleet-groups');
   const select = $('fleet-group');
   select.replaceChildren(new Option('เลือกกลุ่ม', ''), ...groups.map(group => new Option(group, group)));
   select.value = groups.includes(active) ? active : '';
   $('join-fleet').disabled = !groups.length;
   $('leave-fleet').disabled = active === 'none' || !groups.includes(active);
-  $('group-status').textContent = groups.includes(active) ? 'กลุ่มที่เข้าร่วม · ' + active
-    : 'ยังไม่ได้เข้าร่วมกลุ่ม';
+  const activeBroadcast = (broadcasting || []).find(item => item.id === active);
+  $('group-status').textContent = groups.includes(active)
+    ? 'กลุ่มที่เข้าร่วม · ' + active + (activeBroadcast ? ` (กำลังประกาศ LAN ที่ ${activeBroadcast.host}:${activeBroadcast.port})` : '')
+    : 'ยังไม่ได้เข้าร่วมกลุ่ม · กด "+ สร้าง Group" หรือ "ค้นหากลุ่ม" ในเครือข่าย LAN';
+  if (Array.isArray(broadcasting) && broadcasting.length) {
+    const byId = new Map(discoveredLanGroups.map(item => [item.id, item]));
+    for (const item of broadcasting) {
+      byId.set(item.id, {...(byId.get(item.id) || {}), ...item, broadcasting: true, is_local: true});
+    }
+    renderLanGroups(Array.from(byId.values()));
+  } else {
+    renderLanGroups(discoveredLanGroups.filter(item => !item.broadcasting));
+  }
 }
-async function changeGroup(group) {
+async function changeGroup(group, discovered = null) {
   if (!group) throw new Error('เลือกกลุ่ม PQC ก่อนเข้าร่วม');
-  await api('fleet-join', {group});
+  const body = discovered ? {group, discovered} : {group};
+  await api('fleet-join', body);
   fleetGeneration += 1;
   fleetJob = null;
   sessionStorage.removeItem('pasadhi-fleet-job');
@@ -285,16 +350,57 @@ async function changeGroup(group) {
 }
 $('join-fleet').onclick = handle(() => changeGroup($('fleet-group').value));
 $('leave-fleet').onclick = handle(() => changeGroup('none'));
+$('toggle-create-group').onclick = () => {
+  const form = $('create-group-form');
+  form.hidden = !form.hidden;
+  if (!form.hidden) $('new-group-name').focus();
+};
+$('cancel-create-group').onclick = () => {
+  $('create-group-form').hidden = true;
+};
+$('create-group-form').onsubmit = handle(async event => {
+  event.preventDefault();
+  const submit = $('submit-create-group');
+  const rawName = $('new-group-name').value.trim();
+  const port = Number($('new-group-port').value) || 9443;
+  const announce = $('new-group-announce').checked;
+  submit.disabled = true;
+  $('group-status').textContent = 'กำลังสร้าง Group และประกาศบนเครือข่าย LAN…';
+  try {
+    const created = await api('fleet-create', {name: rawName, label: rawName, port, announce});
+    $('create-group-form').hidden = true;
+    $('new-group-name').value = '';
+    const methods = (created.broadcast_methods || []).map(m => m.toUpperCase()).join(' + ');
+    $('group-status').textContent = created.announced
+      ? `สร้างและประกาศกลุ่ม "${created.id}" แล้วที่ ${created.host}:${created.port}` +
+        (methods ? ` (${methods})` : '') + ' · เครื่องอื่นใน LAN กด "ค้นหากลุ่ม" จะมองเห็นทันที'
+      : `สร้างกลุ่ม "${created.id}" บนเครื่องนี้เรียบร้อยแล้ว`;
+    fleetGeneration += 1;
+    await loadGroups();
+    void refreshFleet();
+  } finally {
+    submit.disabled = false;
+  }
+});
 $('discover-fleet').onclick = handle(async () => {
   const button = $('discover-fleet');
   button.disabled = true;
-  $('group-status').textContent = 'กำลังตรวจกลุ่มที่ตั้งค่าไว้…';
+  $('group-status').textContent = 'กำลังสแกนหากลุ่ม PASADHI ในเครือข่าย LAN (mDNS + Broadcast)…';
   try {
     await loadGroups();
-    const {groups} = await api('fleet-discover', {});
-    $('group-status').textContent = groups.length ? groups.map(item => item.id + (item.online === null
-      ? ' · ไม่ตอบกลับ' : ' · ' + item.coordinator + ' · Worker ออนไลน์ ' + item.online)).join(' / ')
-      : 'ยังไม่มีโปรไฟล์กลุ่ม PQC บนเครื่องนี้';
+    const result = await api('fleet-discover', {});
+    const groups = result.groups || [];
+    const discovered = result.discovered || [];
+    renderLanGroups(discovered);
+    const parts = [];
+    if (discovered.length) parts.push(`พบ ${discovered.length} กลุ่มที่กำลังประกาศในเครือข่าย LAN`);
+    if (groups.length) {
+      parts.push('โปรไฟล์ในเครื่อง: ' + groups.map(item => item.id + (item.online === null
+        ? ' · ไม่ตอบกลับ' : (item.coordinator ? ' · ' + item.coordinator : '') +
+        (item.mode === 'lan-group' ? ' · LAN Group' : ' · Worker ออนไลน์ ' + item.online))).join(' / '));
+    }
+    $('group-status').textContent = parts.length ? parts.join(' | ')
+      : 'ยังไม่พบกลุ่มที่ประกาศในเครือข่าย LAN · กด "+ สร้าง Group" เพื่อเริ่มประกาศกลุ่มใหม่';
   } finally {
     button.disabled = false;
   }

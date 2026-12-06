@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-12-07 01:18 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เพิ่มปุ่ม **`+ สร้าง Group`** พร้อมระบบประกาศกลุ่มให้ทุกเครื่องในเครือข่าย LAN มองเห็นอัตโนมัติ (mDNS `_pasadhi-group._tcp.local.` + UDP Broadcast พอร์ต `45871`) และกดเข้าร่วมได้ใน 1 คลิกในหน้า **Worker List**
+- **วิธีแก้ไข:**
+  - สร้าง `app/work_groups.py`: โมดูลสร้าง/บันทึกโปรไฟล์กลุ่ม (`pqc-groups/<slug>.json`, atomic write, `0o600`), ตรวจความปลอดภัย slug (รองรับชื่อภาษาไทยโดยแปลงเป็น slug DNS-safe อัตโนมัติ, ป้องกัน path traversal) และตรวจ private LAN IPv4 (ป้องกัน SSRF ไม่รับ public/loopback/link-local IP), พร้อมคลาส `GroupBroadcaster` (mDNS + UDP responder/beacon) และฟังก์ชัน `discover_lan_groups()`
+  - อัปเดต `app/work_fleet.py` และ `app/work_gui.py`: เพิ่ม endpoint `POST /api/fleet-create` (สร้าง+บันทึก+ประกาศ LAN+เข้าร่วมอัตโนมัติ), `POST /api/fleet-broadcast` (เริ่ม/หยุดประกาศ), อัปเกรด `POST /api/fleet-discover` ให้สแกนหากลุ่มที่ประกาศใน LAN จริง, อัปเกรด `POST /api/fleet-join` ให้เข้าร่วมกลุ่มที่พบใน LAN ได้ใน 1 คลิก และปิด `broadcaster` อัตโนมัติเมื่อปิดเซิร์ฟเวอร์
+  - อัปเดต `app/work_ui/index.html`, `app/work_ui/work.js`, `app/work_ui/work.css`: เพิ่มปุ่ม **`+ สร้าง Group`**, ฟอร์มสร้างและประกาศ Group, การ์ดแสดงกลุ่มที่กำลังประกาศ/พบในเครือข่าย LAN พร้อมปุ่ม **`เข้าร่วมกลุ่มนี้`** และ **`หยุดประกาศ`** (render ด้วย `textContent` ทั้งหมด ปลอด XSS)
+  - เพิ่ม unit test 3 ตัวใน `app/test_work.py` ครอบคลุม slug/SSRF validation, create/broadcast/join workflow, และ UDP broadcast-discover round-trip จริง
+- **วันเวลา:** 2026-12-07 01:18 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work.py -v`: **13 passed in 4.81s**
+  - `node --check app/work_ui/work.js`: **OK** (0 syntax errors)
+  - Push ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง (เครื่องที่ติดตั้งไว้แล้วรันคำสั่งอัปเดตด่วนเพื่อรับปุ่ม `+ สร้าง Group` ได้ทันที)
+
+---
+
 ## 2026-12-07 01:06 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เพิ่มขั้นตอนสุดท้ายในสคริปต์ติดตั้งครบทั้ง 4 แพลตฟอร์ม (**Windows, Linux, macOS, Android Termux**) ให้ **ถามยืนยันก่อน** สร้าง Desktop/Home Screen Shortcut และ System Startup (รองรับ `curl | bash` ผ่าน `/dev/tty`, `irm | iex`, และ auto-skip ปลอดภัยใน CI พร้อมตัวแปร `PASADHI_DESKTOP_SHORTCUT` / `PASADHI_STARTUP`)
 - **วิธีแก้ไข:**

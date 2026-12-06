@@ -179,7 +179,16 @@ input.sr-only { width: 1px; padding: 0; }
 .credit-tier.featured { border-color: var(--brand); background: #f3ecfc; }
 .credit-price { font-size: 1.35rem; font-weight: 800; color: var(--brand); }
 .credit-tier small { color: var(--muted); flex: 1; }
-@media (max-width: 640px) { .credit-grid { grid-template-columns: minmax(0, 1fr); } }
+.create-group-card { border-color: var(--brand); background: #f8f4ff; }
+.group-form-grid { display: grid; grid-template-columns: 1.6fr 0.7fr; gap: 10px; }
+.lan-groups { display: grid; gap: 10px; }
+.lan-group-card {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; flex-wrap: wrap; border-left: 4px solid var(--brand);
+}
+@media (max-width: 640px) {
+  .credit-grid, .group-form-grid { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 460px) {
   .top .local { display: none; }
 }
