@@ -1,0 +1,108 @@
+name: install-matrix
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-docker:
+    name: "Linux (${{ matrix.label }})"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: "Ubuntu 24.04 LTS"
+            image: "ubuntu:24.04"
+            bootstrap: ""
+          - label: "Ubuntu 22.04 LTS"
+            image: "ubuntu:22.04"
+            bootstrap: ""
+          - label: "Debian 12 Bookworm"
+            image: "debian:12"
+            bootstrap: ""
+          - label: "Debian 11 Bullseye"
+            image: "debian:11"
+            bootstrap: ""
+          - label: "Fedora 41"
+            image: "fedora:41"
+            bootstrap: ""
+          - label: "Arch Linux (CachyOS family)"
+            image: "archlinux:latest"
+            bootstrap: ""
+          - label: "Rocky Linux 9 (RHEL 9 family)"
+            image: "rockylinux:9"
+            bootstrap: ""
+          - label: "Alpine 3.21 (musl)"
+            image: "alpine:3.21"
+            bootstrap: "apk add --no-cache bash"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run scripts/install-all.sh inside fresh ${{ matrix.image }} container
+        shell: bash
+        run: |
+          docker run --rm \
+            -v "$PWD/scripts/install-all.sh:/tmp/install-all.sh:ro" \
+            -e PASADHI_DIR="/root/pasadhi" \
+            -e PASADHI_REF="main" \
+            "${{ matrix.image }}" \
+            sh -ec '
+              if [ -n "${{ matrix.bootstrap }}" ]; then ${{ matrix.bootstrap }}; fi
+              bash /tmp/install-all.sh
+              echo "=== ENVIRONMENT SUMMARY (${{ matrix.label }}) ==="
+              grep -E "^(PRETTY_NAME|VERSION_ID)=" /etc/os-release || true
+              /root/pasadhi/.venv/bin/python --version
+              (c++ --version || g++ --version || clang++ --version) | head -n 1
+              /root/pasadhi/app/native-bin/pasadhi-core-* version
+              /root/pasadhi/app/native-bin/pasadhi-kernel-* self-test
+              /root/pasadhi/start-pasadhi-cli.sh --help >/dev/null && echo "CLI smoke check: OK"
+            '
+
+  macos:
+    name: "macOS (${{ matrix.os }})"
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run scripts/install-all.sh on ${{ matrix.os }}
+        shell: bash
+        env:
+          PASADHI_DIR: "${{ runner.temp }}/pasadhi"
+          PASADHI_REF: "main"
+        run: |
+          bash scripts/install-all.sh
+          echo "=== ENVIRONMENT SUMMARY (${{ matrix.os }}) ==="
+          sw_vers
+          "$PASADHI_DIR/.venv/bin/python" --version
+          "$PASADHI_DIR/start-pasadhi-cli.sh" --help >/dev/null && echo "CLI smoke check: OK"
+
+  windows:
+    name: "Windows (${{ matrix.shell_name }})"
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shell_name: "PowerShell 5.1"
+            shell: powershell
+          - shell_name: "PowerShell 7"
+            shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run scripts/install-all.ps1 under ${{ matrix.shell_name }}
+        shell: ${{ matrix.shell }}
+        env:
+          PASADHI_DIR: "${{ runner.temp }}\\pasadhi"
+          PASADHI_REF: "main"
+        run: |
+          $script = Get-Content -Raw -Path "scripts\install-all.ps1"
+          Invoke-Expression $script
+          & "$env:PASADHI_DIR\.venv\Scripts\python.exe" --version
+          & "$env:PASADHI_DIR\start-pasadhi-cli.cmd" --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host "CLI smoke check (${{ matrix.shell_name }}): OK"

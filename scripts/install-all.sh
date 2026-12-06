@@ -65,11 +65,12 @@ fi
 step "1/7 Installing system libraries, Python 3, Git, and C++20 compiler"
 if [[ "$OS" == "linux" ]]; then
     if command -v apt-get >/dev/null 2>&1; then
+        export DEBIAN_FRONTEND=noninteractive
         $SUDO apt-get update
-        $SUDO apt-get install -y \
+        $SUDO apt-get install -y --no-install-recommends \
             git curl ca-certificates build-essential g++ pkg-config \
             python3 python3-venv python3-pip python3-dev
-        $SUDO apt-get install -y \
+        $SUDO apt-get install -y --no-install-recommends \
             gir1.2-gtk-3.0 gir1.2-webkit2-4.1 gir1.2-ayatanaappindicator3-0.1 \
             libgirepository-2.0-dev libcairo2-dev || \
             echo "  [warn] Optional GTK/WebKit desktop packages skipped; PASADHI Work will open cleanly in your browser."
@@ -77,9 +78,9 @@ if [[ "$OS" == "linux" ]]; then
             $SUDO apt-get install -y docker.io || echo "  [warn] Docker install skipped."
         fi
     elif command -v dnf >/dev/null 2>&1; then
-        $SUDO dnf install -y \
-            git curl ca-certificates gcc-c++ make pkgconfig \
-            python3 python3-pip python3-devel
+        dnf_pkgs=(git ca-certificates gcc-c++ make pkgconfig python3 python3-pip python3-devel tar gzip)
+        command -v curl >/dev/null 2>&1 || dnf_pkgs+=(curl)
+        $SUDO dnf install -y "${dnf_pkgs[@]}"
         $SUDO dnf install -y \
             gtk3 webkit2gtk4.1 gobject-introspection-devel cairo-devel || \
             echo "  [warn] Optional GTK/WebKit desktop packages skipped; PASADHI Work will open cleanly in your browser."
@@ -93,6 +94,7 @@ if [[ "$OS" == "linux" ]]; then
         command -v git >/dev/null 2>&1 || arch_missing+=(git)
         command -v curl >/dev/null 2>&1 || arch_missing+=(curl)
         command -v python3 >/dev/null 2>&1 || arch_missing+=(python)
+        command -v tar >/dev/null 2>&1 || arch_missing+=(tar)
         if ! command -v c++ >/dev/null 2>&1 && ! command -v g++ >/dev/null 2>&1 && ! command -v clang++ >/dev/null 2>&1; then
             arch_missing+=(gcc)
         fi
@@ -108,6 +110,21 @@ if [[ "$OS" == "linux" ]]; then
             echo "  [warn] Optional GTK/WebKit packages skipped (mirror/DB); PASADHI Work will open cleanly in your browser."
         if [[ "$WITH_DOCKER" == "1" ]] && ! command -v docker >/dev/null 2>&1; then
             $SUDO pacman -S --noconfirm --needed docker || echo "  [warn] Docker install skipped."
+        fi
+    elif command -v zypper >/dev/null 2>&1; then
+        $SUDO zypper --non-interactive install -y \
+            git curl ca-certificates gcc-c++ make python3 python3-pip python3-devel tar gzip
+        if [[ "$WITH_DOCKER" == "1" ]] && ! command -v docker >/dev/null 2>&1; then
+            $SUDO zypper --non-interactive install -y docker || echo "  [warn] Docker install skipped."
+        fi
+    elif command -v apk >/dev/null 2>&1; then
+        # Alpine Linux (musl libc): install native musl-linked rust/cargo & go via apk
+        $SUDO apk add --no-cache \
+            bash git curl ca-certificates g++ make pkgconf \
+            python3 py3-pip python3-dev musl-dev linux-headers tar gzip \
+            rust cargo go
+        if [[ "$WITH_DOCKER" == "1" ]] && ! command -v docker >/dev/null 2>&1; then
+            $SUDO apk add --no-cache docker || echo "  [warn] Docker install skipped."
         fi
     else
         echo "Warning: unknown Linux package manager. Ensure git, curl, g++/clang++, and python3 are installed." >&2
