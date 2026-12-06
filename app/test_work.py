@@ -126,3 +126,42 @@ def test_global_center_payment_url_allowlist():
     for bad in ('https://evil.example', 'pro&redirect=evil', '../admin', 123):
         with pytest.raises(ValueError):
             work_gui.payment_url(bad)
+
+
+def test_linux_gui_detection_raises_clean_runtime_error_without_display(monkeypatch):
+    from pasadhi.app import work_window
+
+    monkeypatch.delenv('DISPLAY', raising=False)
+    monkeypatch.delenv('WAYLAND_DISPLAY', raising=False)
+    with pytest.raises(RuntimeError, match='display'):
+        work_window._detect_linux_gui()
+
+
+def test_work_gui_falls_back_to_browser_on_webview_exception(monkeypatch):
+    from pasadhi.app import work_gui, work_window
+
+    class FakeWebViewException(Exception):
+        pass
+
+    opened_links = []
+    captured = {}
+
+    def fake_show(server, link, title):
+        captured['server'] = server
+        server.on_fullscreen = lambda: {}
+        raise FakeWebViewException('You must have either QT or GTK with Python extensions installed')
+
+    def fake_fallback(link, reason=None):
+        opened_links.append((link, reason))
+        assert not hasattr(captured['server'], 'on_fullscreen')
+        captured['server'].on_quit()
+        return True
+
+    monkeypatch.setattr(work_window, 'show', fake_show)
+    monkeypatch.setattr(work_gui, '_open_browser_fallback', fake_fallback)
+    monkeypatch.setattr(sys, 'argv', ['pasadhi-work'])
+    work_gui.main()
+
+    assert len(opened_links) == 1
+    assert opened_links[0][0].startswith('http://127.0.0.1:')
+    assert 'QT or GTK' in (opened_links[0][1] or '')

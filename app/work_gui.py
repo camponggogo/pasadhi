@@ -11,6 +11,7 @@ import re
 import secrets
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -526,6 +527,44 @@ class WorkRequest(BaseHTTPRequestHandler):
             self.respond(400, {'error': str(error)})
 
 
+def _launch_system_browser(link):
+    """Open the local loopback UI URL in the user's default browser without shell interpolation."""
+    try:
+        if webbrowser.open(link):
+            return True
+    except Exception:
+        pass
+    if sys.platform.startswith('linux') and (os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')):
+        for candidate in ('xdg-open', 'firefox', 'chromium', 'chromium-browser', 'google-chrome', 'brave-browser', 'vivaldi'):
+            exe = shutil.which(candidate)
+            if not exe:
+                continue
+            try:
+                subprocess.Popen(
+                    [exe, link],
+                    start_new_session=True,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                return True
+            except OSError:
+                continue
+    return False
+
+
+def _open_browser_fallback(link, reason=None):
+    if reason:
+        print(f'[PASADHI] Native desktop window unavailable ({reason}).', flush=True)
+        print('[PASADHI] Falling back to your system web browser...', flush=True)
+    opened = _launch_system_browser(link)
+    print(f'PASADHI Work UI: {link}', flush=True)
+    if not opened:
+        print('Open the URL above in any browser on this machine. Press Ctrl+C to stop.', flush=True)
+    else:
+        print('Press Ctrl+C to stop PASADHI Work.', flush=True)
+    return opened
+
+
 def main():
     parser = argparse.ArgumentParser(description='PASADHI Work local application')
     modes = parser.add_mutually_exclusive_group()
@@ -548,7 +587,7 @@ def main():
                     if 'Error' in result.stdout or 'Error' in result.stderr:
                         raise RuntimeError('Install PASADHI Work APK before starting the Termux backend')
                 else:
-                    webbrowser.open(link)
+                    _open_browser_fallback(link)
                 try:
                     server.serve_forever()
                 except KeyboardInterrupt:
@@ -556,8 +595,8 @@ def main():
                 return
             try:
                 from pasadhi.app.work_window import show
-            except ImportError:
-                webbrowser.open(link)
+            except Exception as error:
+                _open_browser_fallback(link, reason=str(error))
                 try:
                     server.serve_forever()
                 except KeyboardInterrupt:
@@ -569,11 +608,16 @@ def main():
             try:
                 try:
                     show(server, link, f'PASADHI Work {DESKTOP_VERSION}')
-                except (ImportError, OSError, RuntimeError):
-                    webbrowser.open(link)
+                except Exception as error:
+                    stop_event = threading.Event()
+                    for attr in ('on_fullscreen', 'on_resize', 'on_minimize'):
+                        if hasattr(server, attr):
+                            delattr(server, attr)
+                    server.on_quit = stop_event.set
+                    _open_browser_fallback(link, reason=str(error))
                     try:
-                        while server.state.thread is None or True:
-                            time.sleep(0.5)
+                        while not stop_event.is_set():
+                            stop_event.wait(0.5)
                     except KeyboardInterrupt:
                         pass
             finally:

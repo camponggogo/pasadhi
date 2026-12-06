@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-12-06 22:33 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** แก้บั๊ก Linux GTK/Qt UI crash (`pywebview WebViewException`) ให้ตรวจจับทั้ง GTK+WebKit2 และ Qt WebEngine อัตโนมัติ, สลับเปิดเบราว์เซอร์อัตโนมัติพร้อมแสดง URL เมื่อไม่มี desktop webview backend, และเปิด `--system-site-packages` ใน Linux `.venv`
+- **วิธีแก้ไข:**
+  - `app/work_window.py`: เพิ่ม `_detect_linux_gui()` ตรวจ `DISPLAY`/`WAYLAND_DISPLAY` ก่อน, ลอง GTK 3 + WebKit2 4.1/4.0 (พร้อมตั้ง `WEBKIT_DISABLE_DMABUF_RENDERER=1` กันจอดำบน Wayland/NVIDIA/VM) และ fallback ไป Qt WebEngine (`PyQt6`/`PySide6`/`PyQt5`/`qtpy` สำหรับ KDE/CachyOS/Arch), แปลง exception จาก `webview.start()` เป็น `RuntimeError` และกัน `pystray` ไม่ให้ทำแอปค้าง
+  - `app/work_gui.py`: เปลี่ยน `except (ImportError, OSError, RuntimeError)` เป็น `except Exception` เพื่อดัก `webview.errors.WebViewException` ได้ครบ, เพิ่ม `_open_browser_fallback()` + `_launch_system_browser()` (allowlist เบราว์เซอร์ปลอดภัย ไม่มี `shell=True`), ล้าง callback หน้าต่างเก่าและผูก `server.on_quit = stop_event.set` พร้อมพิมพ์ URL `http://127.0.0.1:<port>/#<token>` ออก terminal เสมอ
+  - `scripts/install-all.sh`: สร้าง `.venv` บน Linux ด้วย `--system-site-packages` เพื่อให้มองเห็น `python-gobject` (GTK) หรือ `PyQt`/`PySide` (Qt) ของระบบทันทีโดยไม่ต้องคอมไพล์ `PyGObject` ใหม่
+  - `app/test_work.py`: เพิ่ม regression test 2 ตัวสำหรับ Linux headless detection และ fallback เปิดเบราว์เซอร์เมื่อ `pywebview` โยน `WebViewException`
+- **วันเวลา:** 2026-12-06 22:33 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - รัน `pytest app/test_work.py -v`: **10 passed in 0.86s (0 warnings)**
+  - ตรวจ `scripts/install-all.sh` เป็น LF-only (`13,279` bytes, 0 CRLF) และ push ขึ้น `origin/main`
+- **ค้าง/ต่อไป:**
+  - บนเครื่อง Linux ที่ติดตั้งไว้แล้ว สามารถรัน `git -C ~/pasadhi fetch --depth 1 origin main && git -C ~/pasadhi checkout FETCH_HEAD` แล้วรัน `~/pasadhi/start-pasadhi.sh` (หรือรัน one-line installer ใหม่) เพื่อรับตัวแก้ทันที
+
+---
+
 ## 2026-12-06 19:50 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เตรียมระบบขออนุมัติและเซ็นชื่อ Windows Publisher อัตโนมัติครบทุกเงื่อนไขของ **SignPath Foundation (ฟรีสำหรับ MIT)** และ **PFX/Trusted Signing** (`CODE_SIGNING_POLICY.md`, `PRIVACY.md`, `.github/workflows/release.yml`, `docs/SIGNPATH-APPLICATION-READY.md`) และ push ขึ้น `main`
 - **วิธีแก้ไข:**

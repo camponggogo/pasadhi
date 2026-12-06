@@ -27,12 +27,53 @@ def windows_glass(window):
     return acrylic
 
 
+def _detect_linux_gui():
+    """Return an available Linux pywebview backend ('gtk' or 'qt') or raise RuntimeError."""
+    if not (os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')):
+        raise RuntimeError('No Linux display server detected (DISPLAY/WAYLAND_DISPLAY unset)')
+
+    # 1. Prefer GTK + WebKit2 when PyGObject and WebKit2 typelibs are actually usable.
+    try:
+        import gi
+        gi.require_version('Gtk', '3.0')
+        for wk_version in ('4.1', '4.0'):
+            try:
+                gi.require_version('WebKit2', wk_version)
+                from gi.repository import Gtk, WebKit2  # noqa: F401
+                os.environ.setdefault('WEBKIT_DISABLE_DMABUF_RENDERER', '1')
+                return 'gtk'
+            except (ValueError, ImportError):
+                continue
+    except Exception:
+        pass
+
+    # 2. Fall back to Qt WebEngine (common on KDE Plasma / CachyOS / Arch / Fedora KDE).
+    for qt_module in (
+        'PyQt6.QtWebEngineWidgets',
+        'PySide6.QtWebEngineWidgets',
+        'PyQt5.QtWebEngineWidgets',
+        'qtpy.QtWebEngineWidgets',
+    ):
+        try:
+            __import__(qt_module)
+            return 'qt'
+        except Exception:
+            continue
+
+    raise RuntimeError(
+        'Neither GTK WebKit2 (PyGObject + webkit2gtk) nor Qt WebEngine (PyQt/PySide) '
+        'is available in this Python environment'
+    )
+
+
 def show(server, link, title):
     import webview
     from webview.window import FixPoint
 
     windows = sys.platform == 'win32'
     mac = sys.platform == 'darwin'
+    linux = sys.platform.startswith('linux')
+    linux_gui = _detect_linux_gui() if linux else None
     min_width, min_height = 320, 320
     if windows:
         os.environ['WEBVIEW2_DEFAULT_BACKGROUND_COLOR'] = '00000000'
@@ -98,7 +139,7 @@ def show(server, link, title):
             menu = pystray.Menu(pystray.MenuItem('เปิด PASADHI Work', reopen, default=True))
             tray = pystray.Icon('pasadhi-work', image, title, menu)
             tray.run_detached(setup=lambda _icon: tray_ready.set())
-        except (ImportError, OSError, RuntimeError):
+        except Exception:
             # Keep the window recoverable when the desktop has no tray backend.
             tray = None
 
@@ -152,9 +193,15 @@ def show(server, link, title):
     server.on_minimize = minimize
     server.on_quit = window.destroy
     try:
-        webview.start(gui='edgechromium' if windows else 'gtk' if sys.platform.startswith('linux') else None)
+        try:
+            webview.start(gui='edgechromium' if windows else linux_gui if linux else None)
+        except Exception as error:
+            raise RuntimeError(f'Desktop window backend failed: {error}') from error
     finally:
         if native_tray is not None:
             native_tray.Dispose()
         if tray:
-            tray.stop()
+            try:
+                tray.stop()
+            except Exception:
+                pass

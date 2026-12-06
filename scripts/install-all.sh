@@ -199,7 +199,12 @@ fi
 
 step "4/7 Creating Python virtual environment & installing dependencies"
 PYTHON_BIN="$(command -v python3.12 || command -v python3.13 || command -v python3.11 || command -v python3)"
-"$PYTHON_BIN" -m venv "$INSTALL_DIR/.venv"
+if [[ "$OS" == "linux" ]]; then
+    # Share OS site-packages on Linux so distro-provided GTK (gi/WebKit2) or Qt (PyQt/PySide) works without compiling C bindings.
+    "$PYTHON_BIN" -m venv --system-site-packages "$INSTALL_DIR/.venv"
+else
+    "$PYTHON_BIN" -m venv "$INSTALL_DIR/.venv"
+fi
 "$INSTALL_DIR/.venv/bin/python" -m pip install --upgrade pip || true
 "$INSTALL_DIR/.venv/bin/python" -m pip install -r "$INSTALL_DIR/requirements.txt" || \
     "$INSTALL_DIR/.venv/bin/python" -m pip install psutil zeroconf
@@ -207,8 +212,10 @@ PYTHON_BIN="$(command -v python3.12 || command -v python3.13 || command -v pytho
     "$INSTALL_DIR/.venv/bin/python" -m pip install pywebview pystray || \
     echo "  [warn] pywebview/pystray skipped; PASADHI Work will open cleanly in your browser."
 if [[ "$OS" == "linux" ]]; then
-    "$INSTALL_DIR/.venv/bin/python" -m pip install PyGObject pycairo || \
-        echo "  [warn] PyGObject/pycairo skipped (CLI and browser mode still work without GTK desktop window)."
+    if ! "$INSTALL_DIR/.venv/bin/python" -c "import gi; gi.require_version('Gtk','3.0')" >/dev/null 2>&1; then
+        "$INSTALL_DIR/.venv/bin/python" -m pip install PyGObject pycairo || \
+            echo "  [warn] PyGObject/pycairo skipped (PASADHI Work will auto-use Qt or your system browser)."
+    fi
 fi
 
 step "5/7 Compiling native Polyglot Hybrid Number-System engines (Rust, C++20, Go PQC)"
@@ -289,6 +296,7 @@ echo "=========================================================="
 echo "  PASADHI v1.1.1 is installed and verified!"
 echo "  Location : $INSTALL_DIR"
 echo "  Run GUI  : $INSTALL_DIR/start-pasadhi.sh"
+echo "  Browser  : $INSTALL_DIR/start-pasadhi.sh --browser"
 echo "  Run CLI  : $INSTALL_DIR/start-pasadhi-cli.sh --help"
 echo "=========================================================="
 
