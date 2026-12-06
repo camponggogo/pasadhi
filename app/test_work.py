@@ -379,3 +379,76 @@ def test_evaluate_budget_handles_gpu_100_and_binary_fallback(monkeypatch):
     assert report['admitted'] is True
     assert report['offered_cores'] == 2.0
     assert report['impact_sexa_ticks'] > 0
+
+
+def test_two_machine_lan_tcp_coordinator_and_same_name_group_join(tmp_path, monkeypatch):
+    import socket
+    from pasadhi.app import identity, work_groups, work_gui
+
+    # Bind an ephemeral free TCP port for the real LanGroupServer test
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(('127.0.0.1', 0))
+        port = probe.getsockname()[1]
+
+    srv = work_groups.LanGroupServer(
+        local_worker_provider=lambda: {'offered': {'cpu_cores': 4.0, 'ram_gib': 8.0, 'gpu_vram_gib': 4.0, 'disk_gib': 20.0}},
+        bind_host='127.0.0.1',
+    )
+    try:
+        reg = srv.register_group({
+            'id': 'wapakpetch',
+            'label': 'wapakpetch',
+            'coordinator': 'coordinator:cachyos',
+            'host': '127.0.0.1',
+            'port': port,
+            'pqc': 'TLS1.3-X25519MLKEM768',
+            'fingerprint': 'grp_0123456789abcdef',
+        })
+        assert reg['listening'] is True
+
+        # 1. Verify raw TCP connect (equivalent to `telnet 192.168.1.47 9443`) succeeds immediately!
+        with socket.create_connection(('127.0.0.1', port), timeout=2):
+            pass
+
+        # 2. Second machine sends a worker heartbeat and fetches the live 2-machine fleet!
+        hb = work_groups.send_lan_heartbeat(
+            '127.0.0.1', port,
+            group='wapakpetch',
+            worker_id='worker:remote-peer-pc',
+            offered={'cpu_cores': 2.0, 'ram_gib': 3.18, 'gpu_vram_gib': 2.0, 'disk_gib': 0.0},
+            allow_loopback=True,
+        )
+        assert hb['ok'] is True and hb['workers_online'] == 2
+
+        fleet = work_groups.fetch_lan_fleet('127.0.0.1', port, 'wapakpetch', allow_loopback=True)
+        assert len(fleet['workers']) == 2
+        assert all(w['online'] for w in fleet['workers'])
+        assert any('remote-peer-pc' in w['id'] for w in fleet['workers'])
+    finally:
+        srv.close()
+
+    # 3. Verify joining a discovered peer group with the SAME slug replaces local_host=True cleanly
+    monkeypatch.setattr(identity, 'config_dir', lambda: tmp_path)
+    monkeypatch.setattr(work_groups, 'primary_lan_ip', lambda: '192.168.1.38')
+    ws = work_gui.Workspace(tmp_path / 'storage')
+    ws.broadcaster = work_groups.GroupBroadcaster(enable_mdns=False, enable_udp=False)
+    monkeypatch.setattr(ws.lan_server, 'register_group', lambda rec: {'listening': True, 'port': rec['port'], 'error': None})
+    monkeypatch.setattr(ws.lan_heartbeat, 'set_target', lambda h, p, g: None)
+    try:
+        ws.create_group({'name': 'wapakpetch', 'port': 9443, 'announce': True})
+        before = work_groups.load_group_profile(tmp_path / 'pqc-groups' / 'wapakpetch.json')
+        assert before['local_host'] is True and before['host'] == '192.168.1.38'
+
+        ws.join_group('wapakpetch', discovered={
+            'id': 'wapakpetch',
+            'label': 'wapakpetch',
+            'coordinator': 'coordinator:cachyos',
+            'host': '192.168.1.47',
+            'port': 9443,
+            'fingerprint': 'grp_fdb09e2ef9669451',
+        })
+        after = work_groups.load_group_profile(tmp_path / 'pqc-groups' / 'wapakpetch.json')
+        assert after['local_host'] is False and after['host'] == '192.168.1.47'
+        assert after['coordinator']['id'] == 'coordinator:cachyos'
+    finally:
+        ws.close()

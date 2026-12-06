@@ -77,11 +77,49 @@ class Workspace:
         self.config_lock = threading.Lock()
         self.updater = work_update.Updater(self.config.parent, DESKTOP_VERSION)
         self.broadcaster = work_groups.GroupBroadcaster()
+        self.lan_server = work_groups.LanGroupServer(local_worker_provider=self.worker_resources)
+        self.lan_heartbeat = work_groups.LanHeartbeatRunner(resource_provider=self.worker_resources)
         self.events = deque()
         self.review = None
         self.thread = None
+        self._restore_active_lan_group()
+
+    def _restore_active_lan_group(self):
+        try:
+            group = self.fleet_group()
+            if not group or group == 'none':
+                return
+            profile_path = work_fleet.profiles(self.config.parent).get(group)
+            if not profile_path:
+                return
+            meta = work_groups.load_group_profile(profile_path)
+            if not work_fleet._is_lan_group_profile(meta):
+                return
+            host = str(meta.get('host') or work_groups.primary_lan_ip())
+            port = work_groups.validate_port(int(meta.get('port', 9443)))
+            coord = meta.get('coordinator') if isinstance(meta.get('coordinator'), dict) else {}
+            if meta.get('local_host'):
+                record = {
+                    'id': group,
+                    'label': str(meta.get('label') or group)[:60],
+                    'coordinator': coord.get('id') or work_groups.host_coordinator_id(),
+                    'host': work_groups.primary_lan_ip(),
+                    'port': port,
+                    'url': f'http://{work_groups.primary_lan_ip()}:{port}',
+                    'pqc': str(meta.get('pqc') or 'TLS1.3-X25519MLKEM768'),
+                    'fingerprint': str(meta.get('fingerprint') or work_groups.group_fingerprint(group, work_groups.host_coordinator_id())),
+                }
+                self.lan_server.register_group(record)
+                if meta.get('announced', True):
+                    self.broadcaster.announce(record)
+            else:
+                self.lan_heartbeat.set_target(host, port, group)
+        except Exception:
+            pass
 
     def close(self):
+        self.lan_heartbeat.close()
+        self.lan_server.close()
         self.broadcaster.close()
 
     def emit(self, kind, value):
@@ -310,7 +348,7 @@ class Workspace:
         host = work_groups.primary_lan_ip()
         coordinator_id = work_groups.host_coordinator_id()
         fingerprint = work_groups.group_fingerprint(slug, coordinator_id)
-        url = f'https://{host}:{port}'
+        url = f'http://{host}:{port}'
         profile = {
             'schema': work_groups.GROUP_SCHEMA,
             'mode': 'lan-group',
@@ -340,6 +378,8 @@ class Workspace:
             'pqc': profile['pqc'],
             'fingerprint': fingerprint,
         }
+        self.lan_heartbeat.clear_target()
+        tcp_status = self.lan_server.register_group(record)
         broadcast_methods = []
         if announce:
             announced = self.broadcaster.announce(record)
@@ -348,6 +388,8 @@ class Workspace:
             **record,
             'announced': bool(announce),
             'broadcast_methods': broadcast_methods,
+            'tcp_listening': bool(tcp_status.get('listening')),
+            'tcp_error': tcp_status.get('error'),
         }
 
     def set_group_broadcast(self, group, active=True):
@@ -355,10 +397,11 @@ class Workspace:
             raise ValueError('ไม่พบกลุ่ม PQC ที่ระบุบนเครื่องนี้')
         if not active:
             self.broadcaster.unannounce(group)
+            self.lan_server.unregister_group(group)
             return {'group': group, 'broadcasting': False}
         meta = work_groups.load_group_profile(work_fleet.profiles(self.config.parent)[group])
         coord = meta.get('coordinator') if isinstance(meta.get('coordinator'), dict) else {}
-        host = meta.get('host') or work_groups.primary_lan_ip()
+        host = work_groups.primary_lan_ip()
         port = work_groups.validate_port(int(meta.get('port', 9443)))
         coordinator_id = coord.get('id') or work_groups.host_coordinator_id()
         record = {
@@ -367,21 +410,27 @@ class Workspace:
             'coordinator': coordinator_id,
             'host': host,
             'port': port,
-            'url': coord.get('url') or f'https://{host}:{port}',
+            'url': f'http://{host}:{port}',
             'pqc': str(meta.get('pqc') or 'TLS1.3-X25519MLKEM768'),
             'fingerprint': str(meta.get('fingerprint') or work_groups.group_fingerprint(group, coordinator_id)),
         }
+        tcp_status = self.lan_server.register_group(record)
         announced = self.broadcaster.announce(record)
         return {'group': group, 'broadcasting': True, 'broadcast_methods': announced.get('broadcast_methods', []),
-                'host': host, 'port': port}
+                'tcp_listening': bool(tcp_status.get('listening')), 'host': host, 'port': port}
 
     def join_group(self, group, discovered=None):
         if not isinstance(group, str):
             raise ValueError('เลือกกลุ่ม PQC ที่ตั้งค่าไว้บนเครื่อง')
         profiles = work_fleet.profiles(self.config.parent)
-        if group != 'none' and group not in profiles:
-            if not isinstance(discovered, dict):
-                raise ValueError('เลือกกลุ่ม PQC ที่ตั้งค่าไว้บนเครื่อง')
+        if group == 'none':
+            self.lan_heartbeat.clear_target()
+            with self.config_lock:
+                config, _ = self.read_settings()
+                config['work_fleet_group'] = 'none'
+                self.write_config(config)
+            return {'group': 'none'}
+        if isinstance(discovered, dict):
             slug = work_groups.normalize_slug(group)
             if slug != group:
                 raise ValueError('ชื่อกลุ่มไม่ถูกต้อง')
@@ -390,14 +439,17 @@ class Workspace:
             coordinator_id = str(discovered.get('coordinator') or f'coordinator:{slug}').strip()[:80]
             label = str(discovered.get('label') or slug).strip()[:60] or slug
             fingerprint = str(discovered.get('fingerprint') or work_groups.group_fingerprint(slug, coordinator_id))[:32]
-            if len(profiles) >= 16:
+            if slug not in profiles and len(profiles) >= 16:
                 raise ValueError('บันทึกกลุ่ม PQC ได้สูงสุด 16 กลุ่มต่อเครื่อง')
+            # Joining a remote peer coordinator supersedes any local broadcaster with the same group slug.
+            self.broadcaster.unannounce(slug)
+            self.lan_server.unregister_group(slug)
             profile = {
                 'schema': work_groups.GROUP_SCHEMA,
                 'mode': 'lan-group',
                 'id': slug,
                 'label': label,
-                'coordinator': {'id': coordinator_id, 'url': f'https://{host}:{port}'},
+                'coordinator': {'id': coordinator_id, 'url': f'http://{host}:{port}'},
                 'host': host,
                 'port': port,
                 'pqc': str(discovered.get('pqc') or 'TLS1.3-X25519MLKEM768')[:40],
@@ -408,6 +460,28 @@ class Workspace:
             }
             with self.config_lock:
                 work_groups.save_group_profile(self.config.parent, slug, profile)
+            self.lan_heartbeat.set_target(host, port, slug)
+        else:
+            if group not in profiles:
+                raise ValueError('เลือกกลุ่ม PQC ที่ตั้งค่าไว้บนเครื่อง')
+            meta = work_groups.load_group_profile(profiles[group])
+            if work_fleet._is_lan_group_profile(meta):
+                host = str(meta.get('host') or '')
+                port = int(meta.get('port') or 9443)
+                if meta.get('local_host'):
+                    self.lan_heartbeat.clear_target()
+                    coord = meta.get('coordinator') if isinstance(meta.get('coordinator'), dict) else {}
+                    self.lan_server.register_group({
+                        'id': group,
+                        'label': str(meta.get('label') or group)[:60],
+                        'coordinator': coord.get('id') or work_groups.host_coordinator_id(),
+                        'host': work_groups.primary_lan_ip(),
+                        'port': port,
+                        'pqc': str(meta.get('pqc') or 'TLS1.3-X25519MLKEM768'),
+                        'fingerprint': str(meta.get('fingerprint') or ''),
+                    })
+                elif host:
+                    self.lan_heartbeat.set_target(host, port, group)
         with self.config_lock:
             config, _ = self.read_settings()
             config['work_fleet_group'] = group
@@ -416,15 +490,44 @@ class Workspace:
 
     def fleet_view(self):
         group = self.fleet_group()
-        data = work_fleet.query(self.config.parent, group=group)
         active_broadcasts = {item['id'] for item in self.broadcaster.active_groups()}
-        if data.get('mode') == 'lan-group' and data.get('local_host') and not data.get('workers'):
-            local_worker_id = work_groups.host_coordinator_id().replace('coordinator:', 'worker:', 1)
-            data['workers'] = [{
-                'id': local_worker_id + ' (เครื่องนี้)',
-                'online': True,
-                'resource': self.worker_resources(),
-            }]
+        profile_path = work_fleet.profiles(self.config.parent).get(group)
+        meta = work_groups.load_group_profile(profile_path) if profile_path else {}
+        if work_fleet._is_lan_group_profile(meta):
+            if meta.get('local_host'):
+                snap = self.lan_server.fleet_snapshot(group)
+                if snap is None:
+                    coord = meta.get('coordinator') if isinstance(meta.get('coordinator'), dict) else {}
+                    self.lan_server.register_group({
+                        'id': group,
+                        'label': str(meta.get('label') or group)[:60],
+                        'coordinator': coord.get('id') or work_groups.host_coordinator_id(),
+                        'host': work_groups.primary_lan_ip(),
+                        'port': int(meta.get('port') or 9443),
+                        'pqc': str(meta.get('pqc') or 'TLS1.3-X25519MLKEM768'),
+                        'fingerprint': str(meta.get('fingerprint') or ''),
+                    })
+                    snap = self.lan_server.fleet_snapshot(group)
+                if snap is not None:
+                    snap['broadcasting'] = group in active_broadcasts
+                    snap['tcp_listening'] = self.lan_server.listening_port(group) is not None
+                    return snap
+            else:
+                host = str(meta.get('host') or '')
+                port = int(meta.get('port') or 9443)
+                if host:
+                    self.lan_heartbeat.set_target(host, port, group)
+                    try:
+                        remote = work_groups.fetch_lan_fleet(host, port, group, timeout=2.5)
+                        remote['broadcasting'] = False
+                        remote['tcp_listening'] = True
+                        return remote
+                    except Exception as error:
+                        raise ValueError(
+                            f'เชื่อมต่อ Coordinator {host}:{port} ไม่ได้ ({error}) · '
+                            f'ตรวจไฟร์วอลล์เปิดพอร์ต TCP {port} บนเครื่อง Coordinator หรืออัปเดตทั้ง 2 เครื่องเป็นเวอร์ชันล่าสุด'
+                        ) from None
+        data = work_fleet.query(self.config.parent, group=group)
         data['group'] = group
         data['broadcasting'] = group in active_broadcasts
         return data

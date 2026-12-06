@@ -4,6 +4,29 @@
 
 ---
 
+## 2026-12-07 02:47 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** แก้สาเหตุ `telnet <IP> 9443` ไม่ติดและ 2 เครื่องใน LAN มองไม่เห็นกันใน Worker List — เพิ่ม **TCP LAN Coordinator Server จริงบนพอร์ต `9443`** (`LanGroupServer`), **Worker Heartbeat อัตโนมัติ** (`LanHeartbeatRunner`), และแก้บั๊กกดเข้าร่วมกลุ่มชื่อซ้ำกัน (`wapakpetch`)
+- **วิธีแก้ไข:**
+  - `app/work_groups.py`:
+    - เพิ่ม `LanGroupServer` เปิดฟัง TCP จริงบน `0.0.0.0:<port>` (เช่น `9443`, กั้นเฉพาะ private LAN IP / loopback ปฏิเสธ public IP ด้วย 403) พร้อม endpoint `GET /v1/lan/health`, `GET /v1/lan/fleet?group=...`, `POST /v1/lan/heartbeat`
+    - เพิ่ม `send_lan_heartbeat`, `fetch_lan_fleet`, และ `LanHeartbeatRunner` ส่งสถานะทรัพยากร (CPU/RAM/VRAM/Disk) ทุก 5 วินาทีเมื่อเข้าร่วมกลุ่มของเครื่องอื่น
+    - ปรับ key ของ `discover_lan_groups()` เป็น `(group, host, port)` เพื่อไม่ให้กลุ่มชื่อเดียวกันจาก 2 เครื่องทับกัน
+  - `app/work_fleet.py` & `app/work_gui.py`:
+    - เปิด `LanGroupServer` อัตโนมัติเมื่อสร้าง/ประกาศกลุ่ม และกู้คืนอัตโนมัติทุกครั้งที่เปิดแอป (`_restore_active_lan_group`)
+    - แก้ `join_group(group, discovered=...)` ให้อัปเดตโปรไฟล์ `pqc-groups/<slug>.json` ชี้ไปที่ Coordinator ปลายทางแม้มีชื่อกลุ่มเดียวกันอยู่แล้วในเครื่อง พร้อมหยุด broadcast ตัวซ้ำและเริ่มส่ง heartbeat ทันที
+    - อัปเดต `fleet_view()` ให้ดึงรายชื่อ Worker สดจาก Coordinator (แสดงครบ `2/2 ออนไลน์` พร้อมรวม CPU/RAM/VRAM/Disk ทั้งสองเครื่อง และแจ้งเตือนชัดเจนหากไฟร์วอลล์บล็อก TCP 9443)
+  - `app/work_ui/work.js`: แสดงสถานะ `TCP พร้อมรับเครื่องลูกข่าย` และ auto-refresh หน้า **Worker List** ทุก 5 วินาทีขณะเปิดหน้านี้อยู่
+  - `app/test_work.py`: เพิ่ม `test_two_machine_lan_tcp_coordinator_and_same_name_group_join` ทดสอบ TCP connect จริง, 2-node heartbeat + fleet รวม 2/2 ออนไลน์, และการเข้าร่วมกลุ่มชื่อซ้ำกัน
+- **วันเวลา:** 2026-12-07 02:47 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work.py app/test_work_update.py app/test_core_runtime.py -v`: **30 passed in 10.31s**
+  - `node --check app/work_ui/work.js`: **OK**
+  - Push ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - อัปเดตโค้ดทั้ง 2 เครื่อง (Windows และ CachyOS) หาก CachyOS เปิด `ufw`/`firewalld` ให้เปิดพอร์ต `9443/tcp` และ `45871/udp` จากนั้นกด `เข้าร่วมกลุ่มนี้` บน Windows จะเห็น `2/2 ออนไลน์` ทั้งสองเครื่องทันที
+
+---
+
 ## 2026-12-07 02:31 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** แก้ URL หน้าซื้อเครดิตทั้งหมดเป็น **`https://campong.co.th/projects/pasadhi/payment`** (แก้ `/project/` → `/projects/` ทุกไฟล์) พร้อมเพิ่มการส่ง **Device ID + Machine Token + เข้ารหัส PQC ทั้ง 2 ฝั่ง (ML-KEM-768 + AES-256-GCM + WebCrypto PQC Fragment Box)**
 - **วิธีแก้ไข:**

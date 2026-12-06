@@ -273,6 +273,7 @@ async function refreshFleet() {
     if (generation !== fleetGeneration) return;
     $('fleet-coordinator').textContent = 'Coordinator · ' + (data.coordinator || 'ยังไม่ได้เชื่อมต่อ') +
       (data.coordinator_url ? ' (' + data.coordinator_url + ')' : '') +
+      (data.tcp_listening ? ' · TCP พร้อมรับเครื่องลูกข่าย' : '') +
       (data.broadcasting ? ' · กำลังประกาศใน LAN' : '');
     const online = data.workers.filter(worker => worker.online);
     const totals = ['cpu_cores', 'ram_gib', 'gpu_vram_gib', 'disk_gib'].map(key =>
@@ -309,6 +310,9 @@ async function refreshFleet() {
   }
 }
 $('refresh-fleet').onclick = refreshFleet;
+setInterval(() => {
+  if (!stopped && token && !$('workers').hidden) void refreshFleet();
+}, 5000);
 
 let discoveredLanGroups = [];
 function renderLanGroups(items = discoveredLanGroups) {

@@ -7,6 +7,7 @@ Peers on the same private LAN subnet discover announced groups via mDNS
 from __future__ import annotations
 
 from hashlib import sha256
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ipaddress
 import json
 import os
@@ -16,6 +17,8 @@ import socket
 import tempfile
 import threading
 import time
+from urllib.parse import parse_qs, urlsplit
+from urllib.request import Request, urlopen
 
 from . import discovery, mdns
 
@@ -389,13 +392,14 @@ def discover_lan_groups(timeout: float = 1.2, udp_port: int = UDP_DISCOVERY_PORT
     def record_entry(entry: dict | None, via: str) -> None:
         if entry is None:
             return
+        key = (entry['id'], entry['host'], int(entry['port']))
         with lock:
-            if entry['id'] in found or len(found) < 64:
+            if key in found or len(found) < 64:
                 merged = dict(entry)
-                existing_via = set(found.get(entry['id'], {}).get('via', []))
+                existing_via = set(found.get(key, {}).get('via', []))
                 existing_via.add(via)
                 merged['via'] = sorted(existing_via)
-                found[entry['id']] = merged
+                found[key] = merged
 
     threads = []
     if use_mdns:
@@ -485,3 +489,374 @@ def discover_lan_groups(timeout: float = 1.2, udp_port: int = UDP_DISCOVERY_PORT
         thread.join(timeout=timeout + 1.0)
 
     return [found[key] for key in sorted(found)]
+
+
+LAN_FLEET_SCHEMA = 'pasadhi.lan.fleet.v1'
+PEER_ONLINE_TTL = 35.0
+PEER_PRUNE_TTL = 180.0
+MAX_LAN_WORKERS = 64
+
+
+def _is_lan_or_loopback(raw_ip: str) -> bool:
+    try:
+        addr = ipaddress.ip_address(str(raw_ip).strip())
+    except ValueError:
+        return False
+    return addr.version == 4 and (addr.is_private or addr.is_loopback) and not addr.is_link_local and not addr.is_multicast
+
+
+def _sanitize_offered(raw: dict) -> dict:
+    if not isinstance(raw, dict):
+        raw = {}
+
+    def num(key, hi):
+        try:
+            v = float(raw.get(key, 0) or 0)
+            return round(max(0.0, min(hi, v)), 2)
+        except (ValueError, TypeError):
+            return 0.0
+
+    return {
+        'cpu_cores': num('cpu_cores', 1024.0),
+        'ram_gib': num('ram_gib', 16384.0),
+        'gpu_vram_gib': num('gpu_vram_gib', 4096.0),
+        'disk_gib': num('disk_gib', 1048576.0),
+    }
+
+
+class _LanHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+    def __init__(self, bind_host: str, port: int, controller: 'LanGroupServer'):
+        self.controller = controller
+        super().__init__((bind_host, port), _LanGroupHandler)
+
+    def get_request(self):
+        conn, addr = super().get_request()
+        conn.settimeout(8)
+        return conn, addr
+
+
+class _LanGroupHandler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def _send_json(self, code: int, payload: dict) -> None:
+        body = json.dumps(payload, ensure_ascii=False).encode('utf-8')
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _guard_lan(self) -> bool:
+        client_ip = self.client_address[0] if self.client_address else ''
+        if not _is_lan_or_loopback(client_ip):
+            self._send_json(403, {'error': 'LAN peers only'})
+            return False
+        return True
+
+    def do_GET(self):
+        if not self._guard_lan():
+            return
+        parsed = urlsplit(self.path)
+        ctrl = self.server.controller
+        if parsed.path == '/v1/lan/health':
+            self._send_json(200, {'ok': True, 'schema': LAN_FLEET_SCHEMA, 'groups': ctrl.hosted_group_ids()})
+            return
+        if parsed.path == '/v1/lan/fleet':
+            qs = parse_qs(parsed.query)
+            group = (qs.get('group') or [''])[0].strip()
+            data = ctrl.fleet_snapshot(group)
+            if data is None:
+                self._send_json(404, {'error': 'Group not hosted on this coordinator'})
+                return
+            self._send_json(200, data)
+            return
+        self._send_json(404, {'error': 'Not found'})
+
+    def do_POST(self):
+        if not self._guard_lan():
+            return
+        parsed = urlsplit(self.path)
+        if parsed.path != '/v1/lan/heartbeat':
+            self._send_json(404, {'error': 'Not found'})
+            return
+        try:
+            length = int(self.headers.get('Content-Length') or '0')
+            if not 0 < length <= 16384:
+                raise ValueError('Invalid body length')
+            payload = json.loads(self.rfile.read(length).decode('utf-8'))
+            if not isinstance(payload, dict):
+                raise ValueError('Expected JSON object')
+            peer_ip = self.client_address[0]
+            result = self.server.controller.record_heartbeat(payload, peer_ip)
+            self._send_json(200, result)
+        except (ValueError, UnicodeError, OSError) as error:
+            self._send_json(400, {'error': str(error)})
+
+
+class LanGroupServer:
+    """Real TCP/HTTP LAN Coordinator listener so peers can connect (telnet/HTTP) and exchange heartbeats."""
+
+    def __init__(self, local_worker_provider=None, bind_host: str = '0.0.0.0'):
+        self._local_worker_provider = local_worker_provider
+        self._bind_host = bind_host
+        self._lock = threading.Lock()
+        self._groups: dict[str, dict] = {}
+        self._peers: dict[str, dict[str, dict]] = {}
+        self._servers: dict[int, tuple[_LanHTTPServer, threading.Thread]] = {}
+        self.last_error: str | None = None
+
+    def hosted_group_ids(self) -> list[str]:
+        with self._lock:
+            return sorted(self._groups.keys())
+
+    def listening_port(self, slug: str) -> int | None:
+        with self._lock:
+            meta = self._groups.get(slug)
+            if not meta:
+                return None
+            port = int(meta['port'])
+            entry = self._servers.get(port)
+            return entry[0].server_port if entry else None
+
+    def register_group(self, record: dict) -> dict:
+        slug = record['id']
+        port = validate_port(int(record['port']))
+        with self._lock:
+            self._groups[slug] = dict(record)
+            self._peers.setdefault(slug, {})
+            existing = self._servers.get(port)
+        listening = existing is not None
+        actual_port = existing[0].server_port if existing else port
+        if not listening:
+            try:
+                srv = _LanHTTPServer(self._bind_host, port, self)
+                actual_port = srv.server_port
+                thread = threading.Thread(target=srv.serve_forever, name=f'pasadhi-lan-{actual_port}', daemon=True)
+                thread.start()
+                with self._lock:
+                    self._servers[port] = (srv, thread)
+                listening = True
+                self.last_error = None
+            except OSError as error:
+                self.last_error = f'ไม่สามารถเปิดพอร์ต TCP {port} ได้ ({error})'
+                listening = False
+        return {'listening': listening, 'port': actual_port, 'error': self.last_error}
+
+    def unregister_group(self, slug: str) -> None:
+        to_close = None
+        with self._lock:
+            meta = self._groups.pop(slug, None)
+            self._peers.pop(slug, None)
+            if meta is not None:
+                port = int(meta['port'])
+                still_used = any(int(item['port']) == port for item in self._groups.values())
+                if not still_used:
+                    to_close = self._servers.pop(port, None)
+        if to_close is not None:
+            srv, thread = to_close
+            try:
+                srv.shutdown()
+                srv.server_close()
+            except OSError:
+                pass
+            thread.join(timeout=1.5)
+
+    def record_heartbeat(self, payload: dict, peer_ip: str) -> dict:
+        group = str(payload.get('group') or '').strip()
+        if not SLUG_RE.fullmatch(group):
+            raise ValueError('Invalid group slug')
+        raw_worker = str(payload.get('worker_id') or '').strip()
+        if not raw_worker or len(raw_worker) > 80:
+            raise ValueError('Invalid worker_id')
+        worker_id = re.sub(r'[^A-Za-z0-9:._ -]+', '', raw_worker)[:80] or f'worker:{peer_ip}'
+        offered = _sanitize_offered(payload.get('offered') or {})
+        now = time.monotonic()
+        with self._lock:
+            if group not in self._groups:
+                raise ValueError('Unknown group on this coordinator')
+            bucket = self._peers.setdefault(group, {})
+            if worker_id not in bucket and len(bucket) >= MAX_LAN_WORKERS:
+                raise ValueError('Group worker limit reached')
+            bucket[worker_id] = {
+                'id': worker_id,
+                'host': peer_ip,
+                'offered': offered,
+                'seen_at': now,
+            }
+            online_count = sum(1 for item in bucket.values() if now - item['seen_at'] <= PEER_ONLINE_TTL)
+        return {'ok': True, 'group': group, 'workers_online': online_count + 1}
+
+    def fleet_snapshot(self, group: str) -> dict | None:
+        now = time.monotonic()
+        with self._lock:
+            meta = self._groups.get(group)
+            if meta is None:
+                return None
+            meta_copy = dict(meta)
+            bucket = self._peers.setdefault(group, {})
+            stale = [k for k, v in bucket.items() if now - v['seen_at'] > PEER_PRUNE_TTL]
+            for k in stale:
+                bucket.pop(k, None)
+            peers_copy = [dict(v) for v in bucket.values()]
+
+        workers = []
+        local_id = host_coordinator_id().replace('coordinator:', 'worker:', 1)
+        if self._local_worker_provider is not None:
+            try:
+                local_res = self._local_worker_provider()
+            except Exception:
+                local_res = {'offered': {'cpu_cores': 0, 'ram_gib': 0, 'gpu_vram_gib': 0, 'disk_gib': 0}}
+            workers.append({
+                'id': f'{local_id} ({meta_copy.get("host", "local")})',
+                'host': meta_copy.get('host', ''),
+                'online': True,
+                'resource': local_res,
+            })
+
+        for peer in sorted(peers_copy, key=lambda item: item['id']):
+            if peer['id'] == local_id:
+                continue
+            online = (now - peer['seen_at']) <= PEER_ONLINE_TTL
+            workers.append({
+                'id': f'{peer["id"]} ({peer["host"]})',
+                'host': peer['host'],
+                'online': online,
+                'resource': {'offered': peer['offered']},
+            })
+
+        return {
+            'schema': LAN_FLEET_SCHEMA,
+            'configured': True,
+            'mode': 'lan-group',
+            'group': group,
+            'label': meta_copy.get('label', group),
+            'coordinator': meta_copy.get('coordinator', f'coordinator:{group}'),
+            'coordinator_url': f'http://{meta_copy.get("host", "")}:{meta_copy.get("port", 9443)}',
+            'fingerprint': meta_copy.get('fingerprint', ''),
+            'pqc': meta_copy.get('pqc', 'TLS1.3-X25519MLKEM768'),
+            'workers': workers,
+            'compute': False,
+        }
+
+    def close(self) -> None:
+        with self._lock:
+            servers = list(self._servers.values())
+            self._servers.clear()
+            self._groups.clear()
+            self._peers.clear()
+        for srv, thread in servers:
+            try:
+                srv.shutdown()
+                srv.server_close()
+            except OSError:
+                pass
+            thread.join(timeout=1.5)
+
+
+def send_lan_heartbeat(host: str, port: int, *, group: str, worker_id: str, offered: dict,
+                       timeout: float = 2.5, allow_loopback: bool = False) -> dict:
+    if allow_loopback:
+        if not _is_lan_or_loopback(host):
+            raise ValueError('อนุญาตเฉพาะ IP เครือข่าย LAN เท่านั้น')
+    else:
+        host = validate_lan_ip(host)
+    port = validate_port(int(port))
+    body = json.dumps({
+        'group': group,
+        'worker_id': worker_id,
+        'offered': _sanitize_offered(offered),
+    }, ensure_ascii=False).encode('utf-8')
+    req = Request(
+        f'http://{host}:{port}/v1/lan/heartbeat',
+        data=body,
+        headers={'Content-Type': 'application/json', 'User-Agent': 'PASADHI-LAN-Worker'},
+        method='POST',
+    )
+    with urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read(65536).decode('utf-8'))
+
+
+def fetch_lan_fleet(host: str, port: int, group: str, *, timeout: float = 2.5, allow_loopback: bool = False) -> dict:
+    if allow_loopback:
+        if not _is_lan_or_loopback(host):
+            raise ValueError('อนุญาตเฉพาะ IP เครือข่าย LAN เท่านั้น')
+    else:
+        host = validate_lan_ip(host)
+    port = validate_port(int(port))
+    if not SLUG_RE.fullmatch(group):
+        raise ValueError('ชื่อกลุ่มไม่ถูกต้อง')
+    req = Request(
+        f'http://{host}:{port}/v1/lan/fleet?group={group}',
+        headers={'User-Agent': 'PASADHI-LAN-Client'},
+        method='GET',
+    )
+    with urlopen(req, timeout=timeout) as resp:
+        data = json.loads(resp.read(262144).decode('utf-8'))
+    if not isinstance(data, dict) or data.get('schema') != LAN_FLEET_SCHEMA:
+        raise ValueError('รูปแบบข้อมูล LAN Coordinator ไม่ถูกต้อง')
+    return data
+
+
+class LanHeartbeatRunner:
+    """Background worker heartbeat sender for a joined remote LAN group."""
+
+    def __init__(self, resource_provider):
+        self._resource_provider = resource_provider
+        self._lock = threading.Lock()
+        self._target: tuple[str, int, str] | None = None
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self.last_error: str | None = None
+
+    def set_target(self, host: str, port: int, group: str) -> None:
+        with self._lock:
+            self._target = (host, int(port), group)
+            if self._thread is None or not self._thread.is_alive():
+                self._stop.clear()
+                self._thread = threading.Thread(target=self._loop, name='pasadhi-lan-hb', daemon=True)
+                self._thread.start()
+        # Send one immediate heartbeat right away so both machines see each other in < 1s.
+        self.beat_once()
+
+    def clear_target(self) -> None:
+        with self._lock:
+            self._target = None
+
+    def beat_once(self) -> bool:
+        with self._lock:
+            target = self._target
+        if target is None:
+            return False
+        host, port, group = target
+        try:
+            res = self._resource_provider()
+            offered = res.get('offered', {}) if isinstance(res, dict) else {}
+            worker_id = host_coordinator_id().replace('coordinator:', 'worker:', 1)
+            send_lan_heartbeat(host, port, group=group, worker_id=worker_id, offered=offered, timeout=2.5)
+            self.last_error = None
+            return True
+        except Exception as error:
+            self.last_error = str(error)
+            return False
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            self._stop.wait(5.0)
+            if self._stop.is_set():
+                break
+            with self._lock:
+                active = self._target is not None
+            if active:
+                self.beat_once()
+
+    def close(self) -> None:
+        self._stop.set()
+        self.clear_target()
+        thread = self._thread
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=1.5)

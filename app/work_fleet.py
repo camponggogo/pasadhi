@@ -50,21 +50,23 @@ def discover(directory, broadcaster=None, scan_lan=True):
 
     lan_found = work_groups.discover_lan_groups() if scan_lan else []
     broadcasting = broadcaster.active_groups() if broadcaster is not None else []
-    broadcasting_ids = {item['id'] for item in broadcasting}
+    broadcasting_keys = {(item['id'], item.get('host', ''), int(item.get('port', 9443))) for item in broadcasting}
     merged = {}
     for item in broadcasting:
         entry = dict(item)
         entry['broadcasting'] = True
         entry['is_local'] = True
-        merged[entry['id']] = entry
+        key = (entry['id'], entry.get('host', ''), int(entry.get('port', 9443)))
+        merged[key] = entry
     for item in lan_found:
         entry = dict(item)
-        entry['broadcasting'] = entry['id'] in broadcasting_ids
-        entry['is_local'] = entry['id'] in broadcasting_ids
-        if entry['id'] in merged:
-            merged[entry['id']]['via'] = sorted(set(merged[entry['id']].get('via', [])) | set(entry.get('via', [])))
+        key = (entry['id'], entry.get('host', ''), int(entry.get('port', 9443)))
+        entry['broadcasting'] = key in broadcasting_keys
+        entry['is_local'] = key in broadcasting_keys
+        if key in merged:
+            merged[key]['via'] = sorted(set(merged[key].get('via', [])) | set(entry.get('via', [])))
         else:
-            merged[entry['id']] = entry
+            merged[key] = entry
     return {
         'groups': local_groups,
         'discovered': [merged[key] for key in sorted(merged)],
