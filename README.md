@@ -1,6 +1,6 @@
 <p align="center"><img src="brand/logo-light-transparent.png" alt="PASADHI brain network logo" width="280"></p>
 
-# PASADHI · ปัสสัทธิ
+# PASADHI
 
 **A virtual distributed machine for old hardware.** PASADHI turns a room of ageing PCs into one addressable
 compute surface — polyglot, hybrid number-system, post-quantum encrypted, and honest about what each generation of CPU can actually do.
@@ -65,12 +65,12 @@ See [docs/HYBRID-NUMBER-SYSTEM-v1.1.md](docs/HYBRID-NUMBER-SYSTEM-v1.1.md) and [
 
 ## PASADHI Work
 
-- **Work และ CLI** รองรับแชตกับโมเดลในเครื่อง ตรวจ diff ก่อนแก้ไฟล์ รับภาพและถอดเสียง และเรียก workflow สร้างสื่อ เดสก์ท็อปมี UI responsive แบบไร้กรอบ พร้อมปรับขนาด เต็มจอ และย่อไปที่ system tray
-- **Share Resource** ปรับ CPU, RAM และสัดส่วน VRAM ที่เสนอแชร์ พร้อมคำนวณน้ำหนักผลกระทบและสัดส่วน Fixed-Point Sexagesimal (`60^4`) แบบ zero-drift
-- **Pasadhi VPS (Offline)** มีแค็ตตาล็อก 20 โมเดล (รวมโมเดลภาษาไทย **OpenThaiGPT, Typhoon, Pathumma, ThaiLLM, THaLLE**) ให้ Install ลง Docker volume แล้ว Activate แชตแบบตัดเครือข่าย (`--network none`) พร้อมตัวเลือกความจำส่วนตัวเข้ารหัส `.psdi` ค้นคืนด้วย Rust Trit POPCNT ใน RAM ล้วน
-- **Worker List & PQC** แสดง Coordinator และทรัพยากรของแต่ละ Worker เชื่อมต่อข้ามเครื่องแบบ opt-in ผ่าน TLS 1.3 `X25519MLKEM768` และ mTLS พร้อม allowlist ตามบทบาท
+- **Work & CLI** support chatting with local models, reviewing diffs before editing files, attaching images and voice dictation, and running media workflows. The desktop app ships a frameless responsive UI with resize, full-screen, and system-tray minimize.
+- **Share Resource** lets you tune offered CPU, RAM, and VRAM caps with live Solution Paper v1.1 impact weights and zero-drift Fixed-Point Sexagesimal (`60^4`) allocation.
+- **Pasadhi VPS (Offline)** provides an allowlisted catalog of 20 models (including Thai LLMs **OpenThaiGPT, Typhoon, Pathumma, ThaiLLM, THaLLE**): install into a local Docker volume and activate network-isolated (`--network none`) chat with opt-in `.psdi` private chat memory recalled via Rust Trit POPCNT in RAM only.
+- **Worker List & PQC** displays Coordinators and per-Worker resources, connecting across machines via opt-in TLS 1.3 `X25519MLKEM768` mutual TLS with role-scoped allowlists.
 
-[คู่มือ PASADHI Desktop](docs/DESKTOP.th.md) · [คู่มือ Worker, Coordinator และ PQC](docs/PQC-TRANSPORT.th.md)
+[PASADHI Desktop Guide (Thai)](docs/DESKTOP.th.md) · [Worker, Coordinator & PQC Guide (Thai)](docs/PQC-TRANSPORT.th.md)
 
 ### PASADHI Work v1.1.0 snapshots
 
@@ -411,20 +411,20 @@ Newest first. Every entry names the number that came out of it; the full evidenc
 | 2026-10-22 23:45 | Landing page re-themed light and redeployed | cream / mint / coral |
 | 2026-10-22 19:37 | Landing page live; vhost installed for pasadhi.tech | HTTP 200 on all pages |
 | 2026-10-22 19:23 | Share valuation switched to measured impact weights | CPU 98 %, GPU 42.2 % |
-| 2026-10-22 18:57 | Group worker economics for one LAN under one group id | break-even ≈60 % or ฿350/machine |
+| 2026-10-22 18:57 | Group worker economics for one LAN under one group id | break-even ≈60 % or THB 350/machine |
 | 2026-10-22 18:51 | Per-resource impact measured across a CPU sweep | +48.1 % per 10 pp CPU |
 | 2026-10-22 18:32 | The app: three roles, five sliders, device token, autostart | 4 OSes, one installer |
 | 2026-10-22 16:06 | Public and orbital network design; light speed as the ceiling | fibre 6.9 % → Mars 0.004 % |
 | 2026-10-22 16:02 | Token economy model with credits and a 10 % reserve | 68.1 % margin, 43.5 % stressed |
 | 2026-10-22 15:48 | Heterogeneous fleet model from 2 GB to 40 GB cards | 9.54 PFLOPS, 143.5 kW |
 | 2026-10-22 15:44 | GPU sharing layer modelled for 1 000 small cards | 1.30 PFLOPS vs 0.16 sharded |
-| 2026-10-22 15:29 | Commercial layer: pricing, unit economics, sales kit | ฿1,838/machine at 70 % |
+| 2026-10-22 15:29 | Commercial layer: pricing, unit economics, sales kit | THB 1,838/machine at 70 % |
 | 2026-10-22 15:25 | **PASADHI begins** — M0 baseline measured on real hardware | 58–74 GFLOP/s f32 |
 | 2026-10-22 11:40 | The base project's white paper compiled to PDF | 20 pages |
 | 2026-10-21 15:01 | Ports extrapolated to 100 | 45 MiB each, no extra req/s |
 | 2026-10-21 14:52 | Multi-port and parallel accept measured | 2 ports 26.5 / 28.8 req/s |
 | 2026-10-21 14:41 | Gateway ceiling found: the event loop itself | raw loop 58.7–71.2 req/s |
-| 2026-10-21 14:28 | Eight complexity classes costed per million calls | ฿1.77–88.66 |
+| 2026-10-21 14:28 | Eight complexity classes costed per million calls | THB 1.77–88.66 |
 | 2026-10-21 14:15 | Growth laws compared with measured factors | both cap at 15.7 req/s |
 | 2026-10-21 14:12 | Best configuration of the base project | 15.0 → 22.3 / 24.8 req/s |
 | 2026-10-21 13:56 | PostgreSQL on the hot path tried and rejected | 4.5 req/s with errors |
@@ -444,4 +444,4 @@ PASADHI is a fork-in-spirit of [SUAY](https://github.com/camponggogo/suay) (MIT)
 discipline — medians, p95, negative results kept in — and replaces the AI-only framing with a general
 matrix-compute plane. The 2026-10-20 → 10-21 entries above are that evidence base. Code is MIT; see `LICENSE`.
 
-Named after *ปัสสัทธิ* — calm, settled, at rest. The machine should be quiet and the numbers should be boring.
+Named after *passaddhi* (Pali) — calm, settled, at rest. The machine should be quiet and the numbers should be boring.

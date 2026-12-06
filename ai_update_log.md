@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-12-06 13:09 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** แปลข้อความภาษาไทยที่เหลือทั้งหมดใน `README.md` เป็นภาษาอังกฤษทั้งไฟล์และ push ขึ้น GitHub `main`
+- **วิธีแก้ไข:**
+  - สแกนอักขระไทย (`[\u0E00-\u0E7F]`) ทั้งไฟล์ `README.md` พบ 10 บรรทัด และปรับเป็นภาษาอังกฤษทั้งหมด: หัวข้อ `# PASADHI`, ส่วน `## PASADHI Work` และลิงก์คู่มือ (`PASADHI Desktop Guide (Thai)`, `Worker, Coordinator & PQC Guide (Thai)`), สัญลักษณ์สกุลเงิน `฿` → `THB ` ในตาราง Timeline, และบรรทัด Provenance (`*passaddhi* (Pali)`)
+  - คงกรอบ `PASADHI QUICK START` และ `PASADHI DOWNLOADS` ครบถ้วน และไม่มีการแก้ไขซอร์สโค้ดหรือ dependencies
+- **วันเวลา:** 2026-12-06 13:09 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - ตรวจซ้ำพบอักขระไทยใน `README.md` = `0` บรรทัด, ผ่าน `python scripts/prepare_website_release.py --check`, และ push ขึ้น `origin/main` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง
+
+---
+
 ## 2026-12-06 13:07 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** อัปเดตหน้า Landing Page ทั้งภาษาอังกฤษ (`web/index.html`) และภาษาไทย (`web/th/index.html`) พร้อมสไตล์ (`web/landing.css`) และปุ่มคัดลอกคำสั่ง (`web/landing-release.js`) ให้สอดคล้องกับ `v1.1.0` ครบทุกส่วนและ push ขึ้น GitHub `main`
 - **วิธีแก้ไข:**
