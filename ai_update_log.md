@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-12-07 19:31 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** Worker List ไม่แสดง UI รายการกลุ่มเมื่อไม่พบ LAN announcement หรือ Coordinator timeout แม้ dropdown ยังมีโปรไฟล์.
+- **วิธีแก้ไข:** เพิ่ม local-only `profile_summaries()` แบบเลือกคืนเฉพาะ metadata ที่จำเป็น และแนบ `profiles` ใน `/api/fleet-groups` (ยังเก็บ `groups` เดิมเพื่อ compatibility). UI รวม saved profiles + discovered endpoints + local broadcasts, แสดง count/empty state ชัดเจน และ deduplicate ตาม ID/host/port เพื่อไม่ซ่อนกลุ่มชื่อเดียวคนละ endpoint. Scan ว่างหรือ TCP failure ไม่ล้าง saved group cards. กลุ่มที่เลือกยังคงชื่อและมีปุ่มลองเชื่อมต่อใหม่; ระบุแยกว่าพบประกาศ / ยังไม่พบประกาศ / ติดต่อ Coordinator ไม่ได้ โดยไม่อ้างว่าออนไลน์จาก announcement อย่างเดียว.
+- **วันเวลา:** 2026-12-07 19:31 (Asia/Bangkok).
+- **ผลของการแก้ไข:** `node --check app/work_ui/work.js` ผ่าน; pytest ชุด Group Inventory/Bot Models/Work/VPS/Update/Core/Icon รวม **76 passed**. ทดสอบ metadata ไม่มี key/token, ไม่ query Coordinator ระหว่างอ่าน inventory, HTTP inventory ยังคืนโปรไฟล์เมื่อ fleet timeout, UI คง cards หลัง empty scan/timeout และกลุ่ม ID ซ้ำต่าง endpoint. ตรวจ browser จริงใน preview แยก: จำลอง saved groups abcd/ccc/wapakpetch, ccc timeout ที่ 192.168.1.47:9443, กดค้นหาแล้ว discovery ว่าง ยังแสดงครบ 3 การ์ดกับปุ่มลองเชื่อมต่อใหม่. ไม่แตะโปรไฟล์จริงหรือเปลี่ยน firewall.
+- **Security/CVE:** review ตามสกิล cve ใช้ KEV snapshot เดิม `known_exploited_vulnerabilities 09-02-2026.csv` (mtime 2 ธันวาคม 2026). ไม่มี dependency/runtime หรือ network exposure ใหม่. CWE-200: ไม่คืน cert/key/token หรือ raw profile; CWE-79: render metadata ด้วย textContent; session/origin guard เดิมยังครอบ API และเส้นทาง join ของ saved/discovered groups ยังใช้ validator เดิม. เป็น review เฉพาะโค้ด ไม่ใช่การยืนยัน patch level ของ runtime ทั้งเครื่อง.
+- **ไฟล์/หลักฐาน:** `app/work_fleet.py`, `app/work_gui.py`, `app/work_ui/{index.html,work.js}`, `app/test_group_inventory.py`.
+- **ค้าง/ต่อไป:** แก้ UI ไม่ให้รายการหายแล้ว; สาเหตุ TCP 9443 timeout บนเครื่องจริงยังไม่ได้ยืนยัน/แก้ในรอบนี้. คงเวอร์ชัน 1.1.4; binary release assets เดิมยังไม่ rebuild. งานค้างอื่นไม่ถูกทับ.
+
+---
+
 ## 2026-12-07 18:55 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เลือก AI Model แยกอิสระต่อ Bot / ติดตั้งโมเดลกลางในหน้า AI Bots และตั้ง default Workspace ใต้ home ของผู้ใช้ทุก OS พร้อมโหลด custom path ที่บันทึกไว้ก่อนเสมอ.
 - **วิธีแก้ไข:** เพิ่ม dropdown ในหน้าสั่งงานและจัดการ Bot, endpoint `/api/bot-model` ที่ผ่าน session/origin guard เดิม และบันทึกเฉพาะ model ของ Bot เป้าหมาย. ค่าโมเดลว่างหมายถึงใช้โมเดลกลางและล้าง override เดิมได้จริง. งาน Bot อิสระและภารกิจทีม verify โมเดลที่เลือกโดยไม่สลับ active model กลาง. เพิ่มคลังเลือก/Install/รีเฟรชโมเดลจาก allowlist เดิมในหน้าเดียวกัน และรายงานสถานะติดตั้งทั้งสองหน้า. Workspace default ใช้ `Path.home()/PASADHI_Workspace`; server profile มีลำดับเหนือ browser session cache, ปิดช่อง path จนโหลดค่าเสร็จ, บันทึกภายใต้ config lock, ปฏิเสธ relative/null/เกินขนาด และไม่ fallback ไป config เมื่อ custom directory หาไม่พบ. เพิ่ม README และคู่มือ Desktop ภาษาไทย.

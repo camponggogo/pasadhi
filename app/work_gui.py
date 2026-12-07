@@ -2448,6 +2448,7 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.respond(200, {
                     'active': state.fleet_group(),
                     'groups': list(work_fleet.profiles(state.config.parent)),
+                    'profiles': work_fleet.profile_summaries(state.config.parent),
                     'broadcasting': state.broadcaster.active_groups(),
                 })
             elif path == '/api/update':

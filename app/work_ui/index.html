@@ -785,7 +785,10 @@
           </form>
           <p id="group-status" class="device-note" role="status"></p>
           <p id="fleet-status" class="device-note" role="status"></p>
-          <div id="lan-groups" class="lan-groups"></div>
+          <section aria-labelledby="fleet-groups-heading">
+              <h2 id="fleet-groups-heading">รายการกลุ่ม · <span id="lan-group-count">กำลังโหลด…</span></h2>
+              <div id="lan-groups" class="lan-groups" aria-live="polite"></div>
+            </section>
           <div id="fleet-workers" class="fleet-workers"></div>
           <form id="fleet-job-form" class="plate form-stack" hidden>
             <h2>คิวงาน Pasadhi VPS</h2>

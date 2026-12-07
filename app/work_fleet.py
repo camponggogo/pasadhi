@@ -28,6 +28,25 @@ def profiles(directory):
     return entries
 
 
+
+def profile_summaries(directory):
+    """List saved groups without contacting coordinators or exposing key material."""
+    result = []
+    for group, path in profiles(directory).items():
+        meta = work_groups.load_group_profile(path)
+        coordinator = meta.get('coordinator')
+        coordinator = coordinator if isinstance(coordinator, dict) else {}
+        port = meta.get('port', 9443)
+        if type(port) is not int or not 1024 <= port <= 65535:
+            port = 9443
+        result.append({'id': group, 'label': str(meta.get('label') or group)[:120],
+                       'host': str(meta.get('host') or '')[:255], 'port': port,
+                       'coordinator': str(coordinator.get('id') or '')[:120],
+                       'mode': str(meta.get('mode') or 'pqc-mtls')[:40],
+                       'local_host': bool(meta.get('local_host')), 'saved': True})
+    return result
+
+
 def _is_lan_group_profile(meta):
     return isinstance(meta, dict) and meta.get('mode') == 'lan-group' and not (
         meta.get('cert') and meta.get('key') and meta.get('ca')
