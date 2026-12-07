@@ -77,9 +77,10 @@ h1 { font-size: clamp(1.4rem, min(4.5vw, 6vh), 3.1rem); line-height: 1.2; letter
 .composer, .plate { min-width: 0; background: #fffffff5; border: 1px solid #ece8f1; border-radius: clamp(13px, 3vmin, 23px); box-shadow: var(--shadow), inset 0 1px #fff; padding: clamp(7px, 1.8vmin, 16px); }
 .composer-top, .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .composer-top { justify-content: space-between; }
-.model-select { display: flex; min-width: 0; align-items: center; gap: 8px; font-size: .8rem; color: var(--muted); }
+.composer-mode-bar { display: flex; align-items: center; gap: 6px; flex: 1 1 220px; min-width: 0; }
+.model-select { display: flex; min-width: 0; align-items: center; gap: 8px; font-size: .8rem; color: var(--muted); flex: 0 1 auto; max-width: 100%; }
 select, input:not([type=checkbox]), .form-stack textarea { width: 100%; border-radius: 11px; padding: 9px 11px; border: 1px solid var(--line); background: #fbfafc; }
-.model-select select { width: auto; min-width: 0; max-width: 100%; text-overflow: ellipsis; background: #f5f0fb; font-weight: 600; }
+.model-select select { width: auto; min-width: 0; max-width: min(100%, 420px); text-overflow: ellipsis; background: #f5f0fb; font-weight: 600; }
 .model-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .model-picker select { flex: 1 1 10rem; width: auto; min-width: 0; }
 .hardware-detail { color: var(--muted); font-size: .73rem; line-height: 1.4; overflow-wrap: anywhere; }

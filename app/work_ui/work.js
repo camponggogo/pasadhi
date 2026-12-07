@@ -17,7 +17,10 @@ const settingIds = ['workspace', 'model', 'whisper-model', 'whisper', 'language'
 const modelPicker = $('model');
 const refreshModelsButton = $('refresh-models');
 const vpsPrefix = '@vps/';
+const chatModelPrefix = 'model:';
+const chatPresetPrefix = 'preset:';
 let vpsCatalog = {models: [], active: null};
+let installedOllamaModels = [];
 for (const id of settingIds) {
   const stored = sessionStorage.getItem('setting-' + id);
   if (stored === null) continue;
@@ -194,39 +197,145 @@ $('apply-update').onclick = handle(() => applyDownloadedUpdate());
 async function refreshModels() {
   if (refreshModelsButton.disabled) return;
   refreshModelsButton.disabled = true;
+  if ($('chat-refresh-models')) $('chat-refresh-models').disabled = true;
   const note = $('model-status');
   note.textContent = 'กำลังค้นหาโมเดลบนเครื่อง…';
   try {
     const {models} = await api('ollama-models');
+    installedOllamaModels = Array.isArray(models) ? models : [];
     const selected = modelPicker.value;
     modelPicker.replaceChildren(new Option('เลือกโมเดล', ''),
-      ...models.map(model => new Option(model, model)));
-    if (selected && !selected.startsWith(vpsPrefix) && !models.includes(selected)) {
+      ...installedOllamaModels.map(model => new Option(model, model)));
+    if (selected && !selected.startsWith(vpsPrefix) && !installedOllamaModels.includes(selected)) {
       modelPicker.add(new Option(selected + ' · ชื่อที่บันทึกไว้', selected));
     }
     addActiveVps();
-    modelPicker.value = selected || (models.length === 1 ? models[0] : '');
-    if (!modelPicker.value && vpsCatalog.active) modelPicker.value = vpsPrefix + vpsCatalog.active;
-    note.textContent = models.length ? '' : 'ยังไม่พบโมเดล Ollama บนเครื่อง เมื่อติดตั้งแล้วให้โหลดรายการใหม่';
+    if (selected && Array.from(modelPicker.options).some(opt => opt.value === selected)) {
+      modelPicker.value = selected;
+    } else if (vpsCatalog.active) {
+      modelPicker.value = vpsPrefix + vpsCatalog.active;
+    } else {
+      const firstInstalledVps = (vpsCatalog.models || []).find(item => item.installed);
+      if (firstInstalledVps) modelPicker.value = vpsPrefix + firstInstalledVps.id;
+      else if (installedOllamaModels.length) modelPicker.value = installedOllamaModels[0];
+      else modelPicker.value = '';
+    }
+    syncChatModeOptions();
+    note.textContent = (installedOllamaModels.length || (vpsCatalog.models || []).some(m => m.installed))
+      ? '' : 'ยังไม่พบโมเดล AI บนเครื่อง ติดตั้งจากรายการด้านล่างหรือ Ollama แล้วโหลดรายการใหม่';
   } catch {
     note.textContent = 'อ่านรายการโมเดลไม่ได้ ลองโหลดรายการใหม่';
   } finally {
     refreshModelsButton.disabled = false;
+    if ($('chat-refresh-models')) $('chat-refresh-models').disabled = false;
   }
 }
 refreshModelsButton.onclick = refreshModels;
+if ($('chat-refresh-models')) {
+  $('chat-refresh-models').onclick = handle(async () => {
+    const vpsData = await api('vps-models');
+    renderCatalog(vpsData);
+    await refreshModels();
+    status('รีเฟรชรายการโมเดล AI ที่ติดตั้งไว้แล้ว');
+  });
+}
 if (token) void refreshModels();
 
 function addActiveVps() {
   for (const option of Array.from(modelPicker.options)) {
     if (option.value.startsWith(vpsPrefix)) option.remove();
   }
-  if (vpsCatalog.active) {
-    const activeEntry = vpsCatalog.models.find(item => item.id === vpsCatalog.active);
-    const title = activeEntry?.label ? `${activeEntry.label} (${vpsCatalog.active})` : vpsCatalog.active;
-    modelPicker.add(new Option(title + ' · Pasadhi VPS', vpsPrefix + vpsCatalog.active));
+  const installedVps = (vpsCatalog.models || []).filter(item => item.installed);
+  for (const entry of installedVps) {
+    const title = entry.label ? `${entry.label} (${entry.id})` : entry.id;
+    const tag = vpsCatalog.active === entry.id ? ' · PASADHI (Active)' : ' · PASADHI';
+    modelPicker.add(new Option(title + tag, vpsPrefix + entry.id));
   }
 }
+
+function syncChatModeOptions(preserveMediaPreset = true) {
+  const select = $('preset');
+  if (!select) return;
+  const previous = select.value;
+  const wasMediaPreset = preserveMediaPreset && previous.startsWith(chatPresetPrefix);
+  const installedVps = (vpsCatalog.models || []).filter(item => item.installed);
+  const savedModel = modelPicker.value.trim();
+
+  select.replaceChildren();
+  const chatGroup = document.createElement('optgroup');
+  chatGroup.label = 'แชต · AI Model ที่ติดตั้งแล้ว';
+
+  const addedValues = new Set();
+  for (const entry of installedVps) {
+    const val = chatModelPrefix + vpsPrefix + entry.id;
+    const title = entry.label || entry.id;
+    const badge = vpsCatalog.active === entry.id ? 'PASADHI · Active' : 'PASADHI';
+    chatGroup.appendChild(new Option(`แชต · ${title} (${badge})`, val));
+    addedValues.add(val);
+  }
+  for (const model of installedOllamaModels) {
+    const val = chatModelPrefix + model;
+    if (addedValues.has(val)) continue;
+    chatGroup.appendChild(new Option(`แชต · ${model} (Ollama)`, val));
+    addedValues.add(val);
+  }
+  if (savedModel && !addedValues.has(chatModelPrefix + savedModel)) {
+    const cleanName = savedModel.startsWith(vpsPrefix) ? savedModel.slice(vpsPrefix.length) : savedModel;
+    chatGroup.appendChild(new Option(`แชต · ${cleanName}`, chatModelPrefix + savedModel));
+    addedValues.add(chatModelPrefix + savedModel);
+  }
+  if (!chatGroup.childElementCount) {
+    chatGroup.appendChild(new Option('แชต · Ollama (ยังไม่มีโมเดล — ติดตั้งในตั้งค่า)', ''));
+  }
+  select.appendChild(chatGroup);
+
+  const presetNames = Object.keys(presets || {});
+  if (presetNames.length) {
+    const mediaGroup = document.createElement('optgroup');
+    mediaGroup.label = 'สร้างภาพและวิดีโอ';
+    for (const preset of presetNames) {
+      mediaGroup.appendChild(new Option(preset, chatPresetPrefix + preset));
+    }
+    select.appendChild(mediaGroup);
+  }
+
+  if (wasMediaPreset && Array.from(select.options).some(opt => opt.value === previous)) {
+    select.value = previous;
+  } else if (savedModel && Array.from(select.options).some(opt => opt.value === chatModelPrefix + savedModel)) {
+    select.value = chatModelPrefix + savedModel;
+  } else if (vpsCatalog.active && Array.from(select.options).some(opt => opt.value === chatModelPrefix + vpsPrefix + vpsCatalog.active)) {
+    select.value = chatModelPrefix + vpsPrefix + vpsCatalog.active;
+    modelPicker.value = vpsPrefix + vpsCatalog.active;
+  } else if (installedVps.length) {
+    select.value = chatModelPrefix + vpsPrefix + installedVps[0].id;
+    modelPicker.value = vpsPrefix + installedVps[0].id;
+  } else if (installedOllamaModels.length) {
+    select.value = chatModelPrefix + installedOllamaModels[0];
+    modelPicker.value = installedOllamaModels[0];
+  } else {
+    select.value = '';
+  }
+}
+
+$('preset').onchange = () => {
+  const val = $('preset').value;
+  if (val.startsWith(chatModelPrefix)) {
+    const chosen = val.slice(chatModelPrefix.length);
+    if (!Array.from(modelPicker.options).some(opt => opt.value === chosen)) {
+      modelPicker.add(new Option(chosen, chosen));
+    }
+    modelPicker.value = chosen;
+    sessionStorage.setItem('setting-model', chosen);
+    const label = $('preset').selectedOptions[0]?.textContent || chosen;
+    status('พร้อมใช้งาน · ' + label);
+  } else if (val.startsWith(chatPresetPrefix)) {
+    status('โหมดสร้างสื่อ · ' + val.slice(chatPresetPrefix.length));
+  }
+};
+modelPicker.onchange = () => {
+  if (modelPicker.value) sessionStorage.setItem('setting-model', modelPicker.value);
+  syncChatModeOptions(false);
+};
 
 function renderCatalog(data, selectActive = false) {
   vpsCatalog = data;
@@ -237,12 +346,19 @@ function renderCatalog(data, selectActive = false) {
       : rt.mode === 'native-ollama'
         ? 'โหมด Native Ollama บนเครื่อง (พร้อมใช้งานทันที · ไม่ต้องเปิด Docker)'
         : 'ยังไม่เปิด Docker — กด Install โมเดลเพื่อดาวน์โหลด Native Ollama Runtime อัตโนมัติ (ไม่ต้องใช้ Docker/Admin)';
-    $('vps-runtime-info').textContent = modeLabel + ' · กด Install เพื่อติดตั้งโมเดล แล้วกด Activate เพื่อใช้ในแชต';
+    $('vps-runtime-info').textContent = modeLabel + ' · กด Install เพื่อติดตั้งโมเดล แล้วเลือกใช้ได้ทันทีจากหน้าแชต';
   }
   const previous = modelPicker.value;
   addActiveVps();
-  modelPicker.value = data.active && (selectActive || !previous || previous.startsWith(vpsPrefix))
-    ? vpsPrefix + data.active : previous;
+  const firstInstalled = (data.models || []).find(item => item.installed);
+  if (data.active && (selectActive || !previous || previous.startsWith(vpsPrefix))) {
+    modelPicker.value = vpsPrefix + data.active;
+  } else if (previous && Array.from(modelPicker.options).some(opt => opt.value === previous)) {
+    modelPicker.value = previous;
+  } else if (firstInstalled) {
+    modelPicker.value = vpsPrefix + firstInstalled.id;
+  }
+  syncChatModeOptions();
   $('vps-models').replaceChildren(...data.models.map(model => {
     const row = document.createElement('div');
     row.className = 'vps-model';
@@ -879,16 +995,26 @@ $('chat-form').onsubmit = handle(async event => {
   event.preventDefault();
   const prompt = $('prompt').value.trim();
   if (!prompt) return;
-  const preset = $('preset').value;
-  if (preset) {
-    await start({kind: 'generate', prompt, preset}, 'chat-log');
+  const modeValue = $('preset').value;
+  if (modeValue.startsWith(chatPresetPrefix)) {
+    await start({kind: 'generate', prompt, preset: modeValue.slice(chatPresetPrefix.length)}, 'chat-log');
   } else {
-    const workspace = $('workspace').value.trim(), selected = modelPicker.value.trim();
+    const workspace = $('workspace').value.trim();
+    const selected = modeValue.startsWith(chatModelPrefix)
+      ? modeValue.slice(chatModelPrefix.length).trim()
+      : modelPicker.value.trim();
+    if (selected && modelPicker.value !== selected) {
+      if (!Array.from(modelPicker.options).some(opt => opt.value === selected)) {
+        modelPicker.add(new Option(selected, selected));
+      }
+      modelPicker.value = selected;
+      sessionStorage.setItem('setting-model', selected);
+    }
     const vps = selected.startsWith(vpsPrefix);
     const model = vps ? selected.slice(vpsPrefix.length) : selected;
     if (!workspace || !model) {
       view('settings');
-      status('ระบุ Workspace และชื่อโมเดล Ollama ก่อนส่งข้อความ');
+      status(!model ? 'ติดตั้งหรือเลือกโมเดล AI ก่อนเริ่มแชต' : 'ระบุพาธโฟลเดอร์ Workspace ก่อนส่งข้อความ');
       $(workspace ? 'model' : 'workspace').focus();
       return;
     }
@@ -1275,11 +1401,15 @@ async function poll() {
         status('พร้อมใช้งาน');
       }
       if (kind === 'vps-models') {
-        const activated = currentTask?.kind === 'vps-activate';
+        const activated = currentTask?.kind === 'vps-activate' || currentTask?.kind === 'chat';
         renderCatalog(value, activated);
         if (activated) sessionStorage.setItem('setting-model', modelPicker.value);
-        $('vps-model-status').textContent = activated ? 'เลือกโมเดล VPS สำหรับแชตแล้ว' : 'ติดตั้งเสร็จแล้ว กด Activate เพื่อใช้';
-        status('พร้อมใช้งาน');
+        if (currentTask?.kind !== 'chat') {
+          $('vps-model-status').textContent = activated
+            ? 'เลือกโมเดลสำหรับแชตแล้ว'
+            : 'ติดตั้งเสร็จแล้ว เลือกใช้งานได้ทันทีจากช่อง "โหมด" ในหน้าแชต';
+          status('พร้อมใช้งาน');
+        }
       }
       if (kind === 'answer') {
         bubble(target, 'PASADHI', value || 'โมเดลไม่ได้ส่งข้อความกลับมา');
@@ -1399,10 +1529,10 @@ if (token) {
     setShare(data.share);
     applyCreditsState(data.credits);
     for (const preset of Object.keys(presets)) {
-      $('preset').add(new Option(preset, preset));
       $('media-preset').add(new Option(preset, preset));
     }
     $('media-preset').add(new Option('Workflow ของฉัน', 'custom'));
+    syncChatModeOptions();
     poll();
   }).catch(error => status(error.message));
 } else status('เปิดหน้านี้จากตัวเรียก PASADHI Work เพื่อเริ่ม session');

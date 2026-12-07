@@ -4,6 +4,25 @@
 
 ---
 
+## 2026-12-07 09:40 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** อัปเกรดช่อง **โหมด** บนหน้า **แชต** ให้สามารถเลือก **AI Model ที่ติดตั้งไว้ทั้งหมด** (ทั้งโมเดลที่ติดตั้งบน PASADHI และโมเดล Ollama บนเครื่อง) ได้ทันทีโดยไม่ต้องเข้าไปสลับหรือกด Activate ในหน้าตั้งค่า
+- **วิธีแก้ไข:**
+  - `app/work_ui/index.html`, `app/work_ui/work.css`: เพิ่มปุ่มรีเฟรชรายการโมเดล (`#chat-refresh-models`, `↻`) ข้างตัวเลือก **โหมด** (`#preset`) ในแถบ composer พร้อมจัด layout รองรับชื่อโมเดลที่ยาวได้สวยงาม
+  - `app/work_ui/work.js`:
+    - อัปเกรด `syncChatModeOptions()` จัดกลุ่ม `<optgroup>` ใน `#preset` เป็น **แชต · AI Model ที่ติดตั้งแล้ว** (แสดงครบทุกโมเดล PASADHI ที่ติดตั้งไว้ + ทุกโมเดล Ollama ในเครื่อง) และ **สร้างภาพและวิดีโอ**
+    - อัปเกรด `addActiveVps()` ให้แสดงโมเดล PASADHI ที่ติดตั้งแล้วทั้งหมด (ไม่ใช่เฉพาะตัวที่ Active ตัวเดียว) และซิงก์ค่าสองทางระหว่าง `#preset` ในหน้าแชตกับ `#model` ในหน้าตั้งค่าทันที
+  - `app/work_gui.py`: อัปเกรด `Workspace.execute()` สำหรับ `kind == 'chat'` (`runtime == 'vps'`) ให้สามารถแชตกับ **โมเดลใดก็ได้ที่ติดตั้งไว้แล้ว** โดยตรวจ `verify_local` และ auto-activate ให้อัตโนมัติในรอบเดียวกัน (และยังคงบล็อกโมเดลที่ยังไม่ได้ติดตั้งเพื่อความปลอดภัย)
+  - `app/test_work.py`: เพิ่ม unit test `test_chat_auto_activates_any_installed_vps_model` ทดสอบการแชตทันทีด้วยโมเดลไทย `scb10x/typhoon2.1-gemma3-4b:latest` ที่ติดตั้งไว้แต่ยังไม่ได้กด Activate
+- **วันเวลา:** 2026-12-07 09:40 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work_vps.py app/test_work.py app/test_work_update.py app/test_core_runtime.py -v`: **42 passed in 19.79s**
+  - `node --check app/work_ui/work.js`: **OK**
+  - Push `main` และอัปเดต tag `v1.1.3` ขึ้น GitHub เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง (เปิดหน้าแชตแล้วคลิกช่อง **โหมด** เลือกสลับโมเดล AI ที่ติดตั้งไว้ทั้งหมดได้ทันที)
+
+---
+
 ## 2026-12-07 03:44 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เติมเต็ม **ไอคอนแอป PASADHI ครบทุกแพลตฟอร์มและ OS** เพิ่ม **Android Adaptive Launcher Icon (APK + Termux)**, **PWA Web App Manifest (`/manifest.webmanifest`)**, **macOS Retina 512px `.icns`** และ **Linux `.desktop` Auto-Sync**
 - **วิธีแก้ไข:**

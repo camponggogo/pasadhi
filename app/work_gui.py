@@ -816,9 +816,15 @@ class Workspace:
                     return work_agent.chat(data['prompt'], data['model'], Path(data['workspace']).expanduser(),
                                            self.approve, (path,) if path else (), history, status=status, private_context=recalled, **runtime)
                 if data.get('runtime') == 'vps':
-                    if work_vps.published_model(data['model']) != self.vps_models()['active']:
-                        raise ValueError('เปิดใช้งานโมเดล VPS นี้ก่อนเริ่มแชต')
+                    tag = work_vps.published_model(data['model'])
+                    vps_state = self.vps_models()
+                    if not any(row['id'] == tag and row['installed'] for row in vps_state['models']):
+                        raise ValueError('ติดตั้งโมเดลนี้ในหน้าตั้งค่าก่อนเริ่มแชต')
                     with work_vps.runtime(self.config.parent, status) as request:
+                        if vps_state['active'] != tag:
+                            work_vps.verify_local(request, tag)
+                            self.save_vps_model(tag, activate=True)
+                            self.emit('vps-models', self.vps_models())
                         if memory:
                             result = chat(request=lambda *args, **kwargs: request(
                                 *args, **kwargs, memory_only=True))

@@ -196,8 +196,13 @@
           </div>
           <div id="chat-log" class="transcript" aria-live="polite"></div>
           <form id="chat-form" class="composer">
-            <div class="composer-top"><label class="model-select">โหมด <select id="preset"><option value="">แชต · Ollama</option></select></label>
-              <button type="button" class="quiet" id="clear-chat">ล้างแชต</button></div>
+            <div class="composer-top">
+              <div class="composer-mode-bar">
+                <label class="model-select">โหมด <select id="preset"><option value="">แชต · AI Model บนเครื่อง</option></select></label>
+                <button type="button" class="quiet" id="chat-refresh-models" title="รีเฟรชรายการโมเดล AI ที่ติดตั้งไว้" aria-label="รีเฟรชรายการโมเดล AI">↻</button>
+              </div>
+              <button type="button" class="quiet" id="clear-chat">ล้างแชต</button>
+            </div>
             <label for="prompt" class="sr-only">ข้อความ</label>
             <textarea id="prompt" placeholder="พิมพ์ข้อความถึง PASADHI…" rows="3" maxlength="24000" required></textarea>
             <div class="actions">

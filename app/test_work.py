@@ -678,3 +678,56 @@ def test_app_icon_assets_and_favicon_ready():
     assert (root / 'android' / 'app' / 'src' / 'main' / 'res' / 'mipmap-anydpi-v26' / 'ic_launcher_round.xml').is_file()
     assert work_window.WINDOWS_APP_USER_MODEL_ID == 'th.co.campong.pasadhi.work'
     assert work_window.LINUX_APP_ID == 'pasadhi-work'
+
+
+def test_chat_auto_activates_any_installed_vps_model(tmp_path, monkeypatch):
+    from contextlib import contextmanager
+    from pasadhi.app import identity, work_agent, work_groups, work_gui, work_vps
+
+    monkeypatch.setattr(identity, 'config_dir', lambda: tmp_path)
+    ws = work_gui.Workspace(tmp_path / 'storage')
+    ws.broadcaster = work_groups.GroupBroadcaster(enable_mdns=False, enable_udp=False)
+    verified = []
+
+    @contextmanager
+    def fake_runtime(_cfg, _status=None):
+        yield lambda *a, **kw: b'{}'
+
+    monkeypatch.setattr(work_vps, 'runtime', fake_runtime)
+    monkeypatch.setattr(work_vps, 'verify_local', lambda req, tag: verified.append(tag))
+    monkeypatch.setattr(work_agent, 'chat', lambda prompt, model, *a, **kw: f'reply:{model}:{prompt}')
+
+    try:
+        # Install a Thai catalog model without explicitly activating it first.
+        tag = 'scb10x/typhoon2.1-gemma3-4b:latest'
+        ws.save_vps_model(tag, activate=False)
+        assert ws.vps_models()['active'] is None
+
+        # Chatting directly with that installed model from Chat mode selector auto-activates and replies.
+        ws.execute({
+            'kind': 'chat',
+            'prompt': 'สวัสดี',
+            'workspace': str(tmp_path),
+            'model': tag,
+            'runtime': 'vps',
+            'history': [],
+        })
+        events = list(ws.events)
+        ws.events.clear()
+        assert verified == [tag]
+        assert ws.vps_models()['active'] == tag
+        assert any(ev['kind'] == 'answer' and ev['value'] == f'reply:{tag}:สวัสดี' for ev in events)
+
+        # Uninstalled catalog model is still rejected.
+        ws.execute({
+            'kind': 'chat',
+            'prompt': 'test',
+            'workspace': str(tmp_path),
+            'model': 'llama3.2:3b',
+            'runtime': 'vps',
+            'history': [],
+        })
+        events2 = list(ws.events)
+        assert any(ev['kind'] == 'error' and 'ติดตั้งโมเดล' in ev['value'] for ev in events2)
+    finally:
+        ws.close()
