@@ -82,6 +82,18 @@ def payment_url(plan='', *, device_id='', machine_token='', pqc_fp='', pqc_fragm
     return url
 
 
+ALLOWED_THEMES = ('light', 'pearl', 'vibrant', 'dark', 'grayscale', 'bw', 'blind')
+THEME_LABELS = {
+    'light': 'สว่าง (Light)',
+    'pearl': 'ขาวมุก (Pearl White)',
+    'vibrant': 'สีสดใส (Vibrant)',
+    'dark': 'โหมดมืด (Dark Mode)',
+    'grayscale': 'โทนเทา (Gray Scale)',
+    'bw': 'ขาว-ดำ คอนทราสต์สูง (Black & White)',
+    'blind': 'โหมดคนตาบอด (Blind / Screen Reader + Voice)',
+}
+
+
 class Workspace:
     def __init__(self, storage):
         self.storage = storage
@@ -259,6 +271,58 @@ class Workspace:
         else:
             raise ValueError('แนบไฟล์ PDF/ภาพ หรือระบุพาธไฟล์ใน Workspace ก่อนแปลงเป็น Markdown')
         return work_ocr.document_to_markdown(src)
+
+    def ui_preferences(self):
+        config, _ = self.read_settings()
+        raw = config.get('ui_preferences')
+        if not isinstance(raw, dict):
+            raw = {}
+        theme = str(raw.get('theme') or 'light').strip().lower()
+        if theme not in ALLOWED_THEMES:
+            theme = 'light'
+        try:
+            speech_rate = float(raw.get('speech_rate', 1.0))
+        except (TypeError, ValueError):
+            speech_rate = 1.0
+        speech_rate = round(max(0.5, min(2.0, speech_rate)), 2)
+        tts_enabled = raw.get('tts_enabled') is True or (theme == 'blind' and raw.get('tts_enabled') is not False)
+        focus_announce = raw.get('focus_announce') is True or (theme == 'blind' and raw.get('focus_announce') is not False)
+        return {
+            'theme': theme,
+            'tts_enabled': tts_enabled,
+            'focus_announce': focus_announce,
+            'speech_rate': speech_rate,
+            'themes': [{'id': code, 'label': THEME_LABELS[code]} for code in ALLOWED_THEMES],
+        }
+
+    def save_ui_preferences(self, payload):
+        current = self.ui_preferences()
+        theme = str(payload.get('theme', current['theme']) or 'light').strip().lower()
+        if theme not in ALLOWED_THEMES:
+            raise ValueError(f'ไม่รองรับธีม: {theme}')
+        if 'tts_enabled' in payload:
+            tts_enabled = payload['tts_enabled'] is True
+        else:
+            tts_enabled = True if theme == 'blind' else current['tts_enabled']
+        if 'focus_announce' in payload:
+            focus_announce = payload['focus_announce'] is True
+        else:
+            focus_announce = True if theme == 'blind' else current['focus_announce']
+        try:
+            speech_rate = float(payload.get('speech_rate', current['speech_rate']))
+        except (TypeError, ValueError) as exc:
+            raise ValueError('ความเร็วเสียงอ่านต้องเป็นตัวเลขระหว่าง 0.5 ถึง 2.0') from exc
+        speech_rate = round(max(0.5, min(2.0, speech_rate)), 2)
+        with self.config_lock:
+            config, _ = self.read_settings()
+            config['ui_preferences'] = {
+                'theme': theme,
+                'tts_enabled': tts_enabled,
+                'focus_announce': focus_announce,
+                'speech_rate': speech_rate,
+            }
+            self.write_config(config)
+        return self.ui_preferences()
 
     def browser_permissions(self):
         config, _ = self.read_settings()
@@ -1373,7 +1437,10 @@ class WorkRequest(BaseHTTPRequestHandler):
                                    'presets': work_presets.EXTENSIONS, 'credits': state.credits_status(),
                                    'workspace_permissions': state.workspace_permissions(),
                                    'browser_permissions': state.browser_permissions(),
+                                   'ui_preferences': state.ui_preferences(),
                                    'skills': state.skills_view()['skills']})
+            elif path == '/api/ui-preferences':
+                self.respond(200, state.ui_preferences())
             elif path == '/api/skills':
                 self.respond(200, state.skills_view())
             elif path == '/api/browser-permissions':
@@ -1452,6 +1519,8 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.respond(200, {'file': file.name})
             elif self.path == '/api/settings':
                 self.respond(200, state.save_settings(payload))
+            elif self.path == '/api/ui-preferences':
+                self.respond(200, state.save_ui_preferences(payload))
             elif self.path == '/api/workspace-permissions':
                 self.respond(200, state.save_workspace_permissions(payload))
             elif self.path == '/api/skills':

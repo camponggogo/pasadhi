@@ -4,6 +4,25 @@
 
 ---
 
+## 2026-12-07 11:26 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เพิ่มระบบ **Theme & Accessibility ครบทั้ง 7 โหมด** (`สว่าง`, `ขาวมุก`, `สีสดใส`, `Dark Mode`, `Gray Scale`, `ขาว-ดำ คอนทราสต์สูง 21:1 สำหรับผู้มีความผิดปกติทางการมองเห็น` และ `โหมดคนตาบอดพร้อมเสียงอ่านอัตโนมัติ + Screen Reader + คีย์ลัด`) ในรุ่น `v1.1.4` พร้อมจับภาพหน้าจอใหม่, อัปเดต `README.md` + หน้าเว็บ (EN/TH) และรัน `/full-push-github`
+- **วิธีแก้ไข:**
+  - `app/work_gui.py`: เพิ่ม `ALLOWED_THEMES = ('light', 'pearl', 'vibrant', 'dark', 'grayscale', 'bw', 'blind')`, `ui_preferences()`, `save_ui_preferences()` (allowlist theme + clamp `speech_rate` `0.5..2.0` + auto-enable `tts_enabled` & `focus_announce` ใน `blind` mode) และ API `GET/POST /api/ui-preferences` พร้อมส่งคืนใน `GET /api/settings`
+  - `app/work_ui/index.html`: เพิ่ม Skip Link (`ข้ามไปยังเนื้อหาหลัก`), `#a11y-announcer` (`aria-live="assertive"`), ตัวสลับธีมด่วน 7 โหมดบนแถบหัวข้อ (`#theme-quick`), แถบควบคุมโหมดคนตาบอด (`#blind-bar`: อ่านออกเสียง / หยุดเสียง / พูดสั่งงาน / คีย์ลัด), และการ์ด `ธีมสีและการเข้าถึง (Theme & Accessibility · 7 โหมด)` ในหน้าตั้งค่าพร้อมปรับความเร็วเสียงอ่านและทดสอบเสียง
+  - `app/work_ui/work.css`: เพิ่ม CSS variables และชุดสีครบทั้ง 7 โหมด (`light`, `pearl`, `vibrant`, `dark`, `grayscale`, `bw` คอนทราสต์ 21:1 ปราศจากเงา/กราเดียนต์รบกวน และ `blind` ขยายขนาดปุ่ม/ตัวอักษร + focus ring สีเหลือง `#ffeb3b` เด่นชัด)
+  - `app/work_ui/work.js`: เพิ่ม `applyUiPreferences()`, `saveUiPreferences()`, `speakText()` (Web Speech TTS รองรับไทย/อังกฤษอัตโนมัติ), `announceA11y()`, อ่านคำตอบ AI และการสลับหน้าอัตโนมัติ, focus-announce สำหรับการกด `Tab`, และคีย์ลัดครบทั้งแอป (`Alt+1..0`, `Alt+C`, `Alt+M`, `Alt+R`, `Alt+S`, `Alt+H`)
+  - `app/test_work.py`: เพิ่ม `test_seven_themes_and_blind_accessibility_preferences` ทดสอบครบทั้ง 7 ธีม, การบันทึกถาวร, การเปิด TTS อัตโนมัติในโหมดคนตาบอด และการปฏิเสธค่า theme ที่ไม่อยู่ใน allowlist
+  - จับภาพหน้าต่างจริง `web/assets/pasadhi-work-v1.1.4-windows.png` (`1024 × 780`) ใหม่พร้อมตัวเลือกธีมบนแถบหัวข้อ และอัปเดต `README.md`, `web/index.html`, `web/th/index.html`
+- **วันเวลา:** 2026-12-07 11:26 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - **CVE / CISA KEV Audit:** สแกนด้วย `scan_kev.py` เทียบ `D:\Projects\#CVE\known_exploited_vulnerabilities 09-02-2026.csv` (1,810 records) → **0 matches**; ตรวจ allowlist theme ป้องกัน XSS/Injection ผ่านครบ
+  - **Tests & Checks:** `pytest` ผ่าน **54/54** (`22.35s`), `node --check app/work_ui/work.js` & `web/landing-release.js` **OK**, `README.md` **0 Thai chars**, ภาพหน้าจอจริง `1024 × 780` ตรวจยืนยันแล้ว
+  - Commit บน `main`, push ขึ้น `origin/main` และอัปเดต tag `v1.1.4` กระตุ้น GitHub Actions All-OS Release Build
+- **ค้าง/ต่อไป:**
+  - รอ GitHub Actions Release Build ล่าสุดของ tag `v1.1.4` สร้างและอัปเดตไบนารีทุกแพลตฟอร์มขึ้นหน้า Release (~7 นาที)
+
+---
+
 ## 2026-12-07 11:20 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เพิ่ม **Real-Time Hardware Resource Adjustment + Non-Disruptive Drive Management** (ย่อ/ขยาย/ยกเลิก/ล้างไดรฟ์โดยย้ายข้อมูลไปเครื่องอื่นในกลุ่มก่อน ขอขยายดิสก์เพื่อนในกลุ่มได้ และยืนยันข้อมูลสูญหายถาวร) พร้อม **อัปเดตภาพหน้าจอจริง `v1.1.4` (1024×780)**, **`README.md`**, **หน้าเว็บ Landing Page (EN/TH)**, ทดสอบ **Cross-OS Build** และรัน **`/full-push-github`**
 - **วิธีแก้ไข:**

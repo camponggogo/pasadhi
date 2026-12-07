@@ -43,7 +43,10 @@ async function api(path, payload) {
   return path.startsWith('file/') ? response.blob() : response.json();
 }
 
-function status(text) { $('status').textContent = text; }
+function status(text) {
+  $('status').textContent = text;
+  if (typeof announceA11y === 'function') announceA11y(text, false);
+}
 function handle(callback) {
   return async event => {
     try { await callback(event); } catch (error) { status(error.message); }
@@ -682,6 +685,9 @@ function view(name) {
     else button.removeAttribute('aria-current');
   }
   $('location').textContent = names[name];
+  if (typeof announceA11y === 'function') {
+    announceA11y('เปิดหน้า ' + (names[name] || name), uiPrefs.theme === 'blind' || uiPrefs.tts_enabled);
+  }
   if (name === 'dashboard') {
     void refreshDashboard();
   }
@@ -1725,9 +1731,11 @@ async function poll() {
         }
       }
       if (kind === 'answer') {
-        bubble(target, 'PASADHI', value || 'โมเดลไม่ได้ส่งข้อความกลับมา');
+        const answerText = value || 'โมเดลไม่ได้ส่งข้อความกลับมา';
+        bubble(target, 'PASADHI', answerText);
         if (currentTask?.kind === 'chat' && !currentTask.vision) conversation.push(
           {role: 'user', content: currentTask.prompt}, {role: 'assistant', content: value});
+        if (typeof onAiAnswerForA11y === 'function') onAiAnswerForA11y(answerText);
         status('พร้อมใช้งาน');
       }
       if (kind === 'output') { await showOutput(target, value); status('พร้อมใช้งาน'); }
@@ -1845,6 +1853,7 @@ if (token) {
       $('workspace-granted').checked = data.workspace_permissions.granted !== false;
     }
     if (data.browser_permissions) applyBrowserPermissions(data.browser_permissions);
+    if (data.ui_preferences) applyUiPreferences(data.ui_preferences, {announce: false});
     if (Array.isArray(data.skills)) renderSkills(data.skills);
     for (const preset of Object.keys(presets)) {
       $('media-preset').add(new Option(preset, preset));
@@ -3004,3 +3013,238 @@ if ($('constitution-form')) {
     status('เพิ่มมาตราธรรมนูญ AI ใหม่แล้ว');
   });
 }
+
+// === 7 Themes + Visual Impairment & Blind Accessibility Engine (v1.1.4) ===
+const THEME_META = {
+  light: {label: 'สว่าง (Light)', color: '#5a389e'},
+  pearl: {label: 'ขาวมุก (Pearl White)', color: '#6b5891'},
+  vibrant: {label: 'สีสดใส (Vibrant)', color: '#7c3aed'},
+  dark: {label: 'Dark Mode (โหมดมืด)', color: '#0d0f1a'},
+  grayscale: {label: 'Gray Scale (โทนเทา)', color: '#262626'},
+  bw: {label: 'ขาว-ดำ คอนทราสต์สูง (Black & White)', color: '#000000'},
+  blind: {label: 'โหมดคนตาบอด (Blind / Voice & Screen Reader)', color: '#000000'},
+};
+const VIEW_ORDER = ['dashboard', 'chat', 'agents', 'media', 'browser', 'rag', 'workers', 'credits', 'updates', 'settings'];
+let uiPrefs = {
+  theme: 'light',
+  tts_enabled: false,
+  focus_announce: false,
+  speech_rate: 1.0,
+};
+let lastAiSpokenText = '';
+let lastFocusSpokenAt = 0;
+
+function stopSpeech() {
+  try {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  } catch { /* ignore unsupported TTS */ }
+}
+
+function speakText(text, {interrupt = true} = {}) {
+  const clean = String(text || '').replace(/[`*_#>]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!clean || !('speechSynthesis' in window)) return false;
+  try {
+    if (interrupt) window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(clean.slice(0, 1800));
+    utter.lang = /[\u0e00-\u0e7f]/.test(clean) ? 'th-TH' : 'en-US';
+    utter.rate = Math.max(0.5, Math.min(2.0, Number(uiPrefs.speech_rate) || 1.0));
+    window.speechSynthesis.speak(utter);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function announceA11y(text, shouldSpeak = false) {
+  const clean = String(text || '').trim();
+  if (!clean) return;
+  const live = $('a11y-announcer');
+  if (live) {
+    live.textContent = '';
+    requestAnimationFrame(() => { live.textContent = clean; });
+  }
+  if (shouldSpeak || uiPrefs.theme === 'blind' || uiPrefs.tts_enabled) {
+    speakText(clean, {interrupt: true});
+  }
+}
+
+function onAiAnswerForA11y(answerText) {
+  lastAiSpokenText = String(answerText || '').trim();
+  if (uiPrefs.theme === 'blind' || uiPrefs.tts_enabled) {
+    announceA11y('คำตอบจาก PASADHI: ' + lastAiSpokenText, true);
+  }
+}
+
+function describeCurrentScreen() {
+  const activeNav = document.querySelector('.nav.current');
+  const activeName = activeNav ? activeNav.textContent.trim() : ($('location')?.textContent || 'แชต');
+  if (lastAiSpokenText && !$('chat').hidden) {
+    return `คุณอยู่ที่หน้า ${activeName} · คำตอบล่าสุดจาก PASADHI คือ: ${lastAiSpokenText}`;
+  }
+  const activeView = document.querySelector('.view:not([hidden])');
+  const heading = activeView?.querySelector('h1')?.textContent?.trim() || activeName;
+  const sub = activeView?.querySelector('.heading p, .intro p')?.textContent?.trim() || '';
+  return `คุณอยู่ที่หน้า ${heading}. ${sub} กด Alt บวก H เพื่อฟังคีย์ลัดทั้งหมด`;
+}
+
+const BLIND_SHORTCUTS_GUIDE =
+  'คีย์ลัดโหมดคนตาบอดของ PASADHI: ' +
+  'กด Alt บวก 1 ถึง 9 และ 0 เพื่อสลับทั้ง 10 หน้าจอ, ' +
+  'กด Alt บวก C เพื่อไปยังช่องพิมพ์แชตทันที, ' +
+  'กด Alt บวก M เพื่อเปิดหรือปิดไมโครโฟนสั่งงานด้วยเสียง, ' +
+  'กด Alt บวก R เพื่ออ่านหน้าปัจจุบันหรือคำตอบ AI ล่าสุด, ' +
+  'กด Alt บวก S เพื่อหยุดเสียงอ่านทันที, ' +
+  'และกด Alt บวก H เพื่อฟังคู่มือคีย์ลัดนี้อีกครั้ง';
+
+function applyUiPreferences(prefs, {announce = false} = {}) {
+  if (!prefs || typeof prefs !== 'object') return;
+  const theme = Object.prototype.hasOwnProperty.call(THEME_META, prefs.theme) ? prefs.theme : 'light';
+  uiPrefs = {
+    theme,
+    tts_enabled: Boolean(prefs.tts_enabled),
+    focus_announce: Boolean(prefs.focus_announce),
+    speech_rate: Math.max(0.5, Math.min(2.0, Number(prefs.speech_rate) || 1.0)),
+  };
+  document.documentElement.dataset.theme = theme;
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute('content', THEME_META[theme].color);
+  try { localStorage.setItem('pasadhi-ui-prefs', JSON.stringify(uiPrefs)); } catch { /* ignore */ }
+
+  if ($('theme-quick')) $('theme-quick').value = theme;
+  for (const card of document.querySelectorAll('[data-theme-choice]')) {
+    card.setAttribute('aria-checked', String(card.dataset.themeChoice === theme));
+  }
+  if ($('a11y-tts-enabled')) $('a11y-tts-enabled').checked = uiPrefs.tts_enabled;
+  if ($('a11y-focus-announce')) $('a11y-focus-announce').checked = uiPrefs.focus_announce;
+  if ($('a11y-speech-rate')) $('a11y-speech-rate').value = String(uiPrefs.speech_rate);
+  if ($('a11y-speech-rate-val')) $('a11y-speech-rate-val').textContent = uiPrefs.speech_rate.toFixed(1) + '×';
+  if ($('blind-bar')) $('blind-bar').hidden = theme !== 'blind';
+
+  if (announce) {
+    const label = THEME_META[theme].label;
+    if ($('a11y-status')) {
+      $('a11y-status').textContent = theme === 'blind'
+        ? 'เปิดโหมดคนตาบอดแล้ว · เสียงอ่านอัตโนมัติและคีย์ลัดพร้อมใช้งาน (Alt+H ฟังคีย์ลัด)'
+        : 'เปลี่ยนธีมเป็น ' + label + ' แล้ว';
+    }
+    if (theme === 'blind') {
+      announceA11y('เปิดโหมดคนตาบอดของ PASADHI แล้ว ระบบจะอ่านหน้าจอและคำตอบเอไอให้อัตโนมัติ ' + BLIND_SHORTCUTS_GUIDE, true);
+    } else {
+      announceA11y('เปลี่ยนธีมเป็น ' + label + ' แล้ว', uiPrefs.tts_enabled);
+    }
+  }
+}
+
+async function saveUiPreferences(patch, {announce = true} = {}) {
+  const next = {...uiPrefs, ...patch};
+  if (patch.theme === 'blind' && patch.tts_enabled === undefined) {
+    next.tts_enabled = true;
+    next.focus_announce = true;
+  }
+  applyUiPreferences(next, {announce});
+  if (!token) return;
+  try {
+    const saved = await api('ui-preferences', next);
+    applyUiPreferences(saved, {announce: false});
+  } catch (error) {
+    status(error.message);
+  }
+}
+
+// Restore saved theme immediately before network response to avoid visual flash
+try {
+  const cached = JSON.parse(localStorage.getItem('pasadhi-ui-prefs') || 'null');
+  if (cached && typeof cached === 'object') applyUiPreferences(cached, {announce: false});
+} catch { /* ignore */ }
+
+if ($('theme-quick')) {
+  $('theme-quick').onchange = () => { void saveUiPreferences({theme: $('theme-quick').value}, {announce: true}); };
+}
+for (const card of document.querySelectorAll('[data-theme-choice]')) {
+  card.onclick = () => { void saveUiPreferences({theme: card.dataset.themeChoice}, {announce: true}); };
+}
+if ($('a11y-tts-enabled')) {
+  $('a11y-tts-enabled').onchange = () => {
+    void saveUiPreferences({tts_enabled: $('a11y-tts-enabled').checked}, {announce: false});
+    announceA11y($('a11y-tts-enabled').checked ? 'เปิดเสียงอ่านอัตโนมัติแล้ว' : 'ปิดเสียงอ่านอัตโนมัติแล้ว', $('a11y-tts-enabled').checked);
+  };
+}
+if ($('a11y-focus-announce')) {
+  $('a11y-focus-announce').onchange = () => {
+    void saveUiPreferences({focus_announce: $('a11y-focus-announce').checked}, {announce: false});
+  };
+}
+if ($('a11y-speech-rate')) {
+  $('a11y-speech-rate').oninput = () => {
+    const rate = Number($('a11y-speech-rate').value) || 1.0;
+    if ($('a11y-speech-rate-val')) $('a11y-speech-rate-val').textContent = rate.toFixed(1) + '×';
+  };
+  $('a11y-speech-rate').onchange = () => {
+    const rate = Number($('a11y-speech-rate').value) || 1.0;
+    void saveUiPreferences({speech_rate: rate}, {announce: false});
+    if (uiPrefs.theme === 'blind' || uiPrefs.tts_enabled) {
+      speakText(`ตั้งความเร็วเสียงอ่านเป็น ${rate.toFixed(1)} เท่าแล้ว`);
+    }
+  };
+}
+if ($('a11y-test-voice')) {
+  $('a11y-test-voice').onclick = () => speakText('สวัสดีครับ นี่คือเสียงอ่านจาก PASADHI Work โหมดช่วยผู้พิการทางสายตา พร้อมใช้งานครับ');
+}
+if ($('a11y-speak-shortcuts')) {
+  $('a11y-speak-shortcuts').onclick = () => speakText(BLIND_SHORTCUTS_GUIDE);
+}
+if ($('a11y-stop-voice')) $('a11y-stop-voice').onclick = stopSpeech;
+if ($('blind-read-now')) $('blind-read-now').onclick = () => speakText(describeCurrentScreen());
+if ($('blind-stop-speech')) $('blind-stop-speech').onclick = stopSpeech;
+if ($('blind-voice-cmd')) $('blind-voice-cmd').onclick = () => { view('chat'); $('voice')?.click(); };
+if ($('blind-shortcuts-help')) $('blind-shortcuts-help').onclick = () => speakText(BLIND_SHORTCUTS_GUIDE);
+
+document.addEventListener('focusin', event => {
+  if (!uiPrefs.focus_announce && uiPrefs.theme !== 'blind') return;
+  const now = Date.now();
+  if (now - lastFocusSpokenAt < 180) return;
+  const el = event.target;
+  if (!(el instanceof HTMLElement)) return;
+  const label = el.getAttribute('aria-label') || el.getAttribute('title') ||
+    (el.labels && el.labels[0]?.textContent) || el.textContent || el.getAttribute('placeholder') || '';
+  const clean = label.replace(/\s+/g, ' ').trim();
+  if (clean && clean.length <= 160) {
+    lastFocusSpokenAt = now;
+    speakText(clean, {interrupt: true});
+  }
+});
+
+document.addEventListener('keydown', event => {
+  if (!event.altKey || event.ctrlKey || event.metaKey) return;
+  const key = event.key.toLowerCase();
+  if (/^[0-9]$/.test(key)) {
+    const idx = key === '0' ? 9 : Number(key) - 1;
+    const targetView = VIEW_ORDER[idx];
+    if (targetView && $(targetView)) {
+      event.preventDefault();
+      view(targetView);
+      $('workspace-main')?.focus();
+    }
+    return;
+  }
+  if (key === 'r') {
+    event.preventDefault();
+    speakText(describeCurrentScreen());
+  } else if (key === 's') {
+    event.preventDefault();
+    stopSpeech();
+    announceA11y('หยุดเสียงอ่านแล้ว', false);
+  } else if (key === 'm') {
+    event.preventDefault();
+    view('chat');
+    $('voice')?.click();
+  } else if (key === 'c') {
+    event.preventDefault();
+    view('chat');
+    $('prompt')?.focus();
+    announceA11y('ช่องพิมพ์ข้อความแชต กด Enter เพื่อส่งบรรทัดเดียวทันที', uiPrefs.theme === 'blind' || uiPrefs.tts_enabled);
+  } else if (key === 'h') {
+    event.preventDefault();
+    speakText(BLIND_SHORTCUTS_GUIDE);
+  }
+});

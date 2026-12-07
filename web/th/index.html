@@ -21,7 +21,7 @@
     <a href="#white-papers">White Papers</a><a href="#pricing">ราคา</a><a href="https://campong.co.th/projects/pasadhi/payment">ซื้อเครดิต</a><a href="#download">ดาวน์โหลด</a>
     <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md">วิธีแก้ปัญหา</a><a href="https://github.com/camponggogo/pasadhi/discussions">ชุมชน</a><a href="../pitch/">Pitch</a></nav>
   <a class="cta" href="#download">รับรุ่น v1.1.4</a>
-</div></header><aside class="wrap prototype-status" id="prototype-status"><strong>รุ่น v1.1.4 พร้อมใช้งานจริง:</strong> Multi-AI Agent Bot พร้อมธรรมนูญ AI 6 ระดับ, ปรับสัดส่วนฮาร์ดแวร์แบบเรียลไทม์และย่อ/ขยาย/ยกเลิก/ล้างไดรฟ์โดยย้ายข้อมูลไปยังเครื่องอื่นในกลุ่มก่อน, RAG VectorDB ออฟไลน์, Internal Browser, โดเมน <code>*.pasadhi.local</code>, OCR PDF เป็น Markdown, ติดตั้งโมเดล AI แบบไม่พึ่ง Docker, Hybrid Number-System Core (Rust/C++20/Go PQC) และรองรับเครื่องไม่จำกัดจำนวนใน LAN ผ่านการทดสอบครบแล้ว ส่วนระบบเครดิตและเช่าเชิงพาณิชย์ยังอยู่ในแผนพัฒนา</aside>
+</div></header><aside class="wrap prototype-status" id="prototype-status"><strong>รุ่น v1.1.4 พร้อมใช้งานจริง:</strong> 7 ธีมและโหมดช่วยการมองเห็น (สว่าง, ขาวมุก, สีสดใส, Dark Mode, Gray Scale, ขาว-ดำคอนทราสต์สูง 21:1 และโหมดคนตาบอดพร้อมเสียงอ่านอัตโนมัติ + คีย์ลัด), Multi-AI Agent Bot พร้อมธรรมนูญ AI 6 ระดับ, ปรับสัดส่วนฮาร์ดแวร์แบบเรียลไทม์และย่อ/ขยาย/ยกเลิก/ล้างไดรฟ์โดยย้ายข้อมูลไปยังเครื่องอื่นในกลุ่มก่อน, RAG VectorDB ออฟไลน์, Internal Browser, โดเมน <code>*.pasadhi.local</code>, OCR PDF เป็น Markdown, ติดตั้งโมเดล AI แบบไม่พึ่ง Docker และรองรับเครื่องไม่จำกัดจำนวนใน LAN ผ่านการทดสอบครบแล้ว ส่วนระบบเครดิตและเช่าเชิงพาณิชย์ยังอยู่ในแผนพัฒนา</aside>
 
 <section class="hero wrap">
   <div>
@@ -117,6 +117,7 @@
       <ul>
         <li><strong>ปรับ CPU / RAM / VRAM / Disk แบบเรียลไทม์:</strong> เลื่อนสไลเดอร์แล้วบันทึกและซิงก์ Heartbeat ในกลุ่ม LAN ทันที พร้อม Dashboard กราฟสดรองรับเครื่องไม่จำกัดจำนวน</li>
         <li><strong>ย่อ ขยาย ยกเลิก และล้างไดรฟ์อย่างปลอดภัย:</strong> รองรับไดรฟ์ภายใน, USB และ NAS/SMB/NFS — ระบบจะย้ายข้อมูลไปยังเครื่องอื่นในกลุ่มก่อน หากพื้นที่กลุ่มไม่พอจะส่งคำขออนุมัติขยายดิสก์ไปยังเครื่องอื่นในกลุ่ม และบังคับให้ผู้ใช้ยืนยันยอมรับความเสี่ยงข้อมูลสูญหายถาวรก่อนล้างหรือปรับดิสก์ทุกครั้ง</li>
+        <li><strong>7 ธีมสี &amp; โหมดผู้มีความผิดปกติทางการมองเห็น/คนตาบอด:</strong> สลับได้ทันทีระหว่าง สว่าง, ขาวมุก, สีสดใส, Dark Mode, Gray Scale (ตาบอดสี), ขาว-ดำคอนทราสต์สูง 21:1 (สายตาเลือนราง) และโหมดคนตาบอดพร้อมเสียงอ่านไทย/อังกฤษอัตโนมัติ (TTS), Screen Reader ARIA และคีย์ลัด <code>Alt+1..0</code> / <code>Alt+C</code> / <code>Alt+M</code> / <code>Alt+R</code> / <code>Alt+S</code> / <code>Alt+H</code></li>
         <li><strong>สลับใช้ Ollama อัตโนมัติเมื่อ Docker ติดสิทธิ์ + ไอคอนครบทุก OS:</strong> แก้ปัญหา <code>docker.sock permission denied</code> อัตโนมัติ เลือกโมเดล AI จากหน้าแชตได้ทันที และแสดงไอคอน PASADHI ครบทั้ง Windows, Linux, macOS, Android และ PWA</li>
       </ul>
     </article>
@@ -311,7 +312,7 @@
     <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md"><b>คู่มือแก้ปัญหาพร้อมภาพจริง</b><span>13 ภาพจริง · แก้ Docker/LAN ครบทุก OS</span></a>
   </div>
 
-<div class="note" style="padding:18px;border:1px solid var(--line);border-radius:14px;margin-top:18px"><b>ใหม่ใน v1.1.4 · Multi-AI Agent Org, ปรับฮาร์ดแวร์เรียลไทม์ และจัดการไดรฟ์โดยย้ายข้อมูลข้ามกลุ่มก่อน</b><p>สร้างทีม AI Bot อัตโนมัติภายใต้ธรรมนูญ AI 6 ระดับ, ปรับโควตา CPU/RAM/VRAM/Disk แบบเรียลไทม์ข้ามเครื่องไม่จำกัดจำนวนใน LAN, ย่อ/ขยาย/ยกเลิก/ล้างไดรฟ์ภายใน USB หรือ NAS ได้โดยไม่กระทบระบบอื่น (ย้ายข้อมูลไปเครื่องอื่นในกลุ่มก่อน ขอขยายดิสก์เพื่อนในกลุ่มได้ และยืนยันก่อนล้างข้อมูลถาวร) พร้อม RAG VectorDB ออฟไลน์, Internal Browser, โดเมน <code>*.pasadhi.local</code>, OCR PDF เป็น Markdown และสลับใช้ Ollama อัตโนมัติเมื่อไม่มี Docker</p><a href="https://github.com/camponggogo/pasadhi/releases/tag/v1.1.4">รายละเอียดรุ่น v1.1.4 →</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md">คู่มือแก้ปัญหา →</a> · <a href="https://github.com/camponggogo/pasadhi/discussions">เข้าร่วมชุมชน PASADHI →</a></div>
+<div class="note" style="padding:18px;border:1px solid var(--line);border-radius:14px;margin-top:18px"><b>ใหม่ใน v1.1.4 · 7 ธีมและโหมดคนตาบอด, Multi-AI Agent Org, ปรับฮาร์ดแวร์เรียลไทม์ และจัดการไดรฟ์โดยย้ายข้อมูลข้ามกลุ่มก่อน</b><p>สลับธีมได้ 7 โหมด (สว่าง, ขาวมุก, สีสดใส, Dark Mode, Gray Scale, ขาว-ดำคอนทราสต์สูง 21:1 และโหมดคนตาบอดพร้อมเสียงอ่านอัตโนมัติ + คีย์ลัดครบแอป) พร้อมทีม AI Bot อัตโนมัติภายใต้ธรรมนูญ AI 6 ระดับ, ปรับโควตา CPU/RAM/VRAM/Disk แบบเรียลไทม์ข้ามเครื่องไม่จำกัดจำนวนใน LAN และย่อ/ขยาย/ยกเลิก/ล้างไดรฟ์อย่างปลอดภัยโดยย้ายข้อมูลข้ามกลุ่มก่อน</p><a href="https://github.com/camponggogo/pasadhi/releases/tag/v1.1.4">รายละเอียดรุ่น v1.1.4 →</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md">คู่มือแก้ปัญหา →</a> · <a href="https://github.com/camponggogo/pasadhi/discussions">เข้าร่วมชุมชน PASADHI →</a></div>
 </section>
 
 <section class="wrap faq" id="faq">

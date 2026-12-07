@@ -13,6 +13,8 @@
   <script src="/work.js" defer></script>
 </head>
 <body>
+  <a href="#workspace-main" class="skip-link">ข้ามไปยังเนื้อหาหลัก</a>
+  <div id="a11y-announcer" class="sr-only" role="status" aria-live="assertive" aria-atomic="true"></div>
   <div class="shell">
     <aside class="rail">
       <div class="brand"><span class="logo"><img src="/pasadhi-logo.png" alt=""></span><div><strong>PASADHI</strong><span>Work</span></div></div>
@@ -40,6 +42,18 @@
     <main>
       <canvas id="neural" aria-hidden="true"></canvas>
       <header class="top"><div class="location pywebview-drag-region">Workspace <span>/</span> <strong id="location">แชต</strong></div>
+        <label class="theme-quick-wrap" for="theme-quick" title="เลือกธีมสีหรือโหมดช่วยการมองเห็น">
+          <span class="sr-only">ธีมสีและการเข้าถึง</span>
+          <select id="theme-quick" class="theme-quick" aria-label="เลือกธีมสีหรือโหมดช่วยการมองเห็น">
+            <option value="light">☀ สว่าง</option>
+            <option value="pearl">🦪 ขาวมุก</option>
+            <option value="vibrant">🌈 สีสดใส</option>
+            <option value="dark">🌙 Dark Mode</option>
+            <option value="grayscale">◐ Gray Scale</option>
+            <option value="bw">⬛⬜ ขาว-ดำ (คอนทราสต์สูง)</option>
+            <option value="blind">♿ โหมดคนตาบอด (เสียงอ่าน)</option>
+          </select>
+        </label>
         <div class="local"><span class="dot"></span> บนเครื่องนี้</div>
         <button type="button" class="quiet window-control" id="minimize" aria-label="ย่อแอป" title="ย่อแอป" hidden>
           <span aria-hidden="true">−</span>
@@ -51,7 +65,14 @@
           <span aria-hidden="true">×</span>
         </button>
       </header>
-      <div class="workspace">
+      <div id="blind-bar" class="blind-bar" role="region" aria-label="แถบควบคุมโหมดคนตาบอดและเสียงอ่าน" hidden>
+        <strong>โหมดคนตาบอด (Voice &amp; Screen Reader)</strong>
+        <button type="button" class="subtle" id="blind-read-now" title="อ่านหน้าปัจจุบันหรือคำตอบล่าสุด (Alt+R)">🔊 อ่านออกเสียง (Alt+R)</button>
+        <button type="button" class="subtle" id="blind-stop-speech" title="หยุดเสียงอ่านทันที (Alt+S)">⏹ หยุดเสียง (Alt+S)</button>
+        <button type="button" class="subtle" id="blind-voice-cmd" title="เริ่มพูดสั่งงานด้วยเสียง (Alt+M)">🎙 พูดสั่งงาน (Alt+M)</button>
+        <button type="button" class="subtle" id="blind-shortcuts-help" title="ฟังคีย์ลัดทั้งหมด (Alt+H)">❓ คีย์ลัด (Alt+H)</button>
+      </div>
+      <div class="workspace" id="workspace-main" tabindex="-1">
         <section class="view stacked" id="dashboard" hidden>
           <div class="dash-header">
             <div class="heading">
@@ -513,6 +534,61 @@
               </details>
               <div class="hardware-detail" id="accelerator-detail">NPU / TPU / ชิป AI · กำลังตรวจสอบ…</div>
               <label class="check"><input type="checkbox" id="paused"> พักการแชร์</label>
+            </div>
+            <div class="plate form-stack wide" id="theme-settings-card">
+              <h2>ธีมสีและการเข้าถึง (Theme &amp; Accessibility · 7 โหมด)</h2>
+              <p class="device-note">ปรับโทนสีได้ทันทีทุกหน้าจอ รองรับผู้มีความผิดปกติทางการมองเห็น (Gray Scale / ขาว-ดำ คอนทราสต์สูง 21:1) และโหมดคนตาบอดพร้อมเสียงอ่านอัตโนมัติ (TTS) + คีย์ลัดครบทั้งแอป</p>
+              <div class="theme-grid" id="theme-grid" role="radiogroup" aria-label="เลือกธีมสีและการเข้าถึง">
+                <button type="button" class="theme-card" data-theme-choice="light" role="radio" aria-checked="true">
+                  <span class="theme-swatch sw-light" aria-hidden="true"></span>
+                  <strong>สว่าง (Light)</strong>
+                  <small>โทนสว่าง Royal-Violet มาตรฐาน</small>
+                </button>
+                <button type="button" class="theme-card" data-theme-choice="pearl" role="radio" aria-checked="false">
+                  <span class="theme-swatch sw-pearl" aria-hidden="true"></span>
+                  <strong>ขาวมุก (Pearl White)</strong>
+                  <small>ขาวนวลประกายมุก สบายตา ลดแสงจ้า</small>
+                </button>
+                <button type="button" class="theme-card" data-theme-choice="vibrant" role="radio" aria-checked="false">
+                  <span class="theme-swatch sw-vibrant" aria-hidden="true"></span>
+                  <strong>สีสดใส (Vibrant)</strong>
+                  <small>สีสันสดชัด แยกหมวดหมู่เด่นชัด</small>
+                </button>
+                <button type="button" class="theme-card" data-theme-choice="dark" role="radio" aria-checked="false">
+                  <span class="theme-swatch sw-dark" aria-hidden="true"></span>
+                  <strong>Dark Mode (โหมดมืด)</strong>
+                  <small>พื้นหลังเข้ม ถนอมสายตาตอนกลางคืน</small>
+                </button>
+                <button type="button" class="theme-card" data-theme-choice="grayscale" role="radio" aria-checked="false">
+                  <span class="theme-swatch sw-grayscale" aria-hidden="true"></span>
+                  <strong>Gray Scale (โทนเทา)</strong>
+                  <small>ลดสิ่งรบกวนสี เหมาะสำหรับผู้ตาบอดสี</small>
+                </button>
+                <button type="button" class="theme-card" data-theme-choice="bw" role="radio" aria-checked="false">
+                  <span class="theme-swatch sw-bw" aria-hidden="true"></span>
+                  <strong>ขาว-ดำ (Black &amp; White)</strong>
+                  <small>คอนทราสต์สูงสุด 21:1 สำหรับผู้สายตาเลือนราง</small>
+                </button>
+                <button type="button" class="theme-card" data-theme-choice="blind" role="radio" aria-checked="false">
+                  <span class="theme-swatch sw-blind" aria-hidden="true"></span>
+                  <strong>โหมดคนตาบอด (Blind Mode)</strong>
+                  <small>เสียงอ่านอัตโนมัติ + Screen Reader + คีย์ลัด</small>
+                </button>
+              </div>
+              <div class="a11y-options">
+                <label class="check"><input type="checkbox" id="a11y-tts-enabled"> อ่านคำตอบ AI, การสลับหน้า และแจ้งเตือนออกเสียงอัตโนมัติ (Text-to-Speech)</label>
+                <label class="check"><input type="checkbox" id="a11y-focus-announce"> อ่านชื่อปุ่มและช่องกรอกออกเสียงเมื่อเลื่อนโฟกัสด้วยคีย์บอร์ด (Tab / ลูกศร)</label>
+                <div class="resource-row">
+                  <label for="a11y-speech-rate">ความเร็วเสียงอ่าน <small id="a11y-speech-rate-val" class="hardware-detail">1.0×</small></label>
+                  <input type="range" id="a11y-speech-rate" min="0.5" max="2.0" step="0.1" value="1.0" aria-label="ปรับความเร็วเสียงอ่าน">
+                </div>
+                <div class="actions">
+                  <button type="button" class="subtle" id="a11y-test-voice">🔊 ทดสอบเสียงอ่าน</button>
+                  <button type="button" class="subtle" id="a11y-speak-shortcuts">❓ ฟังคีย์ลัดทั้งหมด (Alt+H)</button>
+                  <button type="button" class="quiet" id="a11y-stop-voice">⏹ หยุดเสียง</button>
+                </div>
+                <p id="a11y-status" class="device-note" role="status">คีย์ลัดโหมดคนตาบอด: Alt+1 ถึง Alt+0 สลับหน้า · Alt+C ไปช่องแชต · Alt+M พูดสั่งงาน · Alt+R อ่านคำตอบล่าสุด · Alt+S หยุดเสียง · Alt+H ฟังคีย์ลัด</p>
+              </div>
             </div>
             <div class="plate form-stack wide"><h2>กล้องและเสียง</h2>
               <label>กล้อง <select id="camera-device"><option value="">อัตโนมัติ · ค่าเริ่มต้นของเครื่อง</option></select></label>

@@ -1201,3 +1201,41 @@ def test_realtime_drive_expand_shrink_wipe_cancel_with_peer_migration_and_loss_c
     )
     assert cancelled['ok'] is True and not img.exists()
     assert user_file.read_text(encoding='utf-8') == 'keep me'
+
+
+def test_seven_themes_and_blind_accessibility_preferences(tmp_path, monkeypatch):
+    from pasadhi.app import work_gui
+
+    cfg_dir = tmp_path / 'cfg'
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(work_gui.identity, 'config_dir', lambda: cfg_dir)
+    ws = work_gui.Workspace(tmp_path / 'ws')
+
+    # Default preferences expose all 7 themes (light, pearl, vibrant, dark, grayscale, bw, blind)
+    initial = ws.ui_preferences()
+    assert initial['theme'] == 'light'
+    assert [t['id'] for t in initial['themes']] == [
+        'light', 'pearl', 'vibrant', 'dark', 'grayscale', 'bw', 'blind'
+    ]
+
+    # Save each supported theme and verify clamping + Blind Mode auto-enables TTS & focus announcements
+    for theme_id in ('pearl', 'vibrant', 'dark', 'grayscale', 'bw'):
+        saved = ws.save_ui_preferences({'theme': theme_id, 'tts_enabled': False, 'focus_announce': False, 'speech_rate': 1.2})
+        assert saved['theme'] == theme_id
+        assert saved['speech_rate'] == 1.2
+
+    blind = ws.save_ui_preferences({'theme': 'blind', 'speech_rate': 5.0})
+    assert blind['theme'] == 'blind'
+    assert blind['tts_enabled'] is True
+    assert blind['focus_announce'] is True
+    assert blind['speech_rate'] == 2.0  # clamped to safe upper bound
+
+    # Persists to disk across fresh read
+    reloaded = ws.ui_preferences()
+    assert reloaded['theme'] == 'blind'
+    assert reloaded['tts_enabled'] is True
+
+    # Invalid / malicious theme value rejected by allowlist
+    with pytest.raises(ValueError):
+        ws.save_ui_preferences({'theme': 'dark"><script>alert(1)</script>'})
+
