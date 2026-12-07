@@ -18,6 +18,71 @@ MAX_SKILLS = 64
 MAX_SKILL_BYTES = 16 * 1024
 SLUG_RE = re.compile(r'^[a-z0-9][a-z0-9_-]{0,47}$')
 
+BUILTIN_SKILLS = (
+    {
+        'slug': 'coding-architect',
+        'name': 'เขียนโค้ด & วิศวกรรมซอฟต์แวร์ (Coding)',
+        'description': 'วิเคราะห์โปรเจกต์ อ่าน/เขียนโค้ดอย่างปลอดภัย พร้อม unit test และตรวจช่องโหว่ CWE/CVE',
+        'triggers': ['code', 'coding', 'เขียนโค้ด', 'โปรแกรม', 'แก้บั๊ก', 'debug', 'refactor', 'python', 'javascript', 'rust', 'html', 'api'],
+        'instructions': (
+            '1. ใช้ list_files และ read_file สำรวจโครงสร้างโค้ดเดิมใน Workspace ก่อนแก้ไขเสมอ\n'
+            '2. วางแผนการแก้ไขให้เรียบง่าย อ่านง่าย และปลอดภัยจากช่องโหว่ (Path Traversal, SQLi, XSS, Command Injection, Hardcoded Secrets)\n'
+            '3. ใช้ write_file เสนอโค้ดฉบับสมบูรณ์ให้ผู้ใช้ตรวจ diff ก่อนบันทึก และเพิ่ม unit test ที่รันตรวจสอบได้จริง'
+        ),
+        'always_on': False,
+    },
+    {
+        'slug': 'image-studio',
+        'name': 'สร้างภาพ AI (Image Generation)',
+        'description': 'ออกแบบ Prompt ระดับมืออาชีพและสั่งสร้างภาพนิ่งด้วยเครื่องมือ generate_image บนเครื่อง',
+        'triggers': ['สร้างภาพ', 'วาดภาพ', 'รูปภาพ', 'image', 'picture', 'illustration', 'logo', 'poster', 'photo', 'draw'],
+        'instructions': (
+            '1. เรียบเรียง Prompt ภาษาอังกฤษที่ชัดเจนครบองค์ประกอบ (Subject, Lighting, Composition, Camera/Lens, Art Style, High Detail)\n'
+            '2. เรียกเครื่องมือ generate_image(prompt=...) เพื่อสร้างภาพด้วยเวิร์กโฟลว์บนเครื่องทันที\n'
+            '3. แจ้งผลลัพธ์และอธิบายแนวคิดของภาพที่สร้างให้ผู้ใช้เป็นภาษาไทย/ภาษาที่ผู้ใช้ถาม'
+        ),
+        'always_on': False,
+    },
+    {
+        'slug': 'video-studio',
+        'name': 'สร้างวิดีโอ AI (Video Generation)',
+        'description': 'ออกแบบ Prompt การเคลื่อนไหว/มุมกล้องและสั่งสร้างวิดีโอด้วยเครื่องมือ generate_video บนเครื่อง',
+        'triggers': ['สร้างวิดีโอ', 'ทำคลิป', 'วิดีโอ', 'video', 'clip', 'animation', 'cinema', 'motion', 'movie'],
+        'instructions': (
+            '1. เรียบเรียง Prompt การเคลื่อนไหวภาษาอังกฤษให้ชัดเจน (Scene, Subject Motion, Camera Movement, Lighting, Mood, Smooth 24fps)\n'
+            '2. เรียกเครื่องมือ generate_video(prompt=...) เพื่อสร้างคลิปวิดีโอบนเครื่องทันที\n'
+            '3. สรุปฉากและคำแนะนำการปรับแต่ง Prompt หากผู้ใช้ต้องการสร้างคลิปเพิ่มเติม'
+        ),
+        'always_on': False,
+    },
+)
+
+
+def ensure_builtin_skills(config_dir: Path) -> None:
+    """Seed core built-in skills (Coding, Image, Video) once on first launch without restoring deleted ones."""
+    folder = _skills_dir(config_dir)
+    marker = folder / '.builtins_v1_seeded'
+    if marker.exists():
+        return
+    for item in BUILTIN_SKILLS:
+        target = folder / f"{item['slug']}.md"
+        if not target.exists():
+            save_skill(
+                config_dir,
+                slug=item['slug'],
+                name=item['name'],
+                description=item['description'],
+                instructions=item['instructions'],
+                triggers=item['triggers'],
+                scope='global',
+                always_on=item['always_on'],
+                created_by='ai',
+            )
+    try:
+        marker.write_text('1\n', encoding='utf-8')
+    except OSError:
+        pass
+
 
 def normalize_skill_slug(raw: str) -> str:
     if not isinstance(raw, str) or not raw.strip():
@@ -109,7 +174,9 @@ def _parse_skill_file(path: Path) -> dict | None:
     }
 
 
-def list_skills(config_dir: Path, workspace: Path | str | None = None) -> list[dict]:
+def list_skills(config_dir: Path, workspace: Path | str | None = None, *, seed_builtins: bool = True) -> list[dict]:
+    if seed_builtins:
+        ensure_builtin_skills(config_dir)
     folder = _skills_dir(config_dir)
     ws_key = _workspace_key(workspace)
     items = []

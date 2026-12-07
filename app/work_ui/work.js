@@ -12,7 +12,7 @@ if (location.hash) {
 let share, presets = {}, attachment, activeReview, currentTask, stopped = false;
 let recording = null, requestingMicrophone = false, capturingCamera = false;
 let conversation = [], conversationKey = '';
-const names = {dashboard: 'Dashboard', chat: 'แชต', media: 'ภาพและวิดีโอ', settings: 'ตั้งค่าในเครื่อง', workers: 'Worker List', credits: 'ซื้อเครดิต · Global Center', updates: 'Update'};
+const names = {dashboard: 'Dashboard', chat: 'แชต', media: 'ภาพและวิดีโอ', browser: 'Internal Browser & Local Domain', rag: 'RAG VectorDB', settings: 'ตั้งค่าในเครื่อง', workers: 'Worker List', credits: 'ซื้อเครดิต · Global Center', updates: 'Update'};
 const settingIds = ['workspace', 'model', 'whisper-model', 'whisper', 'language'];
 const modelPicker = $('model');
 const refreshModelsButton = $('refresh-models');
@@ -684,6 +684,13 @@ function view(name) {
   $('location').textContent = names[name];
   if (name === 'dashboard') {
     void refreshDashboard();
+  }
+  if (name === 'browser') {
+    void loadLocalDomains();
+    void loadBrowserPermissions();
+  }
+  if (name === 'rag') {
+    void loadRagStatus();
   }
   if (name === 'workers') {
     void handle(loadGroups)();
@@ -1535,6 +1542,9 @@ async function poll() {
       if (kind === 'skills') {
         renderSkills(value?.skills || []);
       }
+      if (kind === 'rag') {
+        renderRagStatus(value);
+      }
       if (kind === 'vps-models') {
         const activated = currentTask?.kind === 'vps-activate' || currentTask?.kind === 'chat';
         renderCatalog(value, activated);
@@ -1666,6 +1676,7 @@ if (token) {
     if ($('workspace-granted') && data.workspace_permissions) {
       $('workspace-granted').checked = data.workspace_permissions.granted !== false;
     }
+    if (data.browser_permissions) applyBrowserPermissions(data.browser_permissions);
     if (Array.isArray(data.skills)) renderSkills(data.skills);
     for (const preset of Object.keys(presets)) {
       $('media-preset').add(new Option(preset, preset));
@@ -2061,3 +2072,358 @@ window.addEventListener('resize', () => {
 setInterval(() => {
   if (!stopped && token && !$('dashboard')?.hidden) void refreshDashboard();
 }, 2000);
+
+
+// === Internal Browser (Permission-Gated) + Local PASADHI Domains ===
+const browserHistory = [];
+let browserLastPage = null;
+
+function applyBrowserPermissions(perms) {
+  if (!perms) return;
+  if ($('browser-internet')) $('browser-internet').checked = perms.internet_enabled === true;
+  if ($('browser-allow-domains') && Array.isArray(perms.allowed_domains)) {
+    $('browser-allow-domains').value = perms.allowed_domains.join(', ');
+  }
+}
+
+async function loadBrowserPermissions() {
+  try { applyBrowserPermissions(await api('browser-permissions')); }
+  catch (error) { if ($('browser-meta')) $('browser-meta').textContent = error.message; }
+}
+
+async function saveBrowserPermissions() {
+  const internet_enabled = Boolean($('browser-internet')?.checked);
+  const allowed_domains = ($('browser-allow-domains')?.value || '').trim();
+  const saved = await api('browser-permissions', {internet_enabled, allowed_domains});
+  applyBrowserPermissions(saved);
+  if ($('browser-meta')) {
+    $('browser-meta').textContent = saved.internet_enabled
+      ? 'อนุญาตออกอินเทอร์เน็ตแล้ว' + (saved.allowed_domains.length ? ' (เฉพาะโดเมน: ' + saved.allowed_domains.join(', ') + ')' : ' (ทุกเว็บ HTTPS)')
+      : 'โหมดออฟไลน์ · เปิดได้เฉพาะ *.pasadhi.local และ LAN IP';
+  }
+  status(saved.internet_enabled ? 'เปิดสิทธิ์ Internal Browser ออกอินเทอร์เน็ตแล้ว' : 'ปิดสิทธิ์ออกอินเทอร์เน็ตแล้ว');
+}
+
+if ($('browser-internet')) $('browser-internet').onchange = handle(saveBrowserPermissions);
+if ($('browser-allow-domains')) $('browser-allow-domains').onchange = handle(saveBrowserPermissions);
+
+function renderBrowserPage(page) {
+  browserLastPage = page;
+  if ($('browser-url')) $('browser-url').value = page.url || '';
+  if ($('browser-meta')) {
+    $('browser-meta').textContent =
+      `${page.is_local ? 'Local / LAN' : 'Internet'} · HTTP ${page.status ?? 200} · ${page.url || ''}`;
+  }
+  if ($('browser-viewer')) $('browser-viewer').hidden = false;
+  if ($('browser-title')) $('browser-title').textContent = page.title || page.url || 'Untitled';
+  if ($('browser-content')) $('browser-content').textContent = page.content || '(ไม่มีเนื้อหาข้อความ)';
+  if ($('browser-save-rag')) $('browser-save-rag').disabled = !(page.content && page.url);
+
+  const linksBox = $('browser-links');
+  if (linksBox) {
+    linksBox.replaceChildren();
+    for (const item of (page.links || []).slice(0, 24)) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'subtle storage-mini-btn';
+      btn.textContent = item.text || item.url;
+      btn.title = item.url;
+      btn.onclick = handle(() => openBrowserUrl(item.url));
+      linksBox.appendChild(btn);
+    }
+  }
+}
+
+async function openBrowserUrl(url, pushHistory = true) {
+  const target = (url || '').trim();
+  if (!target) throw new Error('ระบุ URL ที่ต้องการเปิด');
+  if ($('browser-go')) $('browser-go').disabled = true;
+  if ($('browser-meta')) $('browser-meta').textContent = 'กำลังโหลด ' + target + ' …';
+  try {
+    if (pushHistory && browserLastPage?.url && browserLastPage.url !== target) {
+      browserHistory.push(browserLastPage.url);
+      if (browserHistory.length > 30) browserHistory.shift();
+    }
+    if ($('browser-back')) $('browser-back').disabled = browserHistory.length === 0;
+    const page = await api('browser-fetch', {url: target});
+    renderBrowserPage(page);
+    status('เปิดหน้าเว็บใน Internal Browser แล้ว');
+  } catch (error) {
+    if ($('browser-meta')) $('browser-meta').textContent = error.message;
+    throw error;
+  } finally {
+    if ($('browser-go')) $('browser-go').disabled = false;
+  }
+}
+
+if ($('browser-form')) {
+  $('browser-form').onsubmit = handle(async event => {
+    event.preventDefault();
+    await openBrowserUrl($('browser-url').value);
+  });
+}
+if ($('browser-back')) {
+  $('browser-back').onclick = handle(async () => {
+    const prev = browserHistory.pop();
+    $('browser-back').disabled = browserHistory.length === 0;
+    if (prev) await openBrowserUrl(prev, false);
+  });
+}
+if ($('browser-save-rag')) {
+  $('browser-save-rag').onclick = handle(async () => {
+    if (!browserLastPage) return;
+    const res = await api('rag-ingest', {
+      title: browserLastPage.title || browserLastPage.url,
+      content: browserLastPage.content || '',
+      source: 'web:' + (browserLastPage.url || ''),
+      tags: browserLastPage.is_local ? 'local-domain, vps' : 'web, browser',
+    });
+    renderRagStatus(res.rag);
+    status(`บันทึก "${res.saved.title}" เข้า RAG VectorDB แล้ว (${res.saved.chunk_count} chunks)`);
+  });
+}
+
+function renderLocalDomains(info) {
+  const statusEl = $('domain-portal-status');
+  if (statusEl) {
+    statusEl.textContent = info.listening
+      ? `Gateway ออนไลน์ที่ ${info.portal_url} · ทุกเครื่อง Worker ใน LAN เปิดดูรายการแอปและ Local Domain ได้ทันที`
+      : `Gateway ยังไม่เริ่มทำงาน · ลงทะเบียนแอปด้านล่างหรือกด "เปิด / รีเฟรช Gateway" (พอร์ต ${info.gateway_port})` +
+        (info.error ? ` · (${info.error})` : '');
+  }
+  const box = $('local-domains-list');
+  if (!box) return;
+  box.replaceChildren();
+  const apps = Array.isArray(info.apps) ? info.apps : [];
+  if (!apps.length) {
+    const empty = document.createElement('p');
+    empty.className = 'device-note';
+    empty.textContent = 'ยังไม่มี Local Domain ที่ลงทะเบียน — กรอกชื่อโดเมนและพอร์ตของแอปที่รันใน PASADHI VPS ด้านบนได้เลย';
+    box.appendChild(empty);
+    return;
+  }
+  for (const app of apps) {
+    const card = document.createElement('div');
+    card.className = 'domain-card';
+
+    const head = document.createElement('div');
+    head.className = 'domain-card-head';
+    const title = document.createElement('strong');
+    title.textContent = `${app.name} (${app.domain}) → ${app.target_host}:${app.target_port} [${app.protocol.toUpperCase()}]`;
+
+    const actions = document.createElement('div');
+    actions.className = 'storage-drive-actions';
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'subtle storage-mini-btn';
+    openBtn.textContent = 'เปิดใน Browser';
+    openBtn.onclick = handle(() => openBrowserUrl(app.domain_url));
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'quiet storage-mini-btn';
+    delBtn.textContent = 'ลบ';
+    delBtn.onclick = handle(async () => {
+      renderLocalDomains(await api('local-domains', {remove: app.slug}));
+      status(`ลบ Local Domain ${app.domain} แล้ว`);
+    });
+    actions.append(openBtn, delBtn);
+    head.append(title, actions);
+
+    const urls = document.createElement('div');
+    urls.className = 'domain-urls';
+    for (const [lbl, val] of [
+      ['Local Domain:', app.domain_url],
+      ['LAN Worker URL:', app.lan_url],
+      ['TCP IP:Port:', app.tcp_endpoint],
+    ]) {
+      const span = document.createElement('span');
+      span.append(document.createTextNode(lbl + ' '));
+      const code = document.createElement('code');
+      code.textContent = val;
+      span.appendChild(code);
+      urls.appendChild(span);
+    }
+
+    card.append(head, urls);
+    box.appendChild(card);
+  }
+}
+
+async function loadLocalDomains() {
+  try { renderLocalDomains(await api('local-domains')); }
+  catch (error) { if ($('domain-portal-status')) $('domain-portal-status').textContent = error.message; }
+}
+
+if ($('start-domain-gw')) {
+  $('start-domain-gw').onclick = handle(async () => {
+    renderLocalDomains(await api('local-domains', {start_gateway: true}));
+    status('เปิด PASADHI Local Domain Gateway แล้ว');
+  });
+}
+if ($('local-domain-form')) {
+  $('local-domain-form').onsubmit = handle(async event => {
+    event.preventDefault();
+    const updated = await api('local-domains', {
+      slug: $('domain-slug').value.trim(),
+      name: $('domain-name').value.trim(),
+      target_host: $('domain-host').value.trim() || '127.0.0.1',
+      target_port: Number($('domain-port').value),
+      protocol: $('domain-proto').value,
+    });
+    $('domain-slug').value = '';
+    $('domain-name').value = '';
+    renderLocalDomains(updated);
+    status('ลงทะเบียน Local Domain เรียบร้อยแล้ว');
+  });
+}
+
+
+// === Local PASADHI VPS RAG VectorDB ===
+function renderRagStatus(data) {
+  if (!data) return;
+  if ($('rag-docs-count')) $('rag-docs-count').textContent = String(data.documents_count ?? 0);
+  if ($('rag-chunks-count')) $('rag-chunks-count').textContent = String(data.chunks_count ?? 0);
+  if ($('rag-chars-count')) $('rag-chars-count').textContent = Number(data.total_chars || 0).toLocaleString();
+  if ($('rag-db-size')) $('rag-db-size').textContent = ((Number(data.db_bytes || 0)) / 1024).toFixed(1) + ' KB';
+
+  const kwBox = $('rag-keywords');
+  if (kwBox) {
+    kwBox.replaceChildren();
+    for (const kw of (data.top_keywords || [])) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'subtle storage-mini-btn';
+      chip.textContent = `${kw.term} (${kw.count})`;
+      chip.onclick = handle(async () => {
+        if ($('rag-query')) $('rag-query').value = kw.term;
+        await runRagSearch(kw.term);
+      });
+      kwBox.appendChild(chip);
+    }
+  }
+
+  const docsBox = $('rag-docs-list');
+  if (docsBox) {
+    docsBox.replaceChildren();
+    const docs = Array.isArray(data.documents) ? data.documents : [];
+    if (!docs.length) {
+      const note = document.createElement('p');
+      note.className = 'device-note';
+      note.textContent = 'ยังไม่มีเอกสารใน RAG VectorDB — สอนข้อความ นำเข้า PDF/โค้ด หรือบันทึกจาก Internal Browser ได้เลย';
+      docsBox.appendChild(note);
+    } else {
+      for (const doc of docs) {
+        const card = document.createElement('div');
+        card.className = 'rag-card';
+        const head = document.createElement('div');
+        head.className = 'rag-card-head';
+
+        const title = document.createElement('strong');
+        title.textContent = doc.title;
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'quiet storage-mini-btn';
+        delBtn.textContent = 'ลบ';
+        delBtn.onclick = handle(async () => {
+          renderRagStatus(await api('rag-delete', {id: doc.id}));
+          status(`ลบ "${doc.title}" ออกจาก RAG VectorDB แล้ว`);
+        });
+        head.append(title, delBtn);
+
+        const meta = document.createElement('small');
+        meta.className = 'hardware-detail';
+        meta.textContent = `${doc.source} · ${doc.chunk_count} chunks · ${Number(doc.char_count || 0).toLocaleString()} ตัวอักษร` +
+          (doc.tags ? ' · tags: ' + doc.tags : '');
+
+        card.append(head, meta);
+        docsBox.appendChild(card);
+      }
+    }
+  }
+}
+
+async function loadRagStatus() {
+  try { renderRagStatus(await api('rag')); }
+  catch (error) { if ($('rag-status')) $('rag-status').textContent = error.message; }
+}
+
+async function runRagSearch(queryText) {
+  const q = (queryText || '').trim();
+  if (!q) return;
+  const {hits} = await api('rag-query', {query: q, top_k: 6});
+  const box = $('rag-results');
+  if (!box) return;
+  box.replaceChildren();
+  if (!hits.length) {
+    const empty = document.createElement('p');
+    empty.className = 'device-note';
+    empty.textContent = `ไม่พบเนื้อหาที่ตรงกับ "${q}" ใน RAG VectorDB`;
+    box.appendChild(empty);
+    return;
+  }
+  for (const hit of hits) {
+    const card = document.createElement('div');
+    card.className = 'rag-card';
+    const head = document.createElement('div');
+    head.className = 'rag-card-head';
+    const title = document.createElement('strong');
+    title.textContent = hit.title;
+    const score = document.createElement('span');
+    score.className = 'skill-badge ai';
+    score.textContent = `ความคล้าย ${(Number(hit.score || 0) * 100).toFixed(1)}%`;
+    head.append(title, score);
+
+    const meta = document.createElement('small');
+    meta.className = 'hardware-detail';
+    meta.textContent = `${hit.source} · chunk #${hit.chunk_index + 1}` + (hit.tags ? ' · ' + hit.tags : '');
+
+    const body = document.createElement('p');
+    body.className = 'rag-snippet';
+    body.textContent = hit.text;
+
+    card.append(head, meta, body);
+    box.appendChild(card);
+  }
+}
+
+if ($('rag-refresh')) $('rag-refresh').onclick = handle(loadRagStatus);
+if ($('rag-learn-form')) {
+  $('rag-learn-form').onsubmit = handle(async event => {
+    event.preventDefault();
+    const res = await api('rag-ingest', {
+      title: $('rag-title').value.trim(),
+      tags: $('rag-tags').value.trim(),
+      content: $('rag-content').value.trim(),
+      source: 'manual',
+    });
+    $('rag-title').value = '';
+    $('rag-tags').value = '';
+    $('rag-content').value = '';
+    renderRagStatus(res.rag);
+    $('rag-status').textContent = res.saved.duplicate
+      ? `เนื้อหานี้มีอยู่ใน RAG VectorDB แล้ว (${res.saved.title})`
+      : `เรียนรู้และสร้าง Vector "${res.saved.title}" สำเร็จ (${res.saved.chunk_count} chunks)`;
+    status('บันทึกเข้า RAG VectorDB แล้ว');
+  });
+}
+if ($('rag-file-input')) {
+  $('rag-file-input').onchange = handle(async event => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    $('rag-status').textContent = `กำลังอ่านและสร้าง Vector จาก ${file.name}…`;
+    const uploaded = await upload(file);
+    const res = await api('rag-ingest', {attachment: uploaded, title: file.name, tags: 'file'});
+    renderRagStatus(res.rag);
+    $('rag-status').textContent = `นำเข้า "${res.saved.title}" สำเร็จ (${res.saved.chunk_count} chunks · ${res.saved.source})`;
+    status('นำเข้าไฟล์เข้า RAG VectorDB แล้ว');
+  });
+}
+if ($('rag-search-form')) {
+  $('rag-search-form').onsubmit = handle(async event => {
+    event.preventDefault();
+    await runRagSearch($('rag-query').value);
+  });
+}

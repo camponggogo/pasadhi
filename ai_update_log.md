@@ -4,6 +4,38 @@
 
 ---
 
+## 2026-12-07 10:47 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เพิ่ม 4 ความสามารถหลักเข้าสู่ **`PASADHI Work v1.1.3`**: (1) **Internal Browser แบบควบคุมสิทธิ์ออกอินเทอร์เน็ต**, (2) **Built-in Skills เขียนโค้ด / สร้างภาพ / สร้างวิดีโอ + เครื่องมือ Agent**, (3) **Local Offline RAG VectorDB ภายใน PASADHI VPS**, และ (4) **Local Domain (`*.pasadhi.local`) & LAN Reverse-Proxy / TCP IP:Port Gateway** ให้ทุกเครื่อง Worker เข้าใช้งานแอปใน VPS ผ่านเว็บเบราว์เซอร์ได้ทันที
+- **วิธีแก้ไข:**
+  - **1. Internal Browser (`app/work_browser.py`):**
+    - โหมดออฟไลน์เป็นค่าเริ่มต้น (`browser_permissions.internet_enabled = False`): เปิด `*.pasadhi.local` และ LAN IP ได้ทันที และออกอินเทอร์เน็ตได้เมื่อผู้ใช้อนุญาต (พร้อมตัวเลือกจำกัดโดเมนที่อนุญาต)
+    - ป้องกัน SSRF (บล็อก `169.254.169.254`, link-local, DNS rebinding ชี้เข้า private IP, โปรโตคอล `file://`/`javascript:`, จำกัดขนาด 2 MiB, ตัด `<script>`/`<iframe>` และเรนเดอร์ปลอดภัยผ่าน `textContent` เท่านั้น)
+    - ปุ่ม **บันทึกเข้า RAG** ในหน้า Browser และเครื่องมือ `browse_url(url)` ให้ AI อ่านเว็บ/แอปใน VPS ได้ตรงจากแชต
+  - **2. Built-in Skills เขียนโค้ด / สร้างภาพ / สร้างวิดีโอ (`app/work_skills.py`, `app/work_agent.py`, `app/work_gui.py`):**
+    - เพิ่ม 3 Core Skills อัตโนมัติ (`coding-architect`, `image-studio`, `video-studio`) ใน `work_skills.py`
+    - เพิ่มเครื่องมือ `generate_image(prompt)` และ `generate_video(prompt)` ให้ AI สั่งสร้างภาพและวิดีโอบนเครื่องแล้วแสดงผลตรงในห้องแชตได้ทันที
+  - **3. Local Offline RAG VectorDB (`app/work_rag.py`):**
+    - ฐานข้อมูลเวกเตอร์ SQLite (`<config_dir>/rag/pasadhi-rag.sqlite3`, WAL mode, parameterized SQL ป้องกัน SQLi) พร้อมเวกเตอร์ **512-dim Hybrid Thai+EN Trigram/Word Cosine Similarity** ทำงานออฟไลน์ 100% ภายใน PASADHI VPS
+    - รองรับการเรียนรู้จากข้อความ, Markdown, โค้ด, PDF/ภาพ (ผ่าน `work_ocr`), และหน้าเว็บจาก Internal Browser, ค้นหาเชิงความหมาย (`query`), วิเคราะห์ฐานความรู้ (`analyze`: จำนวนเอกสาร/chunks/ขนาด/คำสำคัญเด่น), และดึงบริบท RAG เข้าแชตอัตโนมัติ + เครื่องมือ `rag_learn`, `rag_search`, `rag_analyze`
+  - **4. Local Domain & TCP IP:Port Gateway (`app/work_domains.py`):**
+    - เซิร์ฟเวอร์ Gateway (`0.0.0.0:8088`, กรองเฉพาะ LAN peers เท่านั้น) + ประกาศ **mDNS (`*.pasadhi.local`)**
+    - ทุกแอปที่ลงทะเบียนใน PASADHI VPS จะเข้าถึงได้จาก **ทุกเครื่อง Worker ใน LAN** ทั้งแบบ:
+      - Local Domain (`http://<slug>.pasadhi.local:8088/`)
+      - Zero-DNS LAN URL (`http://<LAN_IP>:8088/app/<slug>/` ไม่ต้องแก้ hosts)
+      - Direct TCP IP:Port (`<LAN_IP>:<port>`)
+      - หน้า Portal รวมแอปทั้งหมด (`http://<LAN_IP>:8088/`)
+  - **UI & API (`app/work_gui.py`, `app/work_ui/index.html`, `work.js`, `work.css`):** เพิ่มแท็บ **`◎ Browser & Domain`** และ **`⬡ RAG VectorDB`** พร้อม endpoint `/api/browser-permissions`, `/api/browser-fetch`, `/api/local-domains`, `/api/rag`, `/api/rag-ingest`, `/api/rag-query`, `/api/rag-delete`
+  - **Unit Tests (`app/test_work.py`):** เพิ่ม `test_internal_browser_permission_gate_and_ssrf_protection`, `test_local_domain_gateway_reverse_proxy_and_browser_resolution`, และ `test_rag_vectordb_learn_search_analyze_pdf_and_agent_tools`
+- **วันเวลา:** 2026-12-07 10:47 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work_vps.py app/test_work.py app/test_work_update.py app/test_core_runtime.py -v`: **51 passed in 19.57s**
+  - `node --check app/work_ui/work.js`: **OK**
+  - Push `main` และอัปเดต tag `v1.1.3` ขึ้น GitHub เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง (หากต้องการให้ Worker เครื่องอื่นใน LAN เข้าหน้า Portal พอร์ต `8088` ให้เปิดไฟร์วอลล์ `TCP 8088` เพิ่มบนเครื่องโฮสต์เช่นเดียวกับพอร์ต `9443`)
+
+---
+
 ## 2026-12-07 10:38 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** อัปเกรด **Chat & Local AI Agent (`v1.1.3`)** ครบ 3 ฟีเจอร์: (1) **กด Enter ส่งทันทีเมื่อข้อความมีบรรทัดเดียว**, (2) **สิทธิ์ Workspace สร้าง/อ่านไฟล์ + Local Offline OCR PDF/Image → Markdown**, และ (3) **ระบบจดจำ Skill และให้ AI สร้าง Skill เองได้ (`work_skills.py`)**
 - **วิธีแก้ไข:**

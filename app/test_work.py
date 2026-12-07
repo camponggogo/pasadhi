@@ -829,12 +829,14 @@ def test_ai_skill_memory_recall_and_self_creation(tmp_path, monkeypatch):
     assert 'สร้าง Skill เรียบร้อยแล้ว' in reply1
     assert len(skill_updates) == 1
 
-    # 2. Next chat automatically recalls the AI-created skill into system prompt!
+    # 2. Next chat automatically recalls the AI-created skill into system prompt (plus 3 built-in Coding/Image/Video skills)!
     skills = work_skills.list_skills(cfg_dir, workspace=ws_dir)
-    assert len(skills) == 1
-    assert skills[0]['created_by'] == 'ai'
+    slugs = {s['slug'] for s in skills}
+    assert {'coding-architect', 'image-studio', 'video-studio'}.issubset(slugs)
+    ai_skill = next(s for s in skills if s['name'] == 'สรุปใบแจ้งหนี้ PDF')
+    assert ai_skill['created_by'] == 'ai'
     recalled = work_skills.recall_skills(cfg_dir, 'ช่วยอ่านใบแจ้งหนี้ pdf นี้หน่อย', workspace=ws_dir)
-    assert len(recalled['matched']) == 1 and recalled['matched'][0]['slug'] == skills[0]['slug']
+    assert any(m['slug'] == ai_skill['slug'] for m in recalled['matched'])
 
     work_agent.chat(
         'ช่วยสรุปใบแจ้งหนี้ PDF เดือนนี้',
@@ -854,7 +856,159 @@ def test_ai_skill_memory_recall_and_self_creation(tmp_path, monkeypatch):
         assert ws.workspace_permissions() == {'granted': True}
         assert ws.save_workspace_permissions({'granted': False}) == {'granted': False}
         assert ws.save_workspace_permissions({'granted': True}) == {'granted': True}
-        deleted = ws.update_skills({'delete': skills[0]['slug']})
-        assert deleted['skills'] == []
+        deleted = ws.update_skills({'delete': ai_skill['slug']})
+        assert all(s['slug'] != ai_skill['slug'] for s in deleted['skills'])
     finally:
         ws.close()
+
+
+def test_internal_browser_permission_gate_and_ssrf_protection():
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import threading
+    from pasadhi.app import work_browser
+
+    # 1. Public internet is blocked by default when internet_enabled=False.
+    with pytest.raises(PermissionError, match='ออกอินเทอร์เน็ต'):
+        work_browser.validate_browse_url('https://example.com', internet_enabled=False)
+
+    # 2. Cloud metadata SSRF & unsafe schemes are ALWAYS blocked even when internet_enabled=True.
+    with pytest.raises(PermissionError):
+        work_browser.validate_browse_url('http://169.254.169.254/latest/meta-data/', internet_enabled=True)
+    for bad in ('file:///etc/passwd', 'javascript:alert(1)', 'ftp://example.com'):
+        with pytest.raises(ValueError):
+            work_browser.validate_browse_url(bad, internet_enabled=True)
+
+    # 3. Local HTTP page works in offline mode and strips <script> tags safely.
+    class DemoHandler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            body = b'<html><head><title>Local App</title><script>evil()</script></head><body><h1>Hello VPS</h1><a href="/next">Next</a></body></html>'
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    srv = ThreadingHTTPServer(('127.0.0.1', 0), DemoHandler)
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        page = work_browser.fetch_page(f'http://127.0.0.1:{srv.server_port}/', internet_enabled=False)
+        assert page['status'] == 200
+        assert page['is_local'] is True
+        assert page['title'] == 'Local App'
+        assert 'Hello VPS' in page['content']
+        assert 'evil()' not in page['content']
+        assert page['links'][0]['text'] == 'Next'
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_local_domain_gateway_reverse_proxy_and_browser_resolution():
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import threading
+    from urllib.request import Request, urlopen
+    from pasadhi.app import work_browser, work_domains
+
+    class UpstreamApp(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            body = f'<html><title>CRM</title><body>CRM OK path={self.path}</body></html>'.encode()
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    upstream = ThreadingHTTPServer(('127.0.0.1', 0), UpstreamApp)
+    threading.Thread(target=upstream.serve_forever, daemon=True).start()
+    gw = work_domains.LocalDomainGateway(port=0, bind_host='127.0.0.1', enable_mdns=False)
+    try:
+        reg = gw.register_app('crm', name='CRM Local', target_host='127.0.0.1', target_port=upstream.server_port)
+        assert reg['domain'] == 'crm.pasadhi.local'
+        assert gw.listening is True
+
+        # Portal lists the registered local domain for all LAN workers.
+        with urlopen(f'http://127.0.0.1:{gw.port}/', timeout=3) as resp:
+            portal = resp.read().decode('utf-8')
+        assert 'crm.pasadhi.local' in portal
+
+        # Zero-DNS LAN worker URL (/app/crm/...) proxies cleanly.
+        with urlopen(f'http://127.0.0.1:{gw.port}/app/crm/dashboard', timeout=3) as resp:
+            proxied = resp.read().decode('utf-8')
+        assert 'CRM OK path=/dashboard' in proxied
+
+        # Virtual-host Host: crm.pasadhi.local proxies cleanly.
+        req = Request(f'http://127.0.0.1:{gw.port}/orders', headers={'Host': f'crm.pasadhi.local:{gw.port}'})
+        with urlopen(req, timeout=3) as resp:
+            vhost_body = resp.read().decode('utf-8')
+        assert 'CRM OK path=/orders' in vhost_body
+
+        # Internal Browser resolves crm.pasadhi.local directly in offline mode.
+        page = work_browser.fetch_page('http://crm.pasadhi.local/hello', internet_enabled=False, local_resolver=gw.resolve_domain)
+        assert 'CRM OK path=/hello' in page['content']
+    finally:
+        gw.close()
+        upstream.shutdown()
+        upstream.server_close()
+
+
+def test_rag_vectordb_learn_search_analyze_pdf_and_agent_tools(tmp_path):
+    from pasadhi.app import work_agent, work_rag
+
+    cfg_dir = tmp_path / 'cfg'
+    ws_dir = tmp_path / 'ws'
+    cfg_dir.mkdir()
+    ws_dir.mkdir()
+
+    # Ingest Thai note + PDF file into local SQLite RAG VectorDB.
+    doc1 = work_rag.ingest_text(
+        cfg_dir,
+        title='คู่มือเครือข่าย LAN PASADHI',
+        content='เครื่อง Coordinator เปิดพอร์ต TCP 9443 และ UDP 45871 สำหรับเชื่อมต่อ Worker แบบไม่จำกัดจำนวน',
+        source='manual',
+        tags='lan, firewall',
+    )
+    assert doc1['chunk_count'] == 1 and doc1['duplicate'] is False
+
+    pdf = _make_sample_pdf(ws_dir / 'arch.pdf', 'PASADHI Hybrid Sexagesimal and Trit Engine')
+    doc2 = work_rag.ingest_file(cfg_dir, pdf, tags='pdf, core')
+    assert doc2['chunk_count'] == 1
+
+    # Semantic search in Thai and English.
+    hits_th = work_rag.query(cfg_dir, 'พอร์ต 9443 firewall', top_k=3)
+    assert hits_th and hits_th[0]['title'] == 'คู่มือเครือข่าย LAN PASADHI'
+    hits_en = work_rag.query(cfg_dir, 'Sexagesimal Trit Engine', top_k=3)
+    assert hits_en and hits_en[0]['title'] == 'arch.pdf'
+
+    # Analytics & agent tool dispatch (rag_learn, rag_search, rag_analyze, generate_image, generate_video).
+    stats = work_rag.analyze(cfg_dir)
+    assert stats['documents_count'] == 2 and stats['chunks_count'] == 2 and stats['vector_dim'] == 512
+
+    learned = work_agent.dispatch(
+        ws_dir, 'rag_learn',
+        {'title': 'API Note', 'content': 'Local Domain Gateway runs on port 8088.'},
+        lambda *a: True, config_dir=cfg_dir,
+    )
+    assert 'Stored in RAG VectorDB' in learned
+    searched = work_agent.dispatch(ws_dir, 'rag_search', {'query': 'port 8088'}, lambda *a: True, config_dir=cfg_dir)
+    assert 'API Note' in searched
+    analyzed = work_agent.dispatch(ws_dir, 'rag_analyze', {}, lambda *a: True, config_dir=cfg_dir)
+    assert '"documents_count": 3' in analyzed
+
+    media_calls = []
+    img_res = work_agent.dispatch(
+        ws_dir, 'generate_image', {'prompt': 'neon lotus'}, lambda *a: True,
+        media_generator=lambda k, p: (media_calls.append((k, p)) or f'ok:{k}'),
+    )
+    vid_res = work_agent.dispatch(
+        ws_dir, 'generate_video', {'prompt': 'flying drone'}, lambda *a: True,
+        media_generator=lambda k, p: (media_calls.append((k, p)) or f'ok:{k}'),
+    )
+    assert img_res == 'ok:image' and vid_res == 'ok:video'
+    assert media_calls == [('image', 'neon lotus'), ('video', 'flying drone')]

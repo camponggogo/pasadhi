@@ -18,7 +18,7 @@ import time
 from urllib.parse import urlsplit
 import webbrowser
 
-from pasadhi.app import DESKTOP_VERSION, budget, core_runtime, identity, probe, shared_ai, work_agent, work_fleet, work_groups, work_media, work_memory, work_ocr, work_pqc_payment, work_presets, work_skills, work_storage, work_update, work_vps
+from pasadhi.app import DESKTOP_VERSION, budget, core_runtime, identity, probe, shared_ai, work_agent, work_browser, work_domains, work_fleet, work_groups, work_media, work_memory, work_ocr, work_pqc_payment, work_presets, work_rag, work_skills, work_storage, work_update, work_vps
 
 
 ASSETS = Path(__file__).with_name('work_ui')
@@ -39,7 +39,7 @@ if not ICON_PNG_512.is_file():
 ICON_ICO = ASSETS / 'pasadhi.ico'
 if not ICON_ICO.is_file():
     ICON_ICO = ASSETS.parents[1] / 'brand' / 'pasadhi.ico'
-UPLOADS = {'.png', '.jpg', '.jpeg', '.webp', '.pdf', '.wav', '.mp3', '.m4a', '.flac', '.ogg', '.webm', '.json'}
+UPLOADS = {'.png', '.jpg', '.jpeg', '.webp', '.pdf', '.md', '.txt', '.py', '.js', '.ts', '.html', '.css', '.wav', '.mp3', '.m4a', '.flac', '.ogg', '.webm', '.json'}
 MAX_BODY = 20 * 1024 * 1024
 GLOBAL_CENTER_PAYMENT_URL = 'https://campong.co.th/projects/pasadhi/payment'
 BILLING_ENABLED = os.environ.get('PASADHI_BILLING_ENABLED') == '1'
@@ -92,10 +92,12 @@ class Workspace:
         self.broadcaster = work_groups.GroupBroadcaster()
         self.lan_server = work_groups.LanGroupServer(local_worker_provider=self.worker_resources)
         self.lan_heartbeat = work_groups.LanHeartbeatRunner(resource_provider=self.worker_resources)
+        self.domain_gateway = work_domains.LocalDomainGateway()
         self.events = deque()
         self.review = None
         self.thread = None
         self._restore_active_lan_group()
+        self._restore_local_domains()
 
     def discover_groups(self, *, auto_join=False):
         result = work_fleet.discover(self.config.parent, broadcaster=self.broadcaster)
@@ -172,7 +174,29 @@ class Workspace:
         except Exception:
             pass
 
+    def _restore_local_domains(self):
+        try:
+            config, _ = self.read_settings()
+            saved = config.get('local_domains')
+            if isinstance(saved, list) and saved:
+                for item in saved:
+                    if not isinstance(item, dict):
+                        continue
+                    try:
+                        self.domain_gateway.register_app(
+                            item.get('slug', ''),
+                            name=item.get('name', ''),
+                            target_host=item.get('target_host', '127.0.0.1'),
+                            target_port=int(item.get('target_port', 8000)),
+                            protocol=item.get('protocol', 'http'),
+                        )
+                    except (ValueError, TypeError):
+                        continue
+        except Exception:
+            pass
+
     def close(self):
+        self.domain_gateway.close()
         self.lan_heartbeat.close()
         self.lan_server.close()
         self.broadcaster.close()
@@ -234,6 +258,136 @@ class Workspace:
         else:
             raise ValueError('แนบไฟล์ PDF/ภาพ หรือระบุพาธไฟล์ใน Workspace ก่อนแปลงเป็น Markdown')
         return work_ocr.document_to_markdown(src)
+
+    def browser_permissions(self):
+        config, _ = self.read_settings()
+        raw = config.get('browser_permissions')
+        if not isinstance(raw, dict):
+            return {'internet_enabled': False, 'allowed_domains': []}
+        domains = raw.get('allowed_domains')
+        if not isinstance(domains, list):
+            domains = []
+        return {
+            'internet_enabled': raw.get('internet_enabled') is True,
+            'allowed_domains': [str(d).strip().lower() for d in domains if isinstance(d, str) and d.strip()][:32],
+        }
+
+    def save_browser_permissions(self, payload):
+        internet_enabled = payload.get('internet_enabled') is True
+        raw_domains = payload.get('allowed_domains', [])
+        if isinstance(raw_domains, str):
+            raw_domains = [d.strip() for d in raw_domains.split(',') if d.strip()]
+        if not isinstance(raw_domains, list):
+            raise ValueError('รายการโดเมนที่อนุญาตไม่ถูกต้อง')
+        clean_domains = []
+        for item in raw_domains[:32]:
+            text = str(item).strip().lower().lstrip('.')
+            if text and re.fullmatch(r'[a-z0-9.-]{1,120}', text):
+                clean_domains.append(text)
+        with self.config_lock:
+            config, _ = self.read_settings()
+            config['browser_permissions'] = {
+                'internet_enabled': internet_enabled,
+                'allowed_domains': list(dict.fromkeys(clean_domains)),
+            }
+            self.write_config(config)
+        return self.browser_permissions()
+
+    def browse_url(self, raw_url):
+        perms = self.browser_permissions()
+        return work_browser.fetch_page(
+            raw_url,
+            internet_enabled=perms['internet_enabled'],
+            allowed_domains=perms['allowed_domains'],
+            local_resolver=self.domain_gateway.resolve_domain,
+        )
+
+    def local_domains_status(self):
+        return self.domain_gateway.status()
+
+    def update_local_domains(self, payload):
+        if 'remove' in payload and payload['remove'] is not None:
+            slug = work_domains.normalize_app_slug(str(payload['remove']))
+            self.domain_gateway.unregister_app(slug)
+        elif payload.get('start_gateway') is True:
+            self.domain_gateway.ensure_started()
+        else:
+            self.domain_gateway.register_app(
+                payload.get('slug', ''),
+                name=str(payload.get('name') or ''),
+                target_host=str(payload.get('target_host') or '127.0.0.1'),
+                target_port=payload.get('target_port', 8000),
+                protocol=str(payload.get('protocol') or 'http'),
+            )
+        with self.config_lock:
+            config, _ = self.read_settings()
+            config['local_domains'] = [
+                {
+                    'slug': item['slug'],
+                    'name': item['name'],
+                    'target_host': item['target_host'],
+                    'target_port': item['target_port'],
+                    'protocol': item['protocol'],
+                }
+                for item in self.domain_gateway.list_apps()
+            ]
+            self.write_config(config)
+        return self.local_domains_status()
+
+    def rag_status(self):
+        return work_rag.analyze(self.config.parent)
+
+    def rag_ingest(self, payload):
+        tags = str(payload.get('tags') or '')
+        if payload.get('attachment'):
+            src = self.lookup(payload['attachment'])
+            saved = work_rag.ingest_file(self.config.parent, src, title=str(payload.get('title') or ''), tags=tags)
+        elif payload.get('workspace') and payload.get('path'):
+            if not self.workspace_permissions()['granted']:
+                raise ValueError('เปิดสิทธิ์ Workspace ก่อนนำเข้าไฟล์เข้า RAG VectorDB')
+            ws_root = Path(payload['workspace']).expanduser().resolve(strict=True)
+            src = work_agent.workspace_file(ws_root, payload['path'])
+            saved = work_rag.ingest_file(self.config.parent, src, title=str(payload.get('title') or ''), tags=tags)
+        elif payload.get('url'):
+            page = self.browse_url(str(payload['url']))
+            saved = work_rag.ingest_text(
+                self.config.parent,
+                title=str(payload.get('title') or page.get('title') or page.get('url')),
+                content=str(page.get('content') or ''),
+                source=f'web:{page.get("url", "")}',
+                tags=tags or 'web',
+            )
+        else:
+            saved = work_rag.ingest_text(
+                self.config.parent,
+                title=str(payload.get('title') or ''),
+                content=str(payload.get('content') or ''),
+                source=str(payload.get('source') or 'manual'),
+                tags=tags,
+            )
+        return {'saved': saved, 'rag': self.rag_status()}
+
+    def rag_query(self, payload):
+        hits = work_rag.query(self.config.parent, str(payload.get('query') or ''), top_k=int(payload.get('top_k') or 5))
+        return {'hits': hits}
+
+    def rag_delete(self, payload):
+        work_rag.delete_document(self.config.parent, str(payload.get('id') or ''))
+        return self.rag_status()
+
+    def _chat_media_generator(self, status):
+        def _run(media_kind, media_prompt):
+            if not media_prompt:
+                raise ValueError('ระบุ Prompt สำหรับสร้างภาพหรือวิดีโอ')
+            preset = work_presets.VIDEO if media_kind == 'video' else work_presets.IMAGE
+            graph = work_presets.workflow(preset)
+            suffix = work_presets.EXTENSIONS[preset]
+            output = self.file(suffix)
+            shared_ai.run('comfy', lambda port: work_media.generation(
+                media_prompt, graph, output, port, status=status), status)
+            self.emit('output', output.name)
+            return f'Generated {media_kind} ({preset}) and displayed in Chat: {output.name}'
+        return _run
 
     def save_settings(self, payload):
         with self.config_lock:
@@ -881,6 +1035,9 @@ class Workspace:
                         workspace_granted=ws_granted,
                         documents=docs_arg,
                         on_skills_changed=lambda: self.emit('skills', self.skills_view(ws_path)),
+                        on_rag_changed=lambda: self.emit('rag', self.rag_status()),
+                        media_generator=self._chat_media_generator(status),
+                        browser_fetcher=self.browse_url,
                         **runtime,
                     )
                 if data.get('runtime') == 'vps':
@@ -1071,9 +1228,16 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.respond(200, {'share': state.read_settings()[1].to_dict(), 'version': DESKTOP_VERSION,
                                    'presets': work_presets.EXTENSIONS, 'credits': state.credits_status(),
                                    'workspace_permissions': state.workspace_permissions(),
+                                   'browser_permissions': state.browser_permissions(),
                                    'skills': state.skills_view()['skills']})
             elif path == '/api/skills':
                 self.respond(200, state.skills_view())
+            elif path == '/api/browser-permissions':
+                self.respond(200, state.browser_permissions())
+            elif path == '/api/local-domains':
+                self.respond(200, state.local_domains_status())
+            elif path == '/api/rag':
+                self.respond(200, state.rag_status())
             elif path == '/api/credits-status':
                 self.respond(200, state.credits_status())
             elif path == '/api/ollama-models':
@@ -1146,6 +1310,18 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.respond(200, state.update_skills(payload))
             elif self.path == '/api/ocr':
                 self.respond(200, state.ocr_to_markdown(payload))
+            elif self.path == '/api/browser-permissions':
+                self.respond(200, state.save_browser_permissions(payload))
+            elif self.path == '/api/browser-fetch':
+                self.respond(200, state.browse_url(payload.get('url', '')))
+            elif self.path == '/api/local-domains':
+                self.respond(200, state.update_local_domains(payload))
+            elif self.path == '/api/rag-ingest':
+                self.respond(200, state.rag_ingest(payload))
+            elif self.path == '/api/rag-query':
+                self.respond(200, state.rag_query(payload))
+            elif self.path == '/api/rag-delete':
+                self.respond(200, state.rag_delete(payload))
             elif self.path == '/api/storage-paths':
                 self.respond(200, state.update_storage_paths(payload))
             elif self.path == '/api/fleet-job':

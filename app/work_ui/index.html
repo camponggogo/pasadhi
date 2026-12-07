@@ -20,6 +20,8 @@
         <button class="nav" data-view="dashboard"><span aria-hidden="true">◫</span> Dashboard</button>
         <button class="nav current" data-view="chat"><span aria-hidden="true">◉</span> แชต</button>
         <button class="nav" data-view="media"><span aria-hidden="true">◇</span> ภาพและวิดีโอ</button>
+        <button class="nav" data-view="browser"><span aria-hidden="true">◎</span> Browser &amp; Domain</button>
+        <button class="nav" data-view="rag"><span aria-hidden="true">⬡</span> RAG VectorDB</button>
         <button class="nav" data-view="workers"><span aria-hidden="true">◈</span> Worker List</button>
         <button class="nav" data-view="credits"><span aria-hidden="true">✦</span> ซื้อเครดิต</button>
         <button class="nav" data-view="updates"><span aria-hidden="true">↑</span> Update</button>
@@ -451,6 +453,133 @@
             </div>
           </form>
         </section>
+        <section class="view stacked" id="browser" hidden>
+          <div class="heading">
+            <h1>Internal Browser &amp; Local PASADHI Domains</h1>
+            <p>เปิดเว็บภายในวง LAN / <code>*.pasadhi.local</code> ได้ทันที หรืออนุญาตออกอินเทอร์เน็ตแบบควบคุมสิทธิ์ และเปิดโดเมนให้ทุกเครื่อง Worker เข้าใช้งานแอปใน PASADHI VPS</p>
+          </div>
+          <div class="plate form-stack">
+            <div class="dash-panel-head">
+              <h2>Internal Browser (ปลอดภัย · ไม่รันสคริปต์แปลกปลอม)</h2>
+              <label class="check"><input type="checkbox" id="browser-internet"> อนุญาตออกอินเทอร์เน็ต</label>
+            </div>
+            <label>จำกัดเฉพาะโดเมนที่อนุญาตเมื่อออกเน็ต (เว้นว่าง = อนุญาตทุกเว็บ HTTPS)
+              <input id="browser-allow-domains" placeholder="เช่น campong.co.th, github.com, wikipedia.org">
+            </label>
+            <form id="browser-form" class="browser-bar">
+              <button type="button" class="subtle" id="browser-back" disabled>←</button>
+              <input id="browser-url" placeholder="พิมพ์ URL เช่น http://crm.pasadhi.local:8088/ หรือ http://127.0.0.1:8000 หรือ https://campong.co.th/projects/pasadhi/">
+              <button type="submit" class="primary" id="browser-go">เปิดเว็บ</button>
+              <button type="button" class="subtle" id="browser-save-rag" disabled>บันทึกเข้า RAG</button>
+            </form>
+            <p id="browser-meta" class="device-note" role="status">โหมดออฟไลน์ · เปิด <code>*.pasadhi.local</code> และ LAN IP ได้ทันที (ติ๊ก “อนุญาตออกอินเทอร์เน็ต” เพื่อเข้าเว็บภายนอก)</p>
+            <div id="browser-viewer" class="browser-viewer" hidden>
+              <h3 id="browser-title"></h3>
+              <pre id="browser-content" class="browser-content"></pre>
+              <div id="browser-links" class="browser-links"></div>
+            </div>
+          </div>
+
+          <div class="plate form-stack">
+            <div class="dash-panel-head">
+              <h2>Local Domain &amp; TCP IP:Port Gateway (ทุก Worker เปิดดูผ่านเบราว์เซอร์ได้)</h2>
+              <button type="button" class="subtle" id="start-domain-gw">เปิด / รีเฟรช Gateway</button>
+            </div>
+            <p id="domain-portal-status" class="device-note" role="status">กำลังตรวจสอบ PASADHI Local Domain Gateway…</p>
+            <form id="local-domain-form" class="domain-form-grid">
+              <label>ชื่อ Local Domain (.pasadhi.local)
+                <input id="domain-slug" placeholder="เช่น crm, webui, api" maxlength="32" required>
+              </label>
+              <label>ชื่อแสดงผล
+                <input id="domain-name" placeholder="เช่น แอป CRM ใน VPS" maxlength="60">
+              </label>
+              <label>Target IP (Local / LAN)
+                <input id="domain-host" value="127.0.0.1" required>
+              </label>
+              <label>TCP Port
+                <input id="domain-port" type="number" min="1024" max="65535" value="8000" required>
+              </label>
+              <label>โหมด
+                <select id="domain-proto">
+                  <option value="http">HTTP Reverse Proxy + Local Domain</option>
+                  <option value="tcp">Direct TCP IP:Port</option>
+                </select>
+              </label>
+              <div class="actions domain-submit-wrap">
+                <button type="submit" class="primary" id="add-local-domain">+ ลงทะเบียน Local Domain</button>
+              </div>
+            </form>
+            <div id="local-domains-list" class="domain-list" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <section class="view stacked" id="rag" hidden>
+          <div class="heading">
+            <h1>RAG VectorDB · หน่วยความจำและวิเคราะห์ภายใน PASADHI VPS</h1>
+            <p>เรียนรู้ จดจำ ค้นหาเชิงความหมาย (512-dim Hybrid Vector + SQLite) และวิเคราะห์เอกสาร/PDF/เว็บแบบออฟไลน์ 100% ภายในเครื่อง</p>
+          </div>
+          <div class="dash-kpi-grid">
+            <article class="plate dash-kpi">
+              <span class="dash-kpi-label">เอกสารที่เรียนรู้แล้ว</span>
+              <strong class="dash-kpi-val" id="rag-docs-count">0</strong>
+              <small>Documents ใน PASADHI VPS</small>
+            </article>
+            <article class="plate dash-kpi">
+              <span class="dash-kpi-label">Vector Chunks</span>
+              <strong class="dash-kpi-val" id="rag-chunks-count">0</strong>
+              <small>512-dim Thai+EN Vectors</small>
+            </article>
+            <article class="plate dash-kpi">
+              <span class="dash-kpi-label">ปริมาณข้อความรวม</span>
+              <strong class="dash-kpi-val" id="rag-chars-count">0</strong>
+              <small>ตัวอักษรที่จัดดัชนี</small>
+            </article>
+            <article class="plate dash-kpi">
+              <span class="dash-kpi-label">ขนาดฐานข้อมูล VectorDB</span>
+              <strong class="dash-kpi-val" id="rag-db-size">0 KB</strong>
+              <small>SQLite WAL Local</small>
+            </article>
+          </div>
+
+          <div class="plate form-stack">
+            <div class="dash-panel-head">
+              <h2>สอนความรู้ใหม่เข้า RAG VectorDB (ข้อความ / Markdown / PDF / OCR)</h2>
+              <div class="actions">
+                <label class="button subtle">+ นำเข้าไฟล์ PDF / ภาพ / โค้ด <input id="rag-file-input" class="sr-only" type="file" accept=".pdf,.md,.txt,.json,.py,.js,.ts,.html,.css,.png,.jpg,.jpeg,.webp"></label>
+                <button type="button" class="quiet" id="rag-refresh">รีเฟรช</button>
+              </div>
+            </div>
+            <form id="rag-learn-form" class="form-stack">
+              <div class="group-form-grid">
+                <label>หัวข้อ / ชื่อเอกสาร <input id="rag-title" placeholder="เช่น นโยบายบริษัท หรือ คู่มือระบบ API" required></label>
+                <label>แท็ก (คั่นด้วยจุลภาค) <input id="rag-tags" placeholder="เช่น policy, api, ภาษาไทย"></label>
+              </div>
+              <label>เนื้อหา / Markdown ที่ต้องการให้จดจำและวิเคราะห์
+                <textarea id="rag-content" rows="4" placeholder="วางข้อความ รายงาน หรือข้อมูลที่ต้องการให้ AI จดจำและค้นหาอัตโนมัติ…" required></textarea>
+              </label>
+              <div class="actions">
+                <button type="submit" class="primary" id="rag-learn-btn">บันทึกและสร้าง Vector</button>
+              </div>
+            </form>
+            <p id="rag-status" class="device-note" role="status"></p>
+          </div>
+
+          <div class="plate form-stack">
+            <h2>ค้นหาเชิงความหมาย &amp; วิเคราะห์หัวข้อสำคัญ (Semantic Search &amp; Analytics)</h2>
+            <div id="rag-keywords" class="rag-keywords"></div>
+            <form id="rag-search-form" class="browser-bar">
+              <input id="rag-query" placeholder="พิมพ์คำค้นหาภาษาไทยหรืออังกฤษ เช่น สรุปนโยบายความปลอดภัย หรือ พอร์ต 9443…">
+              <button type="submit" class="primary" id="rag-search-btn">ค้นหา Vector</button>
+            </form>
+            <div id="rag-results" class="rag-results" aria-live="polite"></div>
+          </div>
+
+          <div class="plate form-stack">
+            <h2>รายการเอกสารทั้งหมดใน RAG VectorDB</h2>
+            <div id="rag-docs-list" class="rag-results" aria-live="polite"></div>
+          </div>
+        </section>
+
         <section class="view stacked" id="updates" hidden>
           <div class="heading"><h1>Update</h1><p id="update-summary">ตรวจเวอร์ชันจาก GitHub Releases</p></div>
           <div class="plate form-stack">
