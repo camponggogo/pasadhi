@@ -651,3 +651,252 @@ def reserve(directory, share, selected_paths=None, custom_paths=None, target_pat
             _reserve_single(directory, item)
 
     return storage_status(directory, share, selected_paths=selected_paths, custom_paths=custom_paths)
+
+
+ALLOWED_BACKING_NAMES = {'pasadhi-share.img', 'pasadhi-share.vhdx'}
+
+
+def _find_drive_entry(status, target_path):
+    norm = validate_storage_target(target_path)
+    key = _path_key(norm)
+    entry = next((d for d in status['drives'] if _path_key(d['root']) == key), None)
+    if entry is None:
+        raise ValueError(f'ไม่พบไดรฟ์หรือ NAS เป้าหมาย: {norm}')
+    return entry
+
+
+def plan_drive_operation(
+    directory,
+    share,
+    target_path,
+    operation,
+    *,
+    new_size_bytes=None,
+    selected_paths=None,
+    custom_paths=None,
+    peer_workers=None,
+):
+    """Analyze impact of expand/shrink/cancel/wipe on a drive and compute LAN peer migration plan."""
+    op = str(operation or '').strip().lower()
+    if op not in {'expand', 'shrink', 'cancel', 'wipe'}:
+        raise ValueError('คำสั่งจัดการไดรฟ์ไม่ถูกต้อง (รองรับ expand, shrink, cancel, wipe)')
+    status = storage_status(directory, share, selected_paths=selected_paths, custom_paths=custom_paths)
+    entry = _find_drive_entry(status, target_path)
+    if not entry['online']:
+        raise ValueError(f'ไม่สามารถเข้าถึง {entry["root"]}: {entry.get("error") or "ออฟไลน์"}')
+
+    current = int(entry['reserved_bytes'])
+    free = int(entry['free_bytes'])
+    max_possible = current + free
+
+    if op == 'expand':
+        target_bytes = int(new_size_bytes or 0) // MIB * MIB
+        if target_bytes <= current:
+            raise ValueError('ขนาดใหม่สำหรับการขยายต้องมากกว่าพื้นที่ที่จองอยู่ปัจจุบัน')
+        if target_bytes > max_possible:
+            raise ValueError('พื้นที่ว่างบนไดรฟ์นี้ไม่เพียงพอสำหรับการขยายขนาดที่ระบุ')
+        bytes_at_risk = 0
+    elif op == 'shrink':
+        if current <= 0:
+            raise ValueError('ไดรฟ์นี้ยังไม่ได้จองพื้นที่ จึงไม่สามารถย่อได้')
+        target_bytes = int(new_size_bytes or 0) // MIB * MIB
+        if target_bytes < MIN_RESERVE_BYTES:
+            raise ValueError('ขนาดหลังย่อต้องไม่น้อยกว่า 64 MiB (หากต้องการยกเลิกทั้งหมดให้เลือก "ยกเลิก")')
+        if target_bytes >= current:
+            raise ValueError('ขนาดใหม่สำหรับการย่อต้องน้อยกว่าพื้นที่ที่จองอยู่ปัจจุบัน')
+        bytes_at_risk = current - target_bytes
+    elif op in ('cancel', 'wipe'):
+        target_bytes = 0 if op == 'cancel' else current
+        bytes_at_risk = current
+    else:
+        target_bytes = current
+        bytes_at_risk = 0
+
+    # Evaluate peer machines in the LAN group that can receive migrated data first.
+    peers_selected = []
+    migrated_bytes = 0
+    remaining = bytes_at_risk
+    for worker in (peer_workers or []):
+        if not isinstance(worker, dict) or not worker.get('online') or worker.get('is_self'):
+            continue
+        offered = (worker.get('resource') or {}).get('offered') or {}
+        peer_disk_gib = float(offered.get('disk_gib', worker.get('disk_gib', 0)) or 0)
+        peer_bytes = int(peer_disk_gib * 1024**3) // MIB * MIB
+        if peer_bytes <= 0:
+            continue
+        take = min(remaining, peer_bytes)
+        if take > 0:
+            peers_selected.append({
+                'id': str(worker.get('id') or 'peer'),
+                'host': str(worker.get('host') or ''),
+                'available_bytes': peer_bytes,
+                'allocated_bytes': take,
+            })
+            migrated_bytes += take
+            remaining -= take
+            if remaining <= 0:
+                break
+
+    shortfall_bytes = max(0, bytes_at_risk - migrated_bytes)
+    can_migrate_all = bytes_at_risk == 0 or shortfall_bytes == 0
+    needs_peer_expansion = shortfall_bytes > 0
+    requires_loss_confirm = op in {'shrink', 'cancel', 'wipe'} and (shortfall_bytes > 0 or op == 'wipe')
+
+    if op == 'expand':
+        warning_th = f'พร้อมขยายพื้นที่บน {entry["root"]} เป็น {target_bytes / 1024**3:.2f} GiB แบบไม่กระทบระบบอื่น (ข้อมูลไม่สูญหาย)'
+    elif op == 'wipe':
+        warning_th = (
+            f'คำเตือน: การล้างข้อมูลบน {entry["root"]} ({current / 1024**3:.2f} GiB) '
+            + (f'สามารถย้ายข้อมูลไปเครื่องอื่นในกลุ่มก่อนได้ {migrated_bytes / 1024**3:.2f} GiB ' if migrated_bytes > 0 else 'ไม่พบพื้นที่ปลายทางบนเครื่องอื่นในกลุ่ม ')
+            + (f'และยังขาดพื้นที่อีก {shortfall_bytes / 1024**3:.2f} GiB — สามารถส่งคำขออนุมัติขยาย Disk ไปยังเครื่องในกลุ่มได้ หรือหากยืนยันล้างข้อมูล ข้อมูลบางส่วนจะสูญหายถาวร'
+               if shortfall_bytes > 0 else '— หากยืนยันล้างข้อมูล ข้อมูลบนไดรฟ์นี้จะถูกล้างถาวร')
+        )
+    elif shortfall_bytes > 0:
+        warning_th = (
+            f'คำเตือน: พื้นที่เครื่องอื่นในกลุ่มไม่เพียงพอสำหรับย้ายข้อมูลก่อนปรับ/ยกเลิก {entry["root"]} '
+            f'(ต้องการย้าย {bytes_at_risk / 1024**3:.2f} GiB · ย้ายได้ {migrated_bytes / 1024**3:.2f} GiB · ขาด {shortfall_bytes / 1024**3:.2f} GiB) — '
+            'สามารถส่งคำขออนุมัติขยาย Disk ไปยังเครื่องอื่นในกลุ่มก่อนได้ หรือหากยืนยันดำเนินการต่อ ข้อมูลบางส่วนจะสูญหายถาวร'
+        )
+    else:
+        warning_th = (
+            f'พร้อมย้ายข้อมูล {migrated_bytes / 1024**3:.2f} GiB ไปยังเครื่องอื่นในกลุ่ม ({len(peers_selected)} เครื่อง) '
+            f'ก่อนดำเนินการ {op} บน {entry["root"]} โดยไม่กระทบระบบอื่น'
+        )
+
+    return {
+        'operation': op,
+        'target': entry['root'],
+        'path': entry['path'],
+        'current_bytes': current,
+        'target_bytes': target_bytes,
+        'bytes_at_risk': bytes_at_risk,
+        'migrated_bytes': migrated_bytes,
+        'shortfall_bytes': shortfall_bytes,
+        'can_migrate_all': can_migrate_all,
+        'needs_peer_expansion_approval': needs_peer_expansion,
+        'requires_permanent_loss_confirmation': requires_loss_confirm,
+        'peers_selected': peers_selected,
+        'warning_th': warning_th,
+    }
+
+
+def _zero_fill_handle(stream, count_bytes):
+    zero_block = b'\x00' * CHUNK_SIZE
+    remaining = count_bytes
+    while remaining > 0:
+        chunk = zero_block if remaining >= CHUNK_SIZE else b'\x00' * remaining
+        stream.write(chunk)
+        remaining -= len(chunk)
+
+
+def execute_drive_operation(
+    directory,
+    share,
+    target_path,
+    operation,
+    *,
+    new_size_bytes=None,
+    selected_paths=None,
+    custom_paths=None,
+    peer_workers=None,
+    request_peer_expand=False,
+    confirm_permanent_data_loss=False,
+    migrate_callback=None,
+    expand_request_callback=None,
+):
+    """Safely expand, shrink, cancel, or wipe a PASADHI drive reservation without affecting other systems."""
+    plan = plan_drive_operation(
+        directory,
+        share,
+        target_path,
+        operation,
+        new_size_bytes=new_size_bytes,
+        selected_paths=selected_paths,
+        custom_paths=custom_paths,
+        peer_workers=peer_workers,
+    )
+    op = plan['operation']
+    backing = Path(plan['path'])
+    if backing.is_symlink() or backing.name not in ALLOWED_BACKING_NAMES:
+        raise ValueError('ไฟล์พื้นที่แชร์ไม่ถูกต้องหรือเป็น Symlink')
+
+    expand_sent = None
+    if request_peer_expand and plan['needs_peer_expansion_approval'] and expand_request_callback is not None:
+        expand_sent = expand_request_callback(plan)
+
+    if plan['requires_permanent_loss_confirmation'] and not confirm_permanent_data_loss:
+        return {
+            'ok': False,
+            'requires_confirmation': True,
+            'plan': plan,
+            'expand_request': expand_sent,
+            'storage': storage_status(directory, share, selected_paths=selected_paths, custom_paths=custom_paths),
+        }
+
+    # Attempt non-disruptive peer migration before modifying/cancelling/wiping local disk.
+    migration_result = None
+    if plan['bytes_at_risk'] > 0 and plan['peers_selected'] and migrate_callback is not None:
+        migration_result = migrate_callback(plan)
+
+    if op == 'expand':
+        target_bytes = plan['target_bytes']
+        backing.parent.mkdir(parents=True, exist_ok=True)
+        if not backing.exists():
+            with TemporaryDirectory(prefix='.expand-', dir=backing.parent) as working:
+                cand = Path(working) / 'pasadhi-share.img'
+                _chunked_zero_fill(cand, target_bytes)
+                _publish_file(cand, backing.parent / 'pasadhi-share.img')
+        elif backing.suffix.lower() == '.img':
+            delta = target_bytes - backing.stat().st_size
+            if delta > 0:
+                with backing.open('r+b') as stream:
+                    stream.seek(0, os.SEEK_END)
+                    _zero_fill_handle(stream, delta)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+        else:
+            # Convert fixed VHDX cleanly to an expanded preallocated .img without corrupting live system.
+            img_path = backing.with_suffix('.img')
+            with TemporaryDirectory(prefix='.expand-', dir=backing.parent) as working:
+                cand = Path(working) / img_path.name
+                _chunked_zero_fill(cand, target_bytes)
+                os.replace(cand, img_path)
+            backing.unlink(missing_ok=True)
+    elif op == 'shrink':
+        target_bytes = plan['target_bytes']
+        if not backing.is_file():
+            raise ValueError('ไม่พบไฟล์พื้นที่จองบนไดรฟ์นี้')
+        if backing.suffix.lower() == '.img':
+            with backing.open('r+b') as stream:
+                stream.truncate(target_bytes)
+                stream.flush()
+                os.fsync(stream.fileno())
+        else:
+            img_path = backing.with_suffix('.img')
+            with TemporaryDirectory(prefix='.shrink-', dir=backing.parent) as working:
+                cand = Path(working) / img_path.name
+                _chunked_zero_fill(cand, target_bytes)
+                os.replace(cand, img_path)
+            backing.unlink(missing_ok=True)
+    elif op == 'cancel':
+        if backing.is_file() and not backing.is_symlink():
+            backing.unlink()
+    elif op == 'wipe':
+        if backing.is_file() and not backing.is_symlink():
+            size = backing.stat().st_size
+            with backing.open('r+b') as stream:
+                stream.seek(0)
+                _zero_fill_handle(stream, size)
+                stream.flush()
+                os.fsync(stream.fileno())
+
+    updated = storage_status(directory, share, selected_paths=selected_paths, custom_paths=custom_paths)
+    return {
+        'ok': True,
+        'requires_confirmation': False,
+        'operation': op,
+        'plan': plan,
+        'migration': migration_result,
+        'expand_request': expand_sent,
+        'storage': updated,
+    }

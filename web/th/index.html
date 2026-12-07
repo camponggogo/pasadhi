@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PASADHI v1.1.0 — เครื่องประมวลผลกระจายเสมือนสำหรับฮาร์ดแวร์เก่าและ AI ออฟไลน์ภาษาไทย</title>
-<meta name="description" content="PASADHI v1.1.0 เปลี่ยนคอมพิวเตอร์เก่าในออฟฟิศให้เป็นคลัสเตอร์ AI ออฟไลน์ด้วย Hybrid Number-System Core (Rust Sexagesimal/Trit, C++20, Go PQC, Python), เข้ารหัส Post-Quantum TLS 1.3 X25519MLKEM768, ความจำแชต RAM-only และ 20 โมเดลไทย/สากล">
+<title>PASADHI v1.1.4 — เครือข่าย AI ออฟไลน์ Multi-Agent Org และคลัสเตอร์ประมวลผลสำหรับฮาร์ดแวร์เก่า</title>
+<meta name="description" content="PASADHI v1.1.4 รวมเครื่องออฟฟิศไม่จำกัดจำนวนเป็นคลัสเตอร์ AI ออฟไลน์ — Multi-AI Agent Bot พร้อมธรรมนูญ AI 6 ระดับ, ปรับฮาร์ดแวร์เรียลไทม์และย่อ/ขยาย/ล้างไดรฟ์โดยย้ายข้อมูลข้ามกลุ่มก่อน, RAG VectorDB ออฟไลน์, Internal Browser, โดเมน *.pasadhi.local, OCR PDF เป็น Markdown และเข้ารหัส Post-Quantum TLS 1.3 X25519MLKEM768">
 <link rel="canonical" href="https://pasadhi.tech/th/">
-<meta property="og:title" content="PASADHI v1.1.0 — เครื่องประมวลผลกระจายเสมือนสำหรับฮาร์ดแวร์เก่า">
-<meta property="og:description" content="Polyglot Hybrid Number-System Core (Rust, C++20, Go PQC, Python), เคอร์เนล Trit ลด RAM 4-5 เท่า, เข้ารหัส Post-Quantum และ Thai LLM ออฟไลน์">
+<meta property="og:title" content="PASADHI v1.1.4 — เครือข่าย AI ออฟไลน์ Multi-Agent Org และคลัสเตอร์ประมวลผล">
+<meta property="og:description" content="Multi-AI Agent Bot พร้อมธรรมนูญ AI 6 ระดับ, ปรับฮาร์ดแวร์เรียลไทม์และจัดการไดรฟ์ไม่กระทบระบบอื่น, RAG VectorDB ออฟไลน์, Hybrid Number-System Core และ Thai LLM ออฟไลน์">
 <meta property="og:image" content="https://campong.co.th/projects/pasadhi/brand/og.png">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <link rel="stylesheet" href="../theme.css">
@@ -17,29 +17,30 @@
 <header><div class="wrap nav">
   <a class="brand" href="../"><img class="brand-logo" src="../assets/pasadhi-logo.png" alt="" width="74" height="60"><b>PASADHI</b><small>ปัสสัทธิ</small></a>
   <nav>
-    <a href="#strengths">จุดแข็ง</a><a href="#upgrade">แกน v1.1.1</a><a href="#install">ติดตั้งคำสั่งเดียว</a>
+    <a href="#strengths">จุดแข็ง</a><a href="#upgrade">ฟีเจอร์ v1.1.4</a><a href="#install">ติดตั้งคำสั่งเดียว</a>
     <a href="#white-papers">White Papers</a><a href="#pricing">ราคา</a><a href="https://campong.co.th/projects/pasadhi/payment">ซื้อเครดิต</a><a href="#download">ดาวน์โหลด</a>
-    <a href="https://github.com/camponggogo/pasadhi#from-idle-machines-to-evidence">เรื่องเล่า</a><a href="../pitch/">Pitch</a></nav>
-  <a class="cta" href="#download">รับแอป</a>
-</div></header><aside class="wrap prototype-status" id="prototype-status"><strong>รุ่น v1.1.0 Hybrid Number-System Core พร้อมใช้งานจริง:</strong> แกน Rust Sexagesimal/Trit, เคอร์เนล C++20 Binary+Trit, Go PQC TLS 1.3 <code>X25519MLKEM768</code>, ความจำแชตเข้ารหัส RAM-only และแค็ตตาล็อก 20 โมเดล (รวม Thai LLM 5 ตระกูล) ผ่านการทดสอบครบแล้ว ส่วนระบบเครดิต เช่าเชิงพาณิชย์ และ Cloud เป็นแผนพัฒนา</aside>
+    <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md">วิธีแก้ปัญหา</a><a href="https://github.com/camponggogo/pasadhi/discussions">ชุมชน</a><a href="../pitch/">Pitch</a></nav>
+  <a class="cta" href="#download">รับรุ่น v1.1.4</a>
+</div></header><aside class="wrap prototype-status" id="prototype-status"><strong>รุ่น v1.1.4 พร้อมใช้งานจริง:</strong> Multi-AI Agent Bot พร้อมธรรมนูญ AI 6 ระดับ, ปรับสัดส่วนฮาร์ดแวร์แบบเรียลไทม์และย่อ/ขยาย/ยกเลิก/ล้างไดรฟ์โดยย้ายข้อมูลไปยังเครื่องอื่นในกลุ่มก่อน, RAG VectorDB ออฟไลน์, Internal Browser, โดเมน <code>*.pasadhi.local</code>, OCR PDF เป็น Markdown, ติดตั้งโมเดล AI แบบไม่พึ่ง Docker, Hybrid Number-System Core (Rust/C++20/Go PQC) และรองรับเครื่องไม่จำกัดจำนวนใน LAN ผ่านการทดสอบครบแล้ว ส่วนระบบเครดิตและเช่าเชิงพาณิชย์ยังอยู่ในแผนพัฒนา</aside>
 
 <section class="hero wrap">
   <div>
     <a class="release-pill" href="https://github.com/camponggogo/pasadhi/releases/latest"><span class="release-dot" aria-hidden="true"></span><span>รุ่นล่าสุด</span><strong data-release-version hidden></strong><span aria-hidden="true">↗</span></a>
-    <p class="eyebrow">Polyglot Hybrid Number-System Core · Post-Quantum · AI ภาษาไทยแบบ Offline</p>
+    <p class="eyebrow">v1.1.4 · Multi-AI Agent Org · ปรับฮาร์ดแวร์เรียลไทม์ · Post-Quantum · AI ออฟไลน์</p>
     <h1>คอมพิวเตอร์ในออฟฟิศคุณ<br><em>คือเครื่องที่คุณต้องการอยู่แล้ว</em></h1>
-    <p class="lead">PASADHI เปลี่ยน PC เก่า (RAM 2–8 GB, CPU SSE2/AVX2) ให้เป็นพื้นที่ประมวลผลและ AI ออฟไลน์หนึ่งเดียว
-      ผสาน Rust Sexagesimal &amp; Trit, เคอร์เนล C++20 ประหยัด RAM, Go Post-Quantum mTLS และ Docker/Ollama VPS ออฟไลน์ 20 โมเดล</p>
+    <p class="lead">PASADHI v1.1.4 รวม PC เก่าไม่จำกัดจำนวนเครื่อง (RAM 2–8 GB, CPU SSE2/AVX2) เป็นพื้นที่ประมวลผลและ AI ออฟไลน์หนึ่งเดียว
+      พร้อมทีม Multi-AI Agent Bot ภายใต้ธรรมนูญ AI ภายใน, ปรับฮาร์ดแวร์เรียลไทม์และจัดการไดรฟ์โดยย้ายข้อมูลข้ามกลุ่มอัตโนมัติ,
+      RAG VectorDB ออฟไลน์, แกน Rust/C++20/Go PQC และ Thai LLM ออฟไลน์แบบไม่บังคับ Docker</p>
     <div class="actions">
-      <a class="btn primary" href="#download">ดาวน์โหลด v1.1.0 · ฟรี</a>
+      <a class="btn primary" href="#download">ดาวน์โหลด v1.1.4 · ฟรี</a>
       <a class="btn ghost" href="#install">ติดตั้งครบระบบในคำสั่งเดียว</a>
     </div>
-    <div class="trust"><span>ไร้ 3rd-party native deps</span><span>TLS 1.3 X25519MLKEM768</span><span>Thai LLM ออฟไลน์</span><span>แกนหลัก MIT</span></div>
+    <div class="trust"><span>ไม่จำกัดเครื่องใน LAN</span><span>Multi-AI Org + ธรรมนูญ AI</span><span>ปรับฮาร์ดแวร์ &amp; ไดรฟ์เรียลไทม์</span><span>TLS 1.3 X25519MLKEM768</span></div>
   </div>
 
   <div class="hero-art release-snapshot">
-    <img src="../assets/pasadhi-work-v1.1.0-windows.png" width="1024" height="780" alt="PASADHI Work v1.1.0 บน Windows แสดงหน้าแชต โทนสีใหม่ หน่วยความจำเข้ารหัส และรายการ Worker">
-    <p>ภาพหน้าต่าง PASADHI Work v1.1.0 บน Windows · 1024 × 780<br>พรีวิวภาษาอังกฤษ <a href="../assets/pasadhi-work-v1.1.0-english-preview.png">เดสก์ท็อป</a> · <a href="../assets/pasadhi-work-v1.1.0-mobile-english-preview.png">มือถือ</a></p>
+    <img src="../assets/pasadhi-work-v1.1.4-windows.png" width="1024" height="780" alt="ภาพหน้าต่างจริง PASADHI Work v1.1.4 บน Windows แสดงครบ 10 เมนู ตัวเลือกโมเดลในหน้าแชต Skills การ์ด Share Resource และเลขรุ่น v1.1.4">
+    <p>ภาพหน้าต่างจริง PASADHI Work v1.1.4 บน Windows · 1024 × 780<br><a href="../assets/pasadhi-work-v1.1.4-windows.png">ดูภาพขนาดเต็ม</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md">คู่มือแก้ปัญหาพร้อมภาพจริง</a> · <a href="https://github.com/camponggogo/pasadhi/discussions">ชุมชน PASADHI</a></p>
   </div>
 </section>
 
@@ -97,10 +98,28 @@
 </section>
 
 <section class="wrap" id="upgrade">
-  <p class="eyebrow">อัปเกรด Major Version · v0.2.x → v1.0.0 → v1.1.0</p>
-  <h2>สถาปัตยกรรม Polyglot + Hybrid Number-System Core</h2>
-  <p class="sub">ยกระดับจากต้นแบบ Python สู่สถาปัตยกรรม 4 ภาษาที่ผสานเลขฐานสอง (Binary), ฐานสามสมดุล (Trit) และฐานหกสิบจุดตรึง (Fixed-Point Sexagesimal) ตามผลวัดจริงของแต่ละชั้นงาน</p>
+  <p class="eyebrow">วิวัฒนาการรุ่นหลัก · v1.0.0 → v1.1.0 → v1.1.4</p>
+  <h2>Polyglot Hybrid Core + Multi-AI Organization + คลัสเตอร์ปรับเรียลไทม์</h2>
+  <p class="sub">ต่อยอดจากแกนประมวลผล 4 ภาษา สู่แพลตฟอร์ม Multi-AI Agent ออฟไลน์เต็มรูปแบบ พร้อมปรับฮาร์ดแวร์และจัดการไดรฟ์แบบเรียลไทม์ข้ามเครื่องไม่จำกัดจำนวนในเครือข่าย LAN</p>
   <div class="grid2">
+    <article class="card">
+      <span class="tag live">ใหม่ใน v1.1.4 · MULTI-AI AGENT ORG &amp; ธรรมนูญ AI</span>
+      <h3>ทีม AI Bot อัตโนมัติภายใต้กฎหมายธรรมนูญภายใน 6 ระดับ</h3>
+      <ul>
+        <li><strong>สร้าง AI Bot และทีมงานได้เอง:</strong> กำหนดนิสัย หน้าที่หลัก ความเชี่ยวชาญเฉพาะ แยก Skill เฉพาะตัวกับ Skill กลางที่ใช้ร่วมกัน สร้างกลุ่ม/สายการรายงานผล ทำงานพร้อมกันหรือคุยร่วมกันระหว่าง Bot พร้อมจอติดตามบทสนทนาสด</li>
+        <li><strong>ธรรมนูญ AI ภายใน 6 ระดับบทลงโทษ:</strong> บังคับใช้ตามลำดับจากเบาไปหนัก (<code>ตักเตือน → งดให้คะแนน → ยึดคืนคะแนน → หยุดทำงานชั่วคราว → ยกเลิกคำสั่งทันที → ลบ Bot</code>) ดูแลโดยลำดับศักดิ์ <code>หัวหน้าทีม → ผู้บริหาร → คณะกรรมการ → Bot/ผู้ดูแลที่ผู้ใช้แต่งตั้ง</code></li>
+        <li><strong>RAG VectorDB, Browser, Local Domain &amp; OCR:</strong> ค้นความรู้ออฟไลน์ด้วย SQLite 512-dim VectorDB, Internal Browser ออกเน็ตเฉพาะเมื่ออนุญาต, โดเมน <code>*.pasadhi.local</code> + Reverse Proxy ใน LAN, OCR แปลง PDF/ภาพเป็น Markdown, สร้าง Skill เองได้ และกด <code>Enter</code> ส่งแชตบรรทัดเดียวทันที</li>
+      </ul>
+    </article>
+    <article class="card">
+      <span class="tag live">ใหม่ใน v1.1.4 · ปรับฮาร์ดแวร์เรียลไทม์ &amp; ย้ายข้อมูลไดรฟ์</span>
+      <h3>ปรับทรัพยากรสดและย่อ/ขยาย/ยกเลิก/ล้างไดรฟ์โดยไม่กระทบระบบอื่น</h3>
+      <ul>
+        <li><strong>ปรับ CPU / RAM / VRAM / Disk แบบเรียลไทม์:</strong> เลื่อนสไลเดอร์แล้วบันทึกและซิงก์ Heartbeat ในกลุ่ม LAN ทันที พร้อม Dashboard กราฟสดรองรับเครื่องไม่จำกัดจำนวน</li>
+        <li><strong>ย่อ ขยาย ยกเลิก และล้างไดรฟ์อย่างปลอดภัย:</strong> รองรับไดรฟ์ภายใน, USB และ NAS/SMB/NFS — ระบบจะย้ายข้อมูลไปยังเครื่องอื่นในกลุ่มก่อน หากพื้นที่กลุ่มไม่พอจะส่งคำขออนุมัติขยายดิสก์ไปยังเครื่องอื่นในกลุ่ม และบังคับให้ผู้ใช้ยืนยันยอมรับความเสี่ยงข้อมูลสูญหายถาวรก่อนล้างหรือปรับดิสก์ทุกครั้ง</li>
+        <li><strong>สลับใช้ Ollama อัตโนมัติเมื่อ Docker ติดสิทธิ์ + ไอคอนครบทุก OS:</strong> แก้ปัญหา <code>docker.sock permission denied</code> อัตโนมัติ เลือกโมเดล AI จากหน้าแชตได้ทันที และแสดงไอคอน PASADHI ครบทั้ง Windows, Linux, macOS, Android และ PWA</li>
+      </ul>
+    </article>
     <article class="card">
       <span class="tag live">L3 SCHEDULER &amp; L4 RECALL · RUST</span>
       <h3><code>core/rust</code> → <code>pasadhi-core</code> (std-only)</h3>
@@ -116,7 +135,7 @@
       <ul>
         <li><strong>C++20 <code>pasadhi-kernel</code>:</strong> บล็อก <code>f32</code>/<code>int8</code> GEMM + <code>gemv-trit-lut5</code> (1.60 b/wt เร็วกว่า INT8 บนเครื่อง SSE2 ปี 2006–2012) และ <code>gemv-trit-popcnt</code> (119.7 GOPS)</li>
         <li><strong>Tuned Go <code>pasadhi-pqc</code> (<code>GOGC=50</code>):</strong> TLS 1.3 <code>X25519MLKEM768</code> mTLS, ซอง ML-KEM-768, <code>.psdi</code> vault (ลด RAM คิว −23.6%) และส่งต่องานคำนวณให้ Rust</li>
-        <li><strong>Python + WebView2 <code>app/</code>:</strong> โทนสี Royal-Violet เข้มขึ้นสำหรับ v1.x, แค็ตตาล็อก VPS ออฟไลน์ และตัวอัปเดตตรวจ digest จาก GitHub</li>
+        <li><strong>Python + WebView2 <code>app/</code>:</strong> โทนสี Royal-Violet เข้มขึ้นสำหรับ v1.x, แค็ตตาล็อก VPS ออฟไลน์ และตัวอัปเดตอัตโนมัติในคลิกเดียว</li>
       </ul>
     </article>
   </div>
@@ -255,7 +274,7 @@
   <div class="release-table" tabindex="0" style="overflow-x:auto; max-width:100%">
 <!-- PASADHI DOWNLOADS START -->
 <table><thead><tr><th scope="col">Version</th><th scope="col">Windows</th><th scope="col">Linux</th><th scope="col">macOS</th><th scope="col">Android</th><th scope="col">PQC</th><th scope="col">Source</th><th scope="col">SHA-256</th></tr></thead><tbody>
-<tr><th scope="row">Latest · v1.1.1</th><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/PASADHI-1.1.1-windows-x64.zip">ZIP</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/PASADHI-Desktop-1.1.1-linux-source.tar.gz">Source</a> · <a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/PASADHI-Desktop-1.1.1-linux-x64.tar.gz">tar.gz</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/PASADHI-Desktop-1.1.1-macos-arm64.tar.gz">tar.gz</a> · <a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/PASADHI-Desktop-1.1.1-macos-source.tar.gz">Source</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/PASADHI-1.1.1-android-debug.apk">APK</a> · <a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/PASADHI-1.1.1-android-termux.zip">Termux</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/PASADHI-1.1.1-PQC.tar.gz">tar.gz</a> · <a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/PASADHI-1.1.1-PQC.zip">ZIP</a></td><td>—</td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/SHA256SUMS.txt">SHA-256</a></td></tr>
+<tr><th scope="row">Latest · v1.1.4</th><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/pasadhi-work.exe">Work EXE</a> · <a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/pasadhi-cli.exe">CLI EXE</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/PASADHI-Desktop-1.1.4-linux-x64.tar.gz">tar.gz</a> · <a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/PASADHI-Desktop-1.1.4-linux-source.tar.gz">Source</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/PASADHI-Desktop-1.1.4-macos-arm64.tar.gz">tar.gz</a> · <a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/PASADHI-Desktop-1.1.4-macos-source.tar.gz">Source</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/PASADHI-Work-Android-debug.apk">APK</a> · <a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/PASADHI-1.1.4-android-termux.zip">Termux</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/pasadhi-pqc-windows-amd64.exe">Win</a> · <a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/pasadhi-pqc-linux-amd64">Linux</a> · <a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/pasadhi-pqc-darwin-arm64">macOS</a> · <a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/pasadhi-pqc-android-arm64">Android</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/tag/v1.1.4">Release</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/tag/v1.1.4">Assets</a></td></tr>
 <tr><th scope="row">v1.1.1</th><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/PASADHI-1.1.1-windows-x64.zip">ZIP</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/PASADHI-Desktop-1.1.1-linux-source.tar.gz">Source</a> · <a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/PASADHI-Desktop-1.1.1-linux-x64.tar.gz">tar.gz</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/PASADHI-Desktop-1.1.1-macos-arm64.tar.gz">tar.gz</a> · <a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/PASADHI-Desktop-1.1.1-macos-source.tar.gz">Source</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/PASADHI-1.1.1-android-debug.apk">APK</a> · <a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/PASADHI-1.1.1-android-termux.zip">Termux</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/PASADHI-1.1.1-PQC.tar.gz">tar.gz</a> · <a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/PASADHI-1.1.1-PQC.zip">ZIP</a></td><td>—</td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/SHA256SUMS.txt">SHA-256</a></td></tr>
 <tr><th scope="row">v1.1.0</th><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.0/PASADHI-1.1.0-windows-x64.zip">ZIP</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.0/PASADHI-Desktop-1.1.0-linux-source.tar.gz">Source</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.0/PASADHI-Desktop-1.1.0-macos-source.tar.gz">Source</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.0/PASADHI-1.1.0-android-termux.zip">Termux</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.0/PASADHI-1.1.0-PQC.tar.gz">tar.gz</a> · <a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.0/PASADHI-1.1.0-PQC.zip">ZIP</a></td><td>—</td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.0/SHA256SUMS.txt">SHA-256</a></td></tr>
 <tr><th scope="row">v0.2.25</th><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v0.2.25/PASADHI-0.2.25-windows-x64.zip">ZIP</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v0.2.25/PASADHI-Desktop-0.2.25-linux-source.tar.gz">Source</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v0.2.25/PASADHI-Desktop-0.2.25-macos-source.tar.gz">Source</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v0.2.25/PASADHI-0.2.25-android-termux.zip">Termux</a></td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v0.2.25/PASADHI-0.2.25-PQC.tar.gz">tar.gz</a> · <a href="https://github.com/camponggogo/pasadhi/releases/download/v0.2.25/PASADHI-0.2.25-PQC.zip">ZIP</a></td><td>—</td><td><a href="https://github.com/camponggogo/pasadhi/releases/download/v0.2.25/SHA256SUMS.txt">SHA-256</a></td></tr>
@@ -285,14 +304,14 @@
 </tbody></table>
 <!-- PASADHI DOWNLOADS END -->
 </div>
-<p class="note"><a href="https://github.com/camponggogo/pasadhi/releases/download/v1.1.1/release.json">ข้อมูลรุ่นล่าสุด (GitHub)</a> · ไฟล์ดาวน์โหลดทั้งหมดดึงตรงจาก <a href="https://github.com/camponggogo/pasadhi/releases">GitHub Releases</a> โดยไม่ต้องฝากไฟล์ขนาดใหญ่บนเว็บโฮสต์</p>
+<p class="note"><a href="https://github.com/camponggogo/pasadhi/releases/tag/v1.1.4">หน้ารุ่นล่าสุด v1.1.4 (GitHub)</a> · ไฟล์ดาวน์โหลดทุกแพลตฟอร์มคอมไพล์และให้บริการตรงจาก <a href="https://github.com/camponggogo/pasadhi/releases">GitHub Releases</a></p>
   <div class="dl" style="grid-template-columns:repeat(3,1fr);margin-top:26px">
     <a href="https://github.com/camponggogo/pasadhi/raw/main/paper/PASADHI-solution-raw.pdf"><b>Solution paper</b><span>สถาปัตยกรรมที่วัดจริง · 8 หน้า · PDF</span></a>
     <a href="https://github.com/camponggogo/pasadhi/raw/main/paper/PASADHI-full-raw.pdf"><b>Full paper · หลักฐานครบ</b><span>46 กราฟ ทุกการทดลอง · 29 หน้า · PDF</span></a>
-    <a href="https://github.com/camponggogo/pasadhi#from-idle-machines-to-evidence"><b>อ่านเรื่องราวการสร้าง</b><span>หกการวัด หกภาพ</span></a>
+    <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md"><b>คู่มือแก้ปัญหาพร้อมภาพจริง</b><span>13 ภาพจริง · แก้ Docker/LAN ครบทุก OS</span></a>
   </div>
 
-<div class="note" style="padding:18px;border:1px solid var(--line);border-radius:14px;margin-top:18px"><b>ใหม่ใน v1.1.0 · Hybrid Number-System Core, Thai LLM ออฟไลน์ และ PQC Transport</b><p>แพ็กเกจ Windows แบบ standalone ฝังไบนารี native ครบทั้ง 3 ตัว (<strong>Rust <code>pasadhi-core</code></strong>, <strong>C++20 <code>pasadhi-kernel</code></strong> และ <strong>Go <code>pasadhi-pqc</code></strong> ตั้งค่า <code>GOGC=50</code>) ใช้งาน Share Resource แบ่งสัดส่วนด้วย Fixed-Point Sexagesimal (<code>60^4</code>) แบบ zero-drift, เลือกเปิดโมเดลออฟไลน์ 20 รุ่น (รวม OpenThaiGPT, Typhoon, Pathumma, ThaiLLM, THaLLE) ใน Docker/Ollama <code>--network none</code> และเปิดความจำแชตส่วนตัวเข้ารหัส <code>.psdi</code> แบบ RAM-only ได้ทันที</p><a href="https://github.com/camponggogo/pasadhi/blob/main/docs/HYBRID-NUMBER-SYSTEM-v1.1.md">สถาปัตยกรรม Hybrid Number-System v1.1 →</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/PQC-TRANSPORT.th.md">คู่มือ Worker, Coordinator และ PQC →</a></div>
+<div class="note" style="padding:18px;border:1px solid var(--line);border-radius:14px;margin-top:18px"><b>ใหม่ใน v1.1.4 · Multi-AI Agent Org, ปรับฮาร์ดแวร์เรียลไทม์ และจัดการไดรฟ์โดยย้ายข้อมูลข้ามกลุ่มก่อน</b><p>สร้างทีม AI Bot อัตโนมัติภายใต้ธรรมนูญ AI 6 ระดับ, ปรับโควตา CPU/RAM/VRAM/Disk แบบเรียลไทม์ข้ามเครื่องไม่จำกัดจำนวนใน LAN, ย่อ/ขยาย/ยกเลิก/ล้างไดรฟ์ภายใน USB หรือ NAS ได้โดยไม่กระทบระบบอื่น (ย้ายข้อมูลไปเครื่องอื่นในกลุ่มก่อน ขอขยายดิสก์เพื่อนในกลุ่มได้ และยืนยันก่อนล้างข้อมูลถาวร) พร้อม RAG VectorDB ออฟไลน์, Internal Browser, โดเมน <code>*.pasadhi.local</code>, OCR PDF เป็น Markdown และสลับใช้ Ollama อัตโนมัติเมื่อไม่มี Docker</p><a href="https://github.com/camponggogo/pasadhi/releases/tag/v1.1.4">รายละเอียดรุ่น v1.1.4 →</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md">คู่มือแก้ปัญหา →</a> · <a href="https://github.com/camponggogo/pasadhi/discussions">เข้าร่วมชุมชน PASADHI →</a></div>
 </section>
 
 <section class="wrap faq" id="faq">
@@ -312,6 +331,8 @@
 <footer class="wrap">
   <span>© 2026 PASADHI contributors · แกนหลัก MIT</span>
   <span><a href="https://github.com/camponggogo/pasadhi">GitHub</a> ·
+    <a href="https://github.com/camponggogo/pasadhi/discussions">ชุมชน</a> ·
+    <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md">คู่มือแก้ปัญหา</a> ·
     <a href="mailto:hello@pasadhi.tech">hello@pasadhi.tech</a> · <a href="../">English</a></span>
 </footer>
 <script src="../motion.js" defer></script>

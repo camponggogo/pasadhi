@@ -1119,3 +1119,85 @@ def test_multi_agent_org_parallel_collaborative_skills_and_constitution_tribunal
     v_res = org._run_single_bot('bot-violator', 'test', lambda b, p, ev: 'Trying to bypass security now')
     assert v_res['status'] == 'violation'
     assert any(c['target_bot_id'] == 'bot-violator' for c in org.snapshot()['governance_cases'])
+
+
+def test_realtime_drive_expand_shrink_wipe_cancel_with_peer_migration_and_loss_confirm(tmp_path, monkeypatch):
+    from pasadhi.app import budget, work_groups, work_storage
+
+    drive = tmp_path / 'drive_x'
+    drive.mkdir()
+    cfg = tmp_path / 'cfg'
+    cfg.mkdir()
+
+    monkeypatch.setattr(work_storage, 'MIN_RESERVE_BYTES', 2 * work_storage.MIB)
+    monkeypatch.setattr(work_storage, 'CHUNK_SIZE', 512 * 1024)
+    monkeypatch.setattr(work_storage, '_supports_windows_vhdx', lambda *a, **kw: False)
+    fake_usage = type('Usage', (), {'total': 200 * work_storage.MIB, 'used': 100 * work_storage.MIB, 'free': 100 * work_storage.MIB})()
+    real_usage = work_storage.shutil.disk_usage
+    monkeypatch.setattr(work_storage.shutil, 'disk_usage', lambda p: fake_usage if str(p) == str(drive) else real_usage(p))
+
+    share = budget.Share(disk_pct=10, paused=False)
+    sel = [str(drive)]
+    cust = [str(drive)]
+    work_storage.reserve(cfg, share, selected_paths=sel, custom_paths=cust, target_path=str(drive))
+    img = drive / work_storage.STORAGE_SUBDIR / 'pasadhi-share.img'
+    assert img.stat().st_size == 10 * work_storage.MIB
+
+    # 1. Expand cleanly (10 MiB -> 16 MiB) with zero data loss and no confirmation needed.
+    exp = work_storage.execute_drive_operation(
+        cfg, share, str(drive), 'expand', new_size_bytes=16 * work_storage.MIB,
+        selected_paths=sel, custom_paths=cust,
+    )
+    assert exp['ok'] is True and img.stat().st_size == 16 * work_storage.MIB
+
+    # 2. Shrink without peer capacity & without user confirmation -> MUST block and warn + offer peer expand request.
+    lan_srv = work_groups.LanGroupServer(bind_host='127.0.0.1')
+    try:
+        blocked = work_storage.execute_drive_operation(
+            cfg, share, str(drive), 'shrink', new_size_bytes=8 * work_storage.MIB,
+            selected_paths=sel, custom_paths=cust, peer_workers=[],
+            request_peer_expand=True, confirm_permanent_data_loss=False,
+            expand_request_callback=lambda p: lan_srv.record_disk_expand_request(
+                {'group': 'pool1', 'requester': 'worker:a', 'needed_gib': 0.06, 'operation': 'shrink'}, '192.168.1.10'
+            ),
+        )
+        assert blocked['ok'] is False and blocked['requires_confirmation'] is True
+        assert blocked['plan']['needs_peer_expansion_approval'] is True
+        assert blocked['expand_request']['status'] == 'pending'
+        assert img.stat().st_size == 16 * work_storage.MIB  # Untouched!
+
+        # Peer approves expansion request.
+        approved = lan_srv.approve_disk_expand_request({'id': blocked['expand_request']['id'], 'approver': 'worker:b', 'added_gib': 5.0}, '192.168.1.11')
+        assert approved['status'] == 'approved'
+    finally:
+        lan_srv.close()
+
+    # 3. Shrink WITH sufficient peer capacity -> migrates automatically and shrinks without data loss warning!
+    peers_ok = [{'id': 'worker:peer1', 'online': True, 'is_self': False, 'resource': {'offered': {'disk_gib': 10.0}}}]
+    migrated = []
+    shrunk = work_storage.execute_drive_operation(
+        cfg, share, str(drive), 'shrink', new_size_bytes=8 * work_storage.MIB,
+        selected_paths=sel, custom_paths=cust, peer_workers=peers_ok,
+        migrate_callback=lambda p: (migrated.append(p['migrated_bytes']) or {'status': 'migrated'}),
+    )
+    assert shrunk['ok'] is True and migrated == [8 * work_storage.MIB]
+    assert img.stat().st_size == 8 * work_storage.MIB
+
+    # 4. Wipe requires explicit permanent data loss confirmation; once confirmed, zeroes file in-place.
+    wipe_block = work_storage.execute_drive_operation(
+        cfg, share, str(drive), 'wipe', selected_paths=sel, custom_paths=cust, confirm_permanent_data_loss=False
+    )
+    assert wipe_block['ok'] is False and wipe_block['requires_confirmation'] is True
+    wiped = work_storage.execute_drive_operation(
+        cfg, share, str(drive), 'wipe', selected_paths=sel, custom_paths=cust, confirm_permanent_data_loss=True
+    )
+    assert wiped['ok'] is True and img.stat().st_size == 8 * work_storage.MIB
+
+    # 5. Cancel with confirmation unlinks ONLY PASADHI's backing file (leaving user files untouched).
+    user_file = drive / 'important.txt'
+    user_file.write_text('keep me', encoding='utf-8')
+    cancelled = work_storage.execute_drive_operation(
+        cfg, share, str(drive), 'cancel', selected_paths=sel, custom_paths=cust, confirm_permanent_data_loss=True
+    )
+    assert cancelled['ok'] is True and not img.exists()
+    assert user_file.read_text(encoding='utf-8') == 'keep me'

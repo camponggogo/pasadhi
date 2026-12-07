@@ -498,6 +498,7 @@
                 <button type="button" class="subtle" id="reserve-disk" disabled>จองพื้นที่ดิสก์ (ทั้งหมดที่เลือก)</button>
               </div>
               <p id="storage-status" class="device-note" role="status"></p>
+              <div id="storage-expand-requests" class="domain-list" aria-live="polite"></div>
               <details class="vps-catalog">
                 <summary>PSDI Vault · เข้ารหัสทั้งโฟลเดอร์</summary>
                 <p class="device-note">ระบุพาธต้นทางและปลายทางแบบสัมพัทธ์กับ Workspace ใช้ปลายทางใหม่เสมอ</p>
@@ -774,5 +775,29 @@
   </div>
   <dialog id="review"><header><h2>ตรวจการแก้ไฟล์</h2><p id="review-path"></p></header><pre id="diff"></pre>
     <div class="actions"><button id="decline" class="subtle">ปฏิเสธ</button><button id="approve" class="primary">อนุมัติการแก้ไฟล์</button></div></dialog>
+  <dialog id="drive-op-dialog">
+    <header>
+      <h2 id="drive-op-title">จัดการพื้นที่ดิสก์</h2>
+      <p id="drive-op-target" class="device-note"></p>
+    </header>
+    <div class="form-stack">
+      <div id="drive-op-size-wrap" hidden>
+        <label>ขนาดใหม่ (GiB) <input id="drive-op-size" type="number" step="0.1" min="0.06"></label>
+        <button type="button" class="subtle" id="drive-op-replan">คำนวณแผนย้ายข้อมูลใหม่</button>
+      </div>
+      <p id="drive-op-warning" class="device-note"></p>
+      <div class="actions" id="drive-op-expand-peer-wrap" hidden>
+        <button type="button" class="subtle" id="drive-op-request-peer">ส่งคำขออนุมัติขยาย Disk ไปยังเครื่องในกลุ่ม</button>
+      </div>
+      <label class="check" id="drive-op-loss-wrap" hidden>
+        <input type="checkbox" id="drive-op-confirm-loss">
+        <strong>ข้าพเจ้ายอมรับว่าข้อมูลบางส่วนในพื้นที่ดิสก์ที่แชร์จะสูญหายถาวร</strong>
+      </label>
+      <div class="actions">
+        <button type="button" class="subtle" id="drive-op-cancel">ยกเลิก</button>
+        <button type="button" class="primary" id="drive-op-confirm">ยืนยันดำเนินการ</button>
+      </div>
+    </div>
+  </dialog>
 </body>
 </html>

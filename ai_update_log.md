@@ -4,6 +4,33 @@
 
 ---
 
+## 2026-12-07 11:20 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เพิ่ม **Real-Time Hardware Resource Adjustment + Non-Disruptive Drive Management** (ย่อ/ขยาย/ยกเลิก/ล้างไดรฟ์โดยย้ายข้อมูลไปเครื่องอื่นในกลุ่มก่อน ขอขยายดิสก์เพื่อนในกลุ่มได้ และยืนยันข้อมูลสูญหายถาวร) พร้อม **อัปเดตภาพหน้าจอจริง `v1.1.4` (1024×780)**, **`README.md`**, **หน้าเว็บ Landing Page (EN/TH)**, ทดสอบ **Cross-OS Build** และรัน **`/full-push-github`**
+- **วิธีแก้ไข:**
+  - **Real-Time Hardware & Non-Disruptive Drive Management:**
+    - `app/work_storage.py`: เพิ่ม `plan_drive_operation()` และ `execute_drive_operation()` รองรับ `expand`, `shrink`, `cancel`, `wipe` สำหรับไดรฟ์ภายใน/USB/NAS โดยไม่กระทบการทำงานของระบบอื่น: ตรวจปริมาณข้อมูลและย้ายไปเครื่องอื่นในกลุ่มก่อน (`peer_migration`), ส่งคำขออนุมัติขยายดิสก์ไปยังเครื่องอื่นในกลุ่มหากพื้นที่กลุ่มไม่พอ, และบังคับปฏิเสธ (`requires_confirmation: True`) จนกว่าผู้ใช้จะยืนยัน `confirm_permanent_data_loss=True` เมื่อเสี่ยงข้อมูลสูญหายหรือสั่งล้างดิสก์ พร้อม allowlist เฉพาะ backing file ที่ปลอดภัย (`ALLOWED_BACKING_NAMES = {'pasadhi-share.img', 'pasadhi-share.vhdx'}`)
+    - `app/work_groups.py`: เพิ่มเส้นทาง LAN Coordinator `/v1/lan/disk-expand-request`, `/v1/lan/disk-requests`, `/v1/lan/disk-expand-approve` ใน `LanGroupServer` และ `_LanGroupHandler`
+    - `app/work_gui.py`: กระตุ้น `lan_heartbeat.beat_once()` ทันทีใน `save_settings()` เพื่อให้ค่าทรัพยากรอัปเดตแบบเรียลไทม์ทั้งกลุ่ม LAN และเพิ่ม API `POST /api/storage-manage`, `GET /api/storage-expand-requests`, `POST /api/storage-expand-approve`
+    - `app/work_ui/index.html`, `app/work_ui/work.js`, `app/work_ui/work.css`: เพิ่ม auto-save แบบ debounce 300ms เมื่อปรับสไลเดอร์/เช็กบ็อกซ์ฮาร์ดแวร์, ปุ่ม `ขยาย / ย่อ / ล้างข้อมูล / ยกเลิก` ประจำแต่ละไดรฟ์, `<dialog id="drive-op-dialog">` พร้อมปุ่มขออนุมัติขยายดิสก์ในกลุ่ม + ช่องยืนยันยอมรับข้อมูลสูญหายถาวร (`#drive-op-confirm-loss`), รายการอนุมัติคำขอขยายดิสก์เพื่อนในกลุ่ม (`#storage-expand-requests`), และปรับระยะ `.rail` sidebar ให้แสดงครบ 10 เมนู + Share Resource + `v1.1.4` พอดีในหน้าต่าง `1024 × 780`
+    - `app/test_work.py`: เพิ่ม `test_realtime_drive_expand_shrink_wipe_cancel_with_peer_migration_and_loss_confirm`
+  - **Live Snapshot, Web Landing Pages & README (`/full-push-github`):**
+    - จับภาพหน้าต่างจริง PASADHI Work `v1.1.4` ขนาด `1024 × 780` (`web/assets/pasadhi-work-v1.1.4-windows.png`) แสดงครบทั้ง 10 เมนู, ตัวเลือกโมเดลแชต, Skills, Share Resource และเลขรุ่น `v1.1.4`
+    - อัปเดต `web/index.html` (EN) และ `web/th/index.html` (TH) ให้เป็น `v1.1.4` ครบทั้ง hero, ฟีเจอร์ Multi-AI Agent Org + ธรรมนูญ AI 6 ระดับ + ปรับฮาร์ดแวร์/ไดรฟ์เรียลไทม์, ภาพหน้าต่างจริง `v1.1.4`, ตารางดาวน์โหลดอ้างอิงชื่อไฟล์จริงบน GitHub Release `v1.1.4`, และลิงก์ Fix Solutions + Community Discussions
+    - อัปเดต `README.md` (0 อักขระไทย) เพิ่มรายละเอียด Real-Time Hardware & Drive Management, ภาพหน้าต่างจริง `v1.1.4`, และตารางดาวน์โหลด `v1.1.4` อ้างอิงไฟล์จริงบน GitHub Release
+- **วันเวลา:** 2026-12-07 11:20 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - **CVE / CISA KEV Security Audit:** สแกนด้วย `scan_kev.py` เทียบ `D:\Projects\#CVE\known_exploited_vulnerabilities 09-02-2026.csv` (1,810 records): **0 matches**; ตรวจ CWE (allowlist backing filenames, zero path traversal, mandatory permanent-data-loss confirmation, no hardcoded secrets, loopback-only API) ผ่านครบ
+  - **Unit & Regression Tests:** `pytest app/test_work_vps.py app/test_work.py app/test_work_update.py app/test_core_runtime.py`: **53 passed**, `node --check app/work_ui/work.js` & `web/landing-release.js`: **OK**, `README.md`: **0 Thai chars**, รูปภาพอ้างอิงครบทุกไฟล์
+  - **Cross-OS Verification Builds:**
+    - Go `pasadhi-pqc` 7/7 เป้าหมาย (`windows-amd64/arm64`, `linux-amd64/arm64`, `darwin-arm64/amd64`, `android-arm64`): **PASS**
+    - Rust `pasadhi-core v1.1.4` release (`sexa_scale=12960000`, `trit_dims=512`): **PASS** (unit tests 5/5)
+    - Desktop Source Bundles (`PASADHI-1.1.4-android-termux.zip`, `PASADHI-Desktop-1.1.4-linux-source.tar.gz`, `PASADHI-Desktop-1.1.4-macos-source.tar.gz`): **PASS**
+  - Commit บน `main`, push ขึ้น `origin/main` และอัปเดต tag `v1.1.4` เพื่อกระตุ้น GitHub Actions Release Build ทุก OS (Windows, Linux, macOS, Android, PQC)
+- **ค้าง/ต่อไป:**
+  - รอ GitHub Actions Release workflow ของ `v1.1.4` คอมไพล์ไบนารีรุ่นล่าสุดครบทุก OS และอัปโหลดทับ asset บน `https://github.com/camponggogo/pasadhi/releases/tag/v1.1.4` (~7 นาที)
+
+---
+
 ## 2026-12-07 11:00 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** อัปเกรดเป็น **`v1.1.4`** — เพิ่มระบบ **Multi-AI Agent Bot Assistant**, **กลุ่มและทีม Bot + สายรายงานผล + เดินงานด้วยตัวเอง (Parallel & Collaborative)**, **ติดตามบทสนทนา User↔Bot และ Bot↔Bot แบบเรียลไทม์**, **แยก Skill เฉพาะ Bot / Skill กลาง**, และ **กฎหมายธรรมนูญ AI ภายในพร้อมบทลงโทษ 6 ขั้นและลำดับอำนาจผู้ดูแลกฎ**
 - **วิธีแก้ไข:**

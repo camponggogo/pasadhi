@@ -39,7 +39,7 @@ PASADHI's major version upgrade moves from a Python-centric prototype to an **ev
 
 | Version | Branch / Status | Main Changes Added on Top of Previous Release |
 |---|---|---|
-| **v1.1.4** | `main` · [Latest Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.4) | **Multi-AI Agent Bot Organization & Internal AI Constitution + Local Offline RAG VectorDB + Permission-Gated Internal Browser + Local `*.pasadhi.local` Domain & TCP Gateway + Offline OCR PDF-to-Markdown + Self-Creating Skill Memory:** Create custom AI Bots (personality, primary duty, specialty, isolated per-bot skills + shared central skills), teams with reporting chains, parallel & autonomous Bot-to-Bot collaboration with live conversation monitor, and a 6-tier escalating Internal AI Constitution (`warn -> withhold_score -> clawback_score -> suspend -> cancel_task -> terminate`) governed by ascending authority ranks (`team_lead -> executive -> committee -> user_appointed / user`); SQLite 512-dim offline RAG VectorDB (`app/work_rag.py`); built-in Coding/Image/Video skills; permission-gated Internal Browser (`app/work_browser.py`); LAN Local Domain Reverse Proxy & mDNS (`app/work_domains.py`); offline OCR PDF-to-Markdown (`app/work_ocr.py`); and single-line `Enter` chat send. |
+| **v1.1.4** | `main` · [Latest Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.4) | **Multi-AI Agent Bot Organization & Internal AI Constitution + Real-Time Hardware & Non-Disruptive Drive Management + Local Offline RAG VectorDB + Permission-Gated Internal Browser + Local `*.pasadhi.local` Domain & TCP Gateway + Offline OCR PDF-to-Markdown + Self-Creating Skill Memory:** Create custom AI Bots (personality, primary duty, specialty, isolated per-bot skills + shared central skills), teams with reporting chains, parallel & autonomous Bot-to-Bot collaboration with live conversation monitor, and a 6-tier escalating Internal AI Constitution (`warn -> withhold_score -> clawback_score -> suspend -> cancel_task -> terminate`) governed by ascending authority ranks (`team_lead -> executive -> committee -> user_appointed / user`); real-time hardware slider auto-save with instant LAN heartbeat sync and non-disruptive local/USB/NAS drive expand, shrink, cancel, and wipe (`app/work_storage.py`, `POST /api/storage-manage`) that migrates data to LAN peers first, requests peer disk expansion approval (`/v1/lan/disk-expand-request`) when peer space is insufficient, and requires explicit permanent data loss confirmation before destructive resize/wipe; SQLite 512-dim offline RAG VectorDB (`app/work_rag.py`); built-in Coding/Image/Video skills; permission-gated Internal Browser (`app/work_browser.py`); LAN Local Domain Reverse Proxy & mDNS (`app/work_domains.py`); offline OCR PDF-to-Markdown (`app/work_ocr.py`); and single-line `Enter` chat send. |
 | **v1.1.3** | `main` · [Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.3) | **Interactive Resource Dashboard + Dockerless AI Model Installer + Direct Chat Model Picker + Cross-OS Multi-Drive & NAS Sharing + Unlimited LAN Nodes + Cross-OS App Icons:** Real-time Dashboard (`GET /api/dashboard`) with interactive SVG radial gauges, live quota sliders, and scrollable HTML5 Canvas graphs for unlimited machines; automatic Dockerless Native Ollama fallback & SHA-256 auto-provisioner (resolves Windows `npipe://` and Linux/macOS `docker.sock` permission denied); direct AI model selection from the Chat mode dropdown with instant auto-activation; multi-drive, external USB, and NAS/UNC/SMB/NFS storage sharing across Windows, Linux, macOS, and Android; real TCP `9443` Coordinator (`LanGroupServer`) with auto-discover/auto-activate; 1-click auto-update & auto-restart; two-way ML-KEM-768 PQC payment binding; and PASADHI app icons across Windows, Linux, macOS, Android APK/Termux, and PWA. |
 | **v1.1.2** | `main` · [Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.2) | **LAN Group Broadcast (`+ Create Group`) + 12-OS Verified Installer + 4-OS Shortcuts/Startup + Linux UI & GPU 100% Fixes:** One-click Create Group with automatic LAN mDNS (`_pasadhi-group._tcp.local.`) + UDP broadcast discovery & 1-click join (`app/work_groups.py`), 12/12 OS installer verification matrix (`docs/OS-COMPATIBILITY-MATRIX.md`), Linux GTK/Qt auto-detect & `WebViewException` browser fallback + `--system-site-packages`, interactive Desktop shortcut & Startup prompts across Windows/Linux/macOS/Android Termux, `gpu_pct=100` Rust budget fix (`pasadhi-core`), and SignPath Foundation Code Signing Policy + CI workflow. |
 | **v1.1.1** | `main` · [Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.1) | **All-OS Release + Global Center Credits + Bare-PC Windows Installer:** Buy Credits (Global Center) menu with allowlisted `/api/open-payment` (`campong.co.th/projects/pasadhi/payment`), standalone payment page (`web/payment/`), zero-admin/no-BOM one-line installers (`install-all.ps1` / `install-all.sh` with `-buildvcs=false`), WebView2 browser fallback, Windows PE `VSVersionInfo` metadata, and native builds for Windows, Linux, macOS, and Android. |
@@ -70,27 +70,40 @@ See [docs/HYBRID-NUMBER-SYSTEM-v1.1.md](docs/HYBRID-NUMBER-SYSTEM-v1.1.md) and [
 ## PASADHI Work
 
 - **Work & CLI** support chatting with local models, reviewing diffs before editing files, attaching images and voice dictation, and running media workflows. The desktop app ships a frameless responsive UI with resize, full-screen, and system-tray minimize.
-- **Share Resource** lets you tune offered CPU, RAM, and VRAM caps with live Solution Paper v1.1 impact weights and zero-drift Fixed-Point Sexagesimal (`60^4`) allocation.
+- **Share Resource (Real-Time Hardware & Non-Disruptive Drives)** lets you adjust CPU, RAM, VRAM, and Disk caps in real time with instant LAN heartbeat sync, Fixed-Point Sexagesimal (`60^4`) allocation, and safe expand/shrink/cancel/wipe operations on local, USB, and NAS drives (migrating data to LAN peers first, requesting group peer disk expansion approval when needed, and enforcing explicit permanent data loss confirmation).
+- **Multi-AI Agent Bot Organization & Constitution** builds autonomous AI Bot teams with isolated/shared skills, parallel & Bot-to-Bot workflows, live conversation tracking, and a 6-tier escalating Internal AI Constitution enforced by ascending authority ranks.
+- **Offline RAG VectorDB, Internal Browser, Local Domains & OCR** provides a local SQLite 512-dim knowledge base (`app/work_rag.py`), permission-gated SSRF-safe browsing (`app/work_browser.py`), `*.pasadhi.local` LAN reverse-proxy hosting (`app/work_domains.py`), and offline OCR PDF-to-Markdown (`app/work_ocr.py`).
 - **Pasadhi VPS (Offline)** provides an allowlisted catalog of 20 models (including Thai LLMs **OpenThaiGPT, Typhoon, Pathumma, ThaiLLM, THaLLE**): install into a local Docker volume and activate network-isolated (`--network none`) chat with opt-in `.psdi` private chat memory recalled via Rust Trit POPCNT in RAM only.
 - **Worker List & PQC** displays Coordinators and per-Worker resources, connecting across machines via opt-in TLS 1.3 `X25519MLKEM768` mutual TLS with role-scoped allowlists.
 
 [PASADHI Desktop Guide (Thai)](docs/DESKTOP.th.md) · [Worker, Coordinator & PQC Guide (Thai)](docs/PQC-TRANSPORT.th.md)
 
-### PASADHI Work v1.1.0 snapshots
+### PASADHI Work v1.1.4 live snapshot
 
-Verified v1.1.0 UI snapshots with the deepened Royal-Violet theme (`#492d7c`), Private Encrypted Chat Memory toggle, and Workspace Clear control. The native Windows build uses the Thai UI; English desktop and mobile previews are shown alongside.
+Live `v1.1.4` desktop UI capture (`1024 × 780`) showing all 10 sidebar modules (Dashboard, Chat, AI Bots & Constitution, Image & Video, Browser & Domain, RAG VectorDB, Worker List, Buy Credits, Update, Local Settings), direct Chat model selector, Skills counter, live Share Resource card, and `v1.1.4` version indicator.
 
-<a href="web/assets/pasadhi-work-v1.1.0-english-preview.png"><img src="web/assets/pasadhi-work-v1.1.0-english-preview.png" width="550" alt="PASADHI Work v1.1.0 English desktop UI preview, 1024 by 780 pixels"></a>
-<a href="web/assets/pasadhi-work-v1.1.0-mobile-english-preview.png"><img src="web/assets/pasadhi-work-v1.1.0-mobile-english-preview.png" width="210" alt="PASADHI Work v1.1.0 English mobile viewport preview, 390 by 844 pixels"></a>
+<a href="web/assets/pasadhi-work-v1.1.4-windows.png"><img src="web/assets/pasadhi-work-v1.1.4-windows.png" width="760" alt="PASADHI Work v1.1.4 live desktop UI snapshot, 1024 by 780 pixels"></a>
 
-[Original Thai Windows v1.1.0 snapshot (1024 × 780)](web/assets/pasadhi-work-v1.1.0-windows.png)
+[Live v1.1.4 Windows snapshot (1024 × 780)](web/assets/pasadhi-work-v1.1.4-windows.png) · [English v1.1.0 desktop preview](web/assets/pasadhi-work-v1.1.0-english-preview.png) · [Mobile preview](web/assets/pasadhi-work-v1.1.0-mobile-english-preview.png) · [Visual Fix Solutions (13 snapshots)](docs/TROUBLESHOOTING.md)
 
 ---
 
 ## Quick start
 
+### Latest GitHub Release · v1.1.4 (All-OS Automated Builds)
+
+| OS | Download (`v1.1.4` GitHub Release) | Requirements |
+|---|---|---|
+| Windows | [Work EXE](https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/pasadhi-work.exe) · [CLI EXE](https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/pasadhi-cli.exe) | Run `pasadhi-work.exe` directly (Windows 10/11/Server x64). |
+| Linux | [x64 tar.gz](https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/PASADHI-Desktop-1.1.4-linux-x64.tar.gz) · [Source](https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/PASADHI-Desktop-1.1.4-linux-source.tar.gz) | Extract and launch, or run the one-line installer below. |
+| macOS | [ARM64 tar.gz](https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/PASADHI-Desktop-1.1.4-macos-arm64.tar.gz) · [Source](https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/PASADHI-Desktop-1.1.4-macos-source.tar.gz) | Extract on Apple Silicon, or run `sh PASADHI.command` for Intel/source. |
+| Android | [APK](https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/PASADHI-Work-Android-debug.apk) · [Termux ZIP](https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/PASADHI-1.1.4-android-termux.zip) | Install the APK or unzip the Termux bundle on Android 8.0–15 (ARM64). |
+| PQC & Native Core | [Win x64](https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/pasadhi-pqc-windows-amd64.exe) · [Linux x64](https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/pasadhi-pqc-linux-amd64) · [Linux ARM64](https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/pasadhi-pqc-linux-arm64) · [macOS ARM64](https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/pasadhi-pqc-darwin-arm64) · [macOS x64](https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/pasadhi-pqc-darwin-amd64) · [Android ARM64](https://github.com/camponggogo/pasadhi/releases/download/v1.1.4/pasadhi-pqc-android-arm64) | Standalone TLS 1.3 `X25519MLKEM768` binaries (`pasadhi-core` & `pasadhi-kernel` also attached on [v1.1.4 Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.4)). |
+
+[All v1.1.4 Release Assets](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.4) · [Fix Solutions (EN)](docs/TROUBLESHOOTING.md) · [Fix Solutions (Thai)](docs/TROUBLESHOOTING.th.md) · [Community Discussions](https://github.com/camponggogo/pasadhi/discussions)
+
 <!-- PASADHI QUICK START START -->
-### Release downloads · v1.1.1
+### Checked-in repository mirrors · v1.1.1
 
 | OS | Download | Requirements |
 |---|---|---|
@@ -105,7 +118,7 @@ Verified v1.1.0 UI snapshots with the deepened Royal-Violet theme (`#492d7c`), P
 
 ### One-Line Full-Stack Install (SDKs, Compilers & Native Build)
 
-Install the entire **PASADHI v1.1.0** polyglot stack — libraries, SDKs, compilers, native engines, self-tests, and ready-to-run GUI/CLI launchers — in a single command ([install-all.ps1](scripts/install-all.ps1) · [install-all.sh](scripts/install-all.sh)):
+Install the entire **PASADHI v1.1.4** polyglot stack — libraries, SDKs, compilers, native engines, self-tests, and ready-to-run GUI/CLI launchers — in a single command ([install-all.ps1](scripts/install-all.ps1) · [install-all.sh](scripts/install-all.sh)):
 
 - **Windows (PowerShell 5.1 / 7+):**
   ```powershell
@@ -305,9 +318,9 @@ Application releases and research white papers advance on explicit versioned tra
 | **PSDI Encrypted Format** | **v1.2** | `.psdi` (`ML-KEM-768 + HKDF-SHA-256 + AES-256-GCM`) snapshots & RAM-only memory vault | [PDF](paper/PSDI-White-Paper-v1.2.pdf) · [Markdown](paper/PSDI-White-Paper-v1.2.md) |
 | **Fireworks Serverless Audit** | **v1.1** | 37 run/phase IDs, 11,221 unique requests; 11 pages, 12 figures, 12 tables (v1.0 baseline retained) | [PDF](output/pdf/PASADHI-Fireworks-Full-White-Paper-v1.1.pdf) · [Markdown](paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md) |
 
-### A day in the pool (`v1.1.0`)
+### A day in the pool (`v1.1.4`)
 
-Starting from the first multi-worker loopback queue introduced in `v0.2.21` and upgraded through `v1.0.0` → **`v1.1.0`**, the team can inspect which machines are online, see CPU/RAM/VRAM/disk shares and exact Fixed-Point Sexagesimal (`60^4`) impact ticks, and submit work to a Coordinator over fresh **TLS 1.3 `X25519MLKEM768`** with optional per-hop **ML-KEM-768 + AES-256-GCM** envelopes.
+Starting from the first multi-worker loopback queue introduced in `v0.2.21` and upgraded through `v1.0.0` → `v1.1.0` → **`v1.1.4`**, teams can connect unlimited LAN machines, adjust CPU/RAM/VRAM/Disk quotas in real time (and expand, shrink, cancel, or wipe local/USB/NAS drives with peer data migration and expansion approval), orchestrate Multi-AI Agent Bot teams under a 6-tier Internal AI Constitution, query a local offline RAG VectorDB, host `*.pasadhi.local` LAN services, and submit work to a Coordinator over fresh **TLS 1.3 `X25519MLKEM768`** with optional per-hop **ML-KEM-768 + AES-256-GCM** envelopes.
 
 - **Compute delegation:** The tuned Go Coordinator (`GOGC=50`) schedules jobs across opted-in Workers while respecting per-machine pause/quota toggles; Workers can delegate prime-range compute directly to the **Rust `pasadhi-core` v1.1.0** engine (`sum_primes(2..10,000) = 5,736,396`, zero-drift Sexagesimal splitting across up to 60 workers).
 - **Native L4 kernels:** Local matrix jobs run on **C++20 `pasadhi-kernel` v1.1.0** supporting cache-blocked `f32`/`int8` GEMM plus **Trit `LUT-5`** (5× less RAM for legacy SSE2 PCs) and **Trit `POPCNT`** (119.7 GOPS on AVX2).

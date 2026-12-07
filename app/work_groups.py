@@ -574,13 +574,18 @@ class _LanGroupHandler(BaseHTTPRequestHandler):
                 return
             self._send_json(200, data)
             return
+        if parsed.path == '/v1/lan/disk-requests':
+            qs = parse_qs(parsed.query)
+            group = (qs.get('group') or [''])[0].strip()
+            self._send_json(200, {'requests': ctrl.list_disk_requests(group)})
+            return
         self._send_json(404, {'error': 'Not found'})
 
     def do_POST(self):
         if not self._guard_lan():
             return
         parsed = urlsplit(self.path)
-        if parsed.path != '/v1/lan/heartbeat':
+        if parsed.path not in {'/v1/lan/heartbeat', '/v1/lan/disk-expand-request', '/v1/lan/disk-expand-approve'}:
             self._send_json(404, {'error': 'Not found'})
             return
         try:
@@ -591,7 +596,12 @@ class _LanGroupHandler(BaseHTTPRequestHandler):
             if not isinstance(payload, dict):
                 raise ValueError('Expected JSON object')
             peer_ip = self.client_address[0]
-            result = self.server.controller.record_heartbeat(payload, peer_ip)
+            if parsed.path == '/v1/lan/heartbeat':
+                result = self.server.controller.record_heartbeat(payload, peer_ip)
+            elif parsed.path == '/v1/lan/disk-expand-request':
+                result = self.server.controller.record_disk_expand_request(payload, peer_ip)
+            else:
+                result = self.server.controller.approve_disk_expand_request(payload, peer_ip)
             self._send_json(200, result)
         except (ValueError, UnicodeError, OSError) as error:
             self._send_json(400, {'error': str(error)})
@@ -606,6 +616,7 @@ class LanGroupServer:
         self._lock = threading.Lock()
         self._groups: dict[str, dict] = {}
         self._peers: dict[str, dict[str, dict]] = {}
+        self._disk_requests: dict[str, list[dict]] = {}
         self._servers: dict[int, tuple[_LanHTTPServer, threading.Thread]] = {}
         self.last_error: str | None = None
 
@@ -691,6 +702,51 @@ class LanGroupServer:
             }
             online_count = sum(1 for item in bucket.values() if now - item['seen_at'] <= PEER_ONLINE_TTL)
         return {'ok': True, 'group': group, 'workers_online': online_count + 1}
+
+    def record_disk_expand_request(self, payload: dict, peer_ip: str) -> dict:
+        group = str(payload.get('group') or '').strip()
+        if not SLUG_RE.fullmatch(group):
+            raise ValueError('Invalid group slug')
+        needed_gib = round(max(0.06, min(1048576.0, float(payload.get('needed_gib', 0) or 0))), 2)
+        req_id = 'dreq_' + sha256(f'{group}:{peer_ip}:{needed_gib}:{time.time()}'.encode()).hexdigest()[:10]
+        record = {
+            'id': req_id,
+            'group': group,
+            'requester': str(payload.get('requester') or f'worker:{peer_ip}')[:80],
+            'host': peer_ip,
+            'needed_gib': needed_gib,
+            'operation': str(payload.get('operation') or 'shrink')[:20],
+            'status': 'pending',
+            'approved_by': [],
+            'created_at': int(time.time()),
+        }
+        with self._lock:
+            items = self._disk_requests.setdefault(group, [])
+            items.append(record)
+            self._disk_requests[group] = items[-40:]
+        return record
+
+    def list_disk_requests(self, group: str = '') -> list[dict]:
+        with self._lock:
+            if group:
+                return [dict(item) for item in self._disk_requests.get(group, [])]
+            out = []
+            for items in self._disk_requests.values():
+                out.extend(dict(item) for item in items)
+            return out[-40:]
+
+    def approve_disk_expand_request(self, payload: dict, peer_ip: str) -> dict:
+        req_id = str(payload.get('id') or '').strip()
+        approver = str(payload.get('approver') or f'worker:{peer_ip}')[:80]
+        added_gib = round(max(0.0, min(1048576.0, float(payload.get('added_gib', 0) or 0))), 2)
+        with self._lock:
+            for items in self._disk_requests.values():
+                for item in items:
+                    if item['id'] == req_id:
+                        item['status'] = 'approved'
+                        item['approved_by'].append({'approver': approver, 'host': peer_ip, 'added_gib': added_gib, 'at': int(time.time())})
+                        return dict(item)
+        raise ValueError('ไม่พบคำขออนุมัติขยาย Disk ที่ระบุ')
 
     def fleet_snapshot(self, group: str) -> dict | None:
         now = time.monotonic()

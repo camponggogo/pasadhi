@@ -885,15 +885,34 @@ if ($('workspace-granted')) {
 }
 
 const resourceKeys = ['cpu', 'ram', 'gpu', 'disk'];
+let realtimeShareTimer = null;
+function scheduleRealtimeShareSave() {
+  clearTimeout(realtimeShareTimer);
+  realtimeShareTimer = setTimeout(handle(async () => {
+    const saved = await api('settings', {
+      cpu_pct: Number($('cpu').value),
+      ram_pct: Number($('ram').value),
+      gpu_pct: Number($('gpu').value),
+      disk_pct: Number($('disk').value),
+      paused: $('paused').checked,
+    });
+    setShare(saved);
+    status('ปรับทรัพยากรฮาร์ดแวร์แบบ Realtime แล้ว (ไม่กระทบการทำงานระบบอื่น)');
+  }), 300);
+}
 for (const key of resourceKeys) {
   const number = $(key);
   const range = $(key + '-range');
-  range.oninput = () => { number.value = range.value; };
+  range.oninput = () => { number.value = range.value; scheduleRealtimeShareSave(); };
   number.oninput = () => {
-    if (Number.isFinite(number.valueAsNumber)) range.value = number.value;
+    if (Number.isFinite(number.valueAsNumber)) {
+      range.value = number.value;
+      scheduleRealtimeShareSave();
+    }
   };
-  number.onchange = () => { number.value = range.value; };
+  number.onchange = () => { number.value = range.value; scheduleRealtimeShareSave(); };
 }
+$('paused').onchange = scheduleRealtimeShareSave;
 
 function setShare(data) {
   share = data;
@@ -1003,6 +1022,22 @@ function renderStorage(device) {
           controls.appendChild(reserveOne);
         }
 
+        if (drive.online && drive.reserved_bytes > 0) {
+          for (const [opCode, opLabel] of [
+            ['expand', 'ขยาย'],
+            ['shrink', 'ย่อ'],
+            ['wipe', 'ล้างข้อมูล'],
+            ['cancel', 'ยกเลิก'],
+          ]) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = (opCode === 'wipe' || opCode === 'cancel' ? 'quiet' : 'subtle') + ' storage-mini-btn';
+            btn.textContent = opLabel;
+            btn.onclick = handle(() => openDriveOpDialog(drive, opCode));
+            controls.appendChild(btn);
+          }
+        }
+
         if (drive.custom) {
           const removeBtn = document.createElement('button');
           removeBtn.type = 'button';
@@ -1040,8 +1075,133 @@ function renderStorage(device) {
   }
 }
 async function loadStorage() {
-  try { renderStorage(await api('storage')); }
+  try {
+    renderStorage(await api('storage'));
+    await loadExpandRequests();
+  }
   catch (error) { $('storage-status').textContent = error.message; }
+}
+
+let activeDriveOp = null;
+async function loadExpandRequests() {
+  const box = $('storage-expand-requests');
+  if (!box) return;
+  try {
+    const {requests} = await api('storage-expand-requests');
+    box.replaceChildren();
+    const pending = (requests || []).filter(r => r.status === 'pending');
+    for (const req of pending) {
+      const card = document.createElement('div');
+      card.className = 'domain-card';
+      const head = document.createElement('div');
+      head.className = 'domain-card-head';
+      const text = document.createElement('strong');
+      text.textContent = `คำขอขยาย Disk จาก ${req.requester} (+${req.needed_gib} GiB สำหรับ ${req.operation})`;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'primary storage-mini-btn';
+      btn.textContent = 'อนุมัติขยาย Disk';
+      btn.onclick = handle(async () => {
+        await api('storage-expand-approve', {id: req.id, added_gib: req.needed_gib});
+        await loadExpandRequests();
+        status('อนุมัติคำขอขยาย Disk ให้เครื่องในกลุ่มแล้ว');
+      });
+      head.append(text, btn);
+      card.appendChild(head);
+      box.appendChild(card);
+    }
+  } catch { /* ignore when not connected */ }
+}
+
+function updateDriveOpButtons() {
+  if (!activeDriveOp) return;
+  const needLoss = Boolean(activeDriveOp.plan?.requires_permanent_loss_confirmation);
+  const confirmed = Boolean($('drive-op-confirm-loss')?.checked);
+  if ($('drive-op-confirm')) $('drive-op-confirm').disabled = needLoss && !confirmed;
+}
+
+async function planActiveDriveOp() {
+  if (!activeDriveOp) return;
+  const payload = {
+    target: activeDriveOp.drive.root,
+    operation: activeDriveOp.operation,
+    plan_only: true,
+  };
+  if (activeDriveOp.operation === 'expand' || activeDriveOp.operation === 'shrink') {
+    payload.new_size_gib = Number($('drive-op-size').value);
+  }
+  const plan = await api('storage-manage', payload);
+  activeDriveOp.plan = plan;
+  $('drive-op-warning').textContent = plan.warning_th;
+  $('drive-op-expand-peer-wrap').hidden = !plan.needs_peer_expansion_approval;
+  $('drive-op-loss-wrap').hidden = !plan.requires_permanent_loss_confirmation;
+  $('drive-op-confirm-loss').checked = false;
+  updateDriveOpButtons();
+}
+
+async function openDriveOpDialog(drive, operation) {
+  const titles = {
+    expand: 'ขยายพื้นที่แชร์ดิสก์ (ไม่กระทบระบบอื่น)',
+    shrink: 'ย่อพื้นที่แชร์ดิสก์ (ย้ายข้อมูลไปกลุ่มก่อน)',
+    wipe: 'ล้างข้อมูลในไฟล์แชร์ดิสก์',
+    cancel: 'ยกเลิกการแชร์ดิสก์นี้ (ย้ายข้อมูลไปกลุ่มก่อน)',
+  };
+  activeDriveOp = {drive, operation, plan: null};
+  $('drive-op-title').textContent = titles[operation] || 'จัดการพื้นที่ดิสก์';
+  $('drive-op-target').textContent = `${drive.root} · จองอยู่ ${(drive.reserved_bytes / 1024**3).toFixed(2)} GiB · ว่าง ${(drive.free_bytes / 1024**3).toFixed(2)} GiB`;
+  const needSize = operation === 'expand' || operation === 'shrink';
+  $('drive-op-size-wrap').hidden = !needSize;
+  if (needSize) {
+    const curGib = drive.reserved_bytes / 1024**3;
+    const suggested = operation === 'expand'
+      ? Math.min((drive.reserved_bytes + drive.free_bytes) / 1024**3, curGib + 0.5)
+      : Math.max(0.07, curGib * 0.5);
+    $('drive-op-size').value = suggested.toFixed(2);
+  }
+  await planActiveDriveOp();
+  if (!$('drive-op-dialog').open) $('drive-op-dialog').showModal();
+}
+
+if ($('drive-op-confirm-loss')) $('drive-op-confirm-loss').onchange = updateDriveOpButtons;
+if ($('drive-op-replan')) $('drive-op-replan').onclick = handle(planActiveDriveOp);
+if ($('drive-op-cancel')) $('drive-op-cancel').onclick = () => { $('drive-op-dialog').close(); activeDriveOp = null; };
+if ($('drive-op-request-peer')) {
+  $('drive-op-request-peer').onclick = handle(async () => {
+    if (!activeDriveOp) return;
+    const payload = {
+      target: activeDriveOp.drive.root,
+      operation: activeDriveOp.operation,
+      request_peer_expand: true,
+      confirm_permanent_data_loss: false,
+    };
+    if (activeDriveOp.operation === 'shrink') payload.new_size_gib = Number($('drive-op-size').value);
+    const res = await api('storage-manage', payload);
+    $('drive-op-warning').textContent = 'ส่งคำขออนุมัติขยาย Disk ไปยังเครื่องอื่นในกลุ่มแล้ว · รอการอนุมัติหรือติ๊กยืนยันด้านล่างเพื่อดำเนินการทันที';
+    await loadExpandRequests();
+    status('ส่งคำขออนุมัติขยาย Disk ไปยังเครื่องในกลุ่มแล้ว');
+  });
+}
+if ($('drive-op-confirm')) {
+  $('drive-op-confirm').onclick = handle(async () => {
+    if (!activeDriveOp) return;
+    const payload = {
+      target: activeDriveOp.drive.root,
+      operation: activeDriveOp.operation,
+      confirm_permanent_data_loss: $('drive-op-confirm-loss').checked,
+    };
+    if (activeDriveOp.operation === 'expand' || activeDriveOp.operation === 'shrink') {
+      payload.new_size_gib = Number($('drive-op-size').value);
+    }
+    const res = await api('storage-manage', payload);
+    if (res.requires_confirmation) {
+      $('drive-op-warning').textContent = res.plan?.warning_th || 'กรุณาติ๊กยืนยันการสูญหายของข้อมูลถาวรก่อนดำเนินการ';
+      return;
+    }
+    $('drive-op-dialog').close();
+    activeDriveOp = null;
+    if (res.storage) renderStorage(res.storage);
+    status('ปรับจัดการพื้นที่ดิสก์เรียบร้อยแล้วโดยไม่กระทบระบบอื่น');
+  });
 }
 $('reserve-disk').onclick = handle(async () => {
   if (!share || Number($('disk').value) !== share.disk_pct) throw new Error('บันทึกเปอร์เซ็นต์ HDD ก่อนจองพื้นที่');

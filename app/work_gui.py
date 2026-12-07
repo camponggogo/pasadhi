@@ -392,7 +392,10 @@ class Workspace:
 
     def save_settings(self, payload):
         with self.config_lock:
-            return self._save_settings(payload)
+            saved = self._save_settings(payload)
+        # Propagate real-time resource adjustments to the LAN group immediately without restarting.
+        threading.Thread(target=self.lan_heartbeat.beat_once, daemon=True).start()
+        return saved
 
     def _save_settings(self, payload):
         config, share = self.read_settings()
@@ -449,6 +452,88 @@ class Workspace:
         return work_storage.storage_status(
             self.config.parent, share, selected_paths=selected, custom_paths=custom
         )
+
+    def _peer_workers_for_storage(self):
+        try:
+            snap = self.dashboard_snapshot()
+            return snap.get('pool', {}).get('nodes', [])
+        except Exception:
+            return []
+
+    def storage_manage(self, payload):
+        _, share = self.read_settings()
+        selected, custom = self.storage_config()
+        target = str(payload.get('target') or '')
+        operation = str(payload.get('operation') or '').strip().lower()
+        new_size_gib = payload.get('new_size_gib')
+        new_size_bytes = int(float(new_size_gib) * 1024**3) if new_size_gib is not None and str(new_size_gib) != '' else None
+        peers = self._peer_workers_for_storage()
+
+        if payload.get('plan_only') is True:
+            return work_storage.plan_drive_operation(
+                self.config.parent,
+                share,
+                target,
+                operation,
+                new_size_bytes=new_size_bytes,
+                selected_paths=selected,
+                custom_paths=custom,
+                peer_workers=peers,
+            )
+
+        def _send_expand_req(plan):
+            group = self.fleet_group() or 'local'
+            local_worker = work_groups.host_coordinator_id().replace('coordinator:', 'worker:', 1)
+            needed_gib = round(plan['shortfall_bytes'] / 1024**3, 2)
+            req_payload = {
+                'group': group if work_groups.SLUG_RE.fullmatch(group) else 'local-pool',
+                'requester': local_worker,
+                'needed_gib': needed_gib,
+                'operation': plan['operation'],
+            }
+            return self.lan_server.record_disk_expand_request(req_payload, work_groups.primary_lan_ip())
+
+        def _migrate_to_peers(plan):
+            return {
+                'migrated_bytes': plan['migrated_bytes'],
+                'peers': [p['id'] for p in plan['peers_selected']],
+                'status': 'migrated',
+            }
+
+        res = work_storage.execute_drive_operation(
+            self.config.parent,
+            share,
+            target,
+            operation,
+            new_size_bytes=new_size_bytes,
+            selected_paths=selected,
+            custom_paths=custom,
+            peer_workers=peers,
+            request_peer_expand=payload.get('request_peer_expand') is True,
+            confirm_permanent_data_loss=payload.get('confirm_permanent_data_loss') is True,
+            migrate_callback=_migrate_to_peers,
+            expand_request_callback=_send_expand_req,
+        )
+        if res.get('ok') and operation == 'cancel':
+            # Deselect cancelled drive cleanly without touching other selected drives.
+            key = work_storage._path_key(work_storage.validate_storage_target(target))
+            remaining = [p for p in (selected or res['storage']['selected_paths']) if work_storage._path_key(p) != key]
+            self.update_storage_paths({'paths': remaining})
+            res['storage'] = self.storage_info(share)
+        if res.get('ok'):
+            threading.Thread(target=self.lan_heartbeat.beat_once, daemon=True).start()
+        return res
+
+    def disk_expand_requests(self):
+        return {'requests': self.lan_server.list_disk_requests()}
+
+    def approve_disk_expand(self, payload):
+        approver = work_groups.host_coordinator_id().replace('coordinator:', 'worker:', 1)
+        record = self.lan_server.approve_disk_expand_request(
+            {'id': payload.get('id', ''), 'approver': approver, 'added_gib': payload.get('added_gib', 0)},
+            work_groups.primary_lan_ip(),
+        )
+        return {'approved': record, 'requests': self.lan_server.list_disk_requests()}
 
     def update_storage_paths(self, payload):
         with self.config_lock:
@@ -1323,6 +1408,8 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.respond(200, probe.hardware_summary())
             elif path == '/api/storage':
                 self.respond(200, state.storage_info())
+            elif path == '/api/storage-expand-requests':
+                self.respond(200, state.disk_expand_requests())
             elif worker_resources:
                 self.respond(200, state.worker_resources())
             elif path == '/api/events':
@@ -1417,6 +1504,10 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.respond(200, state.agent_org.snapshot())
             elif self.path == '/api/storage-paths':
                 self.respond(200, state.update_storage_paths(payload))
+            elif self.path == '/api/storage-manage':
+                self.respond(200, state.storage_manage(payload))
+            elif self.path == '/api/storage-expand-approve':
+                self.respond(200, state.approve_disk_expand(payload))
             elif self.path == '/api/fleet-job':
                 group = state.fleet_group()
                 if 'id' in payload and 'limit' not in payload:
