@@ -4,6 +4,27 @@
 
 ---
 
+## 2026-12-07 10:30 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** สร้าง **คู่มือ Fix Solutions พร้อมภาพหน้าจอจริงครบทุกเคส (EN & TH)** และเปิด **ช่องทางชุมชน PASADHI Community** บน GitHub (GitHub Discussions + Issue Forms + Community/Support Guides)
+- **วิธีแก้ไข:**
+  - `docs/images/troubleshooting/`: รวบรวมและจัดระเบียบภาพตัวอย่างปัญหาจริง 13 ภาพ (`01`–`10` ครอบคลุม PowerShell x64 / Go VCS, Python 3.14 probe, Arch/CachyOS pacman, pip wheel, Worker List, Auto-Update SHA-256, Payment 404, LAN `ping`/`telnet 9443`/timeout, Docker `npipe`/`docker.sock`, และ Multi-Drive/NAS โดยคัดแยกไม่รวมหน้า Stripe admin เพื่อความปลอดภัย)
+  - `docs/TROUBLESHOOTING.th.md` & `docs/TROUBLESHOOTING.md`: คู่มือแก้ปัญหาครบ 10 เคสหลักทั้งภาษาไทยและอังกฤษ พร้อมภาพหน้าจอจริง สาเหตุ และคำสั่ง copy-paste แก้ไขครบ Windows / Linux / macOS / Android
+  - **ช่องทางชุมชน (Community):**
+    - เปิดใช้งาน **GitHub Discussions** (`https://github.com/camponggogo/pasadhi/discussions`) บน repo `camponggogo/pasadhi`
+    - สร้าง `COMMUNITY.md` (EN), `docs/COMMUNITY.th.md` (TH) และ `SUPPORT.md` (GitHub standard support health file)
+    - สร้าง `.github/ISSUE_TEMPLATE/config.yml`, `bug_report.yml`, และ `feature_request.yml` (รองรับทั้งไทยและอังกฤษ พร้อมลิงก์ตรงไป Discussions & Fix Solutions)
+  - `README.md`: เพิ่มลิงก์ **Fix Solutions** และ **Community Discussions** ทั้งบนแบนเนอร์ด้านบนและหัวข้อ **Fix Solutions & Community** (ยังคงเงื่อนไข 0 อักขระไทยใน `README.md`)
+- **วันเวลา:** 2026-12-07 10:30 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - ตรวจสอบ `README.md`: **0 Thai chars OK**
+  - ตรวจสอบลิงก์ภาพทั้ง 13 ภาพใน `docs/TROUBLESHOOTING.md` และ `docs/TROUBLESHOOTING.th.md`: **verified OK**
+  - ตรวจสอบ YAML ทั้ง 3 ไฟล์ใน `.github/ISSUE_TEMPLATE/`: **valid OK**
+  - เปิด `hasDiscussionsEnabled: true` บน `camponggogo/pasadhi` และ push `main` + อัปเดต tag `v1.1.3` เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง (สามารถแชร์ลิงก์ Discussions และ Fix Solutions ให้ผู้ใช้งานได้ทันที)
+
+---
+
 ## 2026-12-07 10:19 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** แก้ error `permission denied while trying to connect to the docker API at unix:///var/run/docker.sock` ทุก OS (Linux / CachyOS / macOS / Windows) — fallback อัตโนมัติไปใช้ **Native Ollama Runtime** เมื่อไม่มีสิทธิ์เข้าถึง Docker socket หรือ Docker ไม่ได้เปิด โดยไม่ต้องใช้ `sudo` / `docker` group
 - **วิธีแก้ไข:**

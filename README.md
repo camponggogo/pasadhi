@@ -5,7 +5,7 @@
 **A virtual distributed machine for old hardware.** PASADHI turns a room of ageing PCs into one addressable
 compute surface — polyglot, hybrid number-system, post-quantum encrypted, and honest about what each generation of CPU can actually do.
 
-> **Latest:** **v1.1.3 Hybrid Number-System Core** — [Download Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.3) · [v1.1 White Paper (PDF)](paper/PASADHI-v1.1-White-Paper.pdf) · [Code Signing Policy](CODE_SIGNING_POLICY.md) · [Privacy Policy](PRIVACY.md) · [Meta Global AI Developer Hackathon Gallery](https://cerebralvalley.ai/e/meta-ai-developer-hackathon/hackathon/gallery/152)
+> **Latest:** **v1.1.3 Hybrid Number-System Core** — [Download Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.3) · [Fix Solutions (EN)](docs/TROUBLESHOOTING.md) · [Fix Solutions (Thai)](docs/TROUBLESHOOTING.th.md) · [Community & Discussions](https://github.com/camponggogo/pasadhi/discussions) · [v1.1 White Paper (PDF)](paper/PASADHI-v1.1-White-Paper.pdf) · [Code Signing Policy](CODE_SIGNING_POLICY.md) · [Privacy Policy](PRIVACY.md)
 
 ### Why PASADHI? Key Strengths
 
@@ -39,7 +39,7 @@ PASADHI's major version upgrade moves from a Python-centric prototype to an **ev
 
 | Version | Branch / Status | Main Changes Added on Top of Previous Release |
 |---|---|---|
-| **v1.1.3** | `main` · [Latest Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.3) | **Interactive Resource Dashboard (Gauges & Live Graphs) + Real TCP LAN Coordinator + Auto-Discover/Auto-Activate Groups + 1-Click Auto-Update & Two-Way PQC Payment Handshake:** Real-time Dashboard (`GET /api/dashboard`) with interactive SVG radial share gauges + live quota sliders + HTML5 Canvas rolling time-series & per-node pool bar charts, real TCP port `9443` LAN Coordinator (`LanGroupServer`) + 5s worker heartbeats + automatic group discovery/activation, 1-click auto-update & auto-restart (`app/work_update.py`), and two-way ML-KEM-768 + WebCrypto PQC payment binding (`campong.co.th/projects/pasadhi/payment`, Free Beta lock). |
+| **v1.1.3** | `main` · [Latest Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.3) | **Interactive Resource Dashboard + Dockerless AI Model Installer + Direct Chat Model Picker + Cross-OS Multi-Drive & NAS Sharing + Unlimited LAN Nodes + Cross-OS App Icons:** Real-time Dashboard (`GET /api/dashboard`) with interactive SVG radial gauges, live quota sliders, and scrollable HTML5 Canvas graphs for unlimited machines; automatic Dockerless Native Ollama fallback & SHA-256 auto-provisioner (resolves Windows `npipe://` and Linux/macOS `docker.sock` permission denied); direct AI model selection from the Chat mode dropdown with instant auto-activation; multi-drive, external USB, and NAS/UNC/SMB/NFS storage sharing across Windows, Linux, macOS, and Android; real TCP `9443` Coordinator (`LanGroupServer`) with auto-discover/auto-activate; 1-click auto-update & auto-restart; two-way ML-KEM-768 PQC payment binding; and PASADHI app icons across Windows, Linux, macOS, Android APK/Termux, and PWA. |
 | **v1.1.2** | `main` · [Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.2) | **LAN Group Broadcast (`+ Create Group`) + 12-OS Verified Installer + 4-OS Shortcuts/Startup + Linux UI & GPU 100% Fixes:** One-click Create Group with automatic LAN mDNS (`_pasadhi-group._tcp.local.`) + UDP broadcast discovery & 1-click join (`app/work_groups.py`), 12/12 OS installer verification matrix (`docs/OS-COMPATIBILITY-MATRIX.md`), Linux GTK/Qt auto-detect & `WebViewException` browser fallback + `--system-site-packages`, interactive Desktop shortcut & Startup prompts across Windows/Linux/macOS/Android Termux, `gpu_pct=100` Rust budget fix (`pasadhi-core`), and SignPath Foundation Code Signing Policy + CI workflow. |
 | **v1.1.1** | `main` · [Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.1) | **All-OS Release + Global Center Credits + Bare-PC Windows Installer:** Buy Credits (Global Center) menu with allowlisted `/api/open-payment` (`campong.co.th/projects/pasadhi/payment`), standalone payment page (`web/payment/`), zero-admin/no-BOM one-line installers (`install-all.ps1` / `install-all.sh` with `-buildvcs=false`), WebView2 browser fallback, Windows PE `VSVersionInfo` metadata, and native builds for Windows, Linux, macOS, and Android. |
 | **v1.1.0** | `main` · [Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.0) | **Hybrid Number-System Core:** Fixed-Point Sexagesimal (`60^4`) L3 `sexa-split` & budget ticks in Rust, Bit-Sliced 512-trit `POPCNT` RAM-only recall in `work_memory.py`, C++20 `gemv-trit-lut5` (1.6b) & `gemv-trit-popcnt` (2.0b) kernels, and curated [v1.1 White Paper](paper/PASADHI-v1.1-White-Paper.pdf). |
@@ -468,6 +468,14 @@ Newest first. Every entry names the number that came out of it; the full evidenc
 | 2026-10-21 00:36 | First 50-container Docker fleet measurement | 96.5 % of time was queueing |
 | 2026-10-21 00:17 | Token system simulated on the virtual machine | 14 / 14 tests passed |
 | 2026-10-20 15:38 | The base project (SUAY) seeded | — |
+
+## Fix Solutions & Community
+
+- **Visual Fix Solutions & Troubleshooting (with Real Snapshots):** [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) (English) · [docs/TROUBLESHOOTING.th.md](docs/TROUBLESHOOTING.th.md) (Thai)
+- **Community Discussions (Q&A, Show & Tell, Ideas — Thai & English):** [github.com/camponggogo/pasadhi/discussions](https://github.com/camponggogo/pasadhi/discussions)
+- **Bug Reports & Feature / Model Requests:** [github.com/camponggogo/pasadhi/issues/new/choose](https://github.com/camponggogo/pasadhi/issues/new/choose)
+- **Community & Support Guides:** [COMMUNITY.md](COMMUNITY.md) · [docs/COMMUNITY.th.md](docs/COMMUNITY.th.md) · [SUPPORT.md](SUPPORT.md)
+- **Official Website:** [campong.co.th/projects/pasadhi/](https://campong.co.th/projects/pasadhi/)
 
 ## Provenance
 

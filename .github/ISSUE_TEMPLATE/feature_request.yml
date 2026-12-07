@@ -1,0 +1,29 @@
+name: Feature or AI Model Request / เสนอฟีเจอร์หรือโมเดล AI ใหม่
+description: Suggest a new feature, OS improvement, or Thai/Global AI model for the PASADHI catalog
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category / หมวดหมู่
+      options:
+        - Desktop UI / Dashboard / Chat UX
+        - New AI Model (Thai / Global Ollama or GGUF)
+        - Multi-Machine LAN / PQC / Storage & NAS
+        - OS Support / Installer (Windows / Linux / macOS / Android)
+        - Documentation / Community
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Describe your idea / รายละเอียดสิ่งที่อยากให้เพิ่ม
+      placeholder: Explain what you would like to add and how it helps your workflow (Thai or English welcome).
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context / ข้อมูลเพิ่มเติม (ลิงก์โมเดล, OS, สเปกเครื่อง)
+      placeholder: Optional links, model tags (e.g. Hugging Face GGUF / Ollama tag), or mockups.

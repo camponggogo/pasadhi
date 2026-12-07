@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: PASADHI Community Discussions (Q&A / ถาม-ตอบ / Show & Tell)
+    url: https://github.com/camponggogo/pasadhi/discussions
+    about: Ask questions in Thai or English, share your cluster screenshots, or discuss new ideas.
+  - name: Fix Solutions & Visual Troubleshooting Guide (EN)
+    url: https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.md
+    about: Step-by-step fixes with real screenshots for Windows, Linux, macOS, Android, Docker/Ollama, LAN 9443, and NAS.
+  - name: คู่มือแก้ปัญหาครบทุกเคสพร้อมภาพจริง (ภาษาไทย)
+    url: https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md
+    about: รวมวิธีแก้ปัญหา 10 เคสหลักพร้อมภาพหน้าจอจริงและคำสั่ง copy-paste ใช้ได้ทันที
+  - name: Official PASADHI Website
+    url: https://campong.co.th/projects/pasadhi/
+    about: Project homepage, white papers, and official release updates.

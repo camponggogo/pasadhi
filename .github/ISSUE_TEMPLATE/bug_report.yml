@@ -1,0 +1,50 @@
+name: Bug Report / แจ้งปัญหาการใช้งาน
+description: Report a bug or error in PASADHI Work, CLI, installer, LAN group, or AI model runtime
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check **[Fix Solutions (EN)](https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.md)** or **[คู่มือแก้ปัญหา (ภาษาไทย)](https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md)** first — many common issues already have one-line fixes!
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System / ระบบปฏิบัติการ
+      options:
+        - Windows 11 (x64 / ARM64)
+        - Windows 10 (x64)
+        - Linux (Ubuntu / Debian)
+        - Linux (Arch / CachyOS)
+        - Linux (Fedora / openSUSE / Alpine / Other)
+        - macOS (Apple Silicon / Intel)
+        - Android (APK / Termux)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: PASADHI Version / เวอร์ชันที่ใช้งาน
+      placeholder: "e.g. v1.1.3"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened? / อาการที่พบ
+      placeholder: Describe the issue clearly (Thai or English welcome).
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error message, logs, or screenshots / ข้อความ Error หรือภาพหน้าจอ
+      placeholder: Paste terminal/UI error output or drag-and-drop screenshots here (redact any private tokens).
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce / ขั้นตอนที่ทำให้เกิดปัญหา
+      placeholder: |
+        1. Open PASADHI Work
+        2. Go to ...
+        3. Click ...
