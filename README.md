@@ -7,6 +7,21 @@ compute surface — polyglot, hybrid number-system, post-quantum encrypted, and 
 
 > **Latest:** **v1.1.4 Hybrid Number-System Core & Multi-AI Agent Org** — [Download Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.4) · [Fix Solutions (EN)](docs/TROUBLESHOOTING.md) · [Fix Solutions (Thai)](docs/TROUBLESHOOTING.th.md) · [Community & Discussions](https://github.com/camponggogo/pasadhi/discussions) · [v1.1 White Paper (PDF)](paper/PASADHI-v1.1-White-Paper.pdf) · [Code Signing Policy](CODE_SIGNING_POLICY.md) · [Privacy Policy](PRIVACY.md)
 
+### Independent Bot models and workspace defaults
+
+Select a model for each Bot from **AI Bots & Constitution**. Choose an installed
+PASADHI or local Ollama model, or **Use shared model** to inherit the main choice.
+Each Bot remembers its selection, including floating Bots and team missions;
+running one Bot does not switch another Bot or the shared model. Install additional
+allowlisted models from the shared model library on the same page. Installation
+runs only after clicking Install and can download several GB.
+
+The default workspace is `PASADHI_Workspace` inside the current user's home:
+`%USERPROFILE%\PASADHI_Workspace` on Windows and `~/PASADHI_Workspace` on
+Linux/macOS. A saved custom path always takes precedence when the app opens.
+If that folder is unavailable, PASADHI reports it instead of silently using its
+configuration folder. Save a full path in Settings to change the workspace.
+
 ### Why PASADHI? Key Strengths
 
 - **Runs AI & Compute on Ageing Hardware (Zero Cloud / Zero GPU Required):** Turns everyday office PCs (2–8 GB RAM, SSE2/AVX2 CPUs) into a shared local pool. Balanced Ternary (`Trit`) kernels cut weight RAM by **4×–5× vs INT8** (fitting 3–8 MB legacy L3 caches) and reach **119.7 GOPS** (**5.3× faster than AVX2 INT8**, **75× faster than FP32**).

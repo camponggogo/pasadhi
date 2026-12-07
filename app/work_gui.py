@@ -715,9 +715,7 @@ class Workspace:
 
         wp = self.work_profile()
         ws_raw = str(payload.get('workspace') or wp.get('workspace') or '').strip()
-        ws_path = Path(ws_raw).expanduser() if ws_raw else self.config.parent
-        if not ws_path.is_dir():
-            ws_path = self.config.parent
+        ws_path = self.work_workspace(ws_raw)
         ws_granted = self.workspace_permissions()['granted'] and bool(ws_raw)
         default_model = str(payload.get('model') or wp.get('model') or '').strip()
         vps_state = self.vps_models()
@@ -766,9 +764,7 @@ class Workspace:
                 if not any(row['id'] == tag and row['installed'] for row in cur_vps['models']):
                     raise ValueError(f'ติดตั้งโมเดล {tag} ในหน้าตั้งค่าก่อนสั่งงาน Bot')
                 with work_vps.runtime(self.config.parent, lambda _m: None) as request:
-                    if cur_vps['active'] != tag:
-                        work_vps.verify_local(request, tag)
-                        self.save_vps_model(tag, activate=True)
+                    work_vps.verify_local(request, tag)
                     return _call(request=request)
             return shared_ai.run('ollama', lambda port: _call(port=port), lambda _m: None)
 
@@ -1002,26 +998,46 @@ class Workspace:
         if not isinstance(raw, dict):
             raw = {}
         return {
-            'workspace': str(raw.get('workspace') or '').strip()[:1024],
+            'workspace': str(raw.get('workspace') or '').strip()[:1024] or str(Path.home() / 'PASADHI_Workspace'),
             'model': str(raw.get('model') or '').strip()[:240],
             'whisper_model': str(raw.get('whisper_model') or '').strip()[:1024],
             'whisper': str(raw.get('whisper') or '').strip()[:240],
             'language': str(raw.get('language') or '').strip()[:32],
         }
 
+    def work_workspace(self, value=None):
+        """Create only the app's default workspace; never fall back to its config folder."""
+        chosen = str(value or '').strip() or self.work_profile()['workspace']
+        path = Path(os.path.expandvars(chosen)).expanduser()
+        if not path.is_absolute():
+            raise ValueError('กรุณาระบุ Workspace เป็นพาธเต็ม')
+        path = path.resolve()
+        default = (Path.home() / 'PASADHI_Workspace').resolve()
+        if path == default:
+            path.mkdir(parents=True, exist_ok=True)
+        if not path.is_dir():
+            raise ValueError(f'ไม่พบโฟลเดอร์ Workspace ที่บันทึกไว้: {path}')
+        return path
+
     def save_work_profile(self, payload):
         if not isinstance(payload, dict):
             raise ValueError('ข้อมูลการตั้งค่า Workspace/Model ไม่ถูกต้อง')
-        current = self.work_profile()
         limits = {'workspace': 1024, 'model': 240, 'whisper_model': 1024, 'whisper': 240, 'language': 32}
-        updated = dict(current)
-        for key, max_len in limits.items():
-            if key in payload and payload[key] is not None:
-                val = str(payload[key]).strip()
-                if '\0' in val:
-                    raise ValueError(f'ค่า {key} ไม่ถูกต้อง')
-                updated[key] = val[:max_len]
         with self.config_lock:
+            updated = dict(self.work_profile())
+            for key, max_len in limits.items():
+                if key in payload and payload[key] is not None:
+                    if not isinstance(payload[key], str):
+                        raise ValueError(f'ค่า {key} ไม่ถูกต้อง')
+                    val = payload[key].strip()
+                    if '\0' in val or len(val) > max_len:
+                        raise ValueError(f'ค่า {key} ไม่ถูกต้อง')
+                    if key == 'workspace':
+                        path = Path(os.path.expandvars(val)).expanduser() if val else Path.home() / 'PASADHI_Workspace'
+                        if not path.is_absolute():
+                            raise ValueError('กรุณาระบุ Workspace เป็นพาธเต็ม')
+                        val = str(path.resolve())
+                    updated[key] = val
             config, _ = self.read_settings()
             config['work_profile'] = updated
             self.write_config(config)
@@ -2080,6 +2096,7 @@ class Workspace:
             status = lambda text: self.emit('status', text)
             path = self.lookup(data['attachment']) if data.get('attachment') else None
             if kind == 'chat':
+                data = dict(data, workspace=str(self.work_workspace(data.get('workspace'))))
                 history = [item for item in data.get('history', [])[-12:] if isinstance(item, dict)
                            and item.get('role') in ('user', 'assistant') and isinstance(item.get('content'), str)]
                 memory = None
@@ -2211,11 +2228,9 @@ class Workspace:
                 )
                 self.emit('storage', result)
             elif kind == 'agent-mission':
-                ws_raw = str(data.get('workspace') or '').strip()
-                ws_path = Path(ws_raw).expanduser() if ws_raw else self.config.parent
-                if not ws_path.is_dir():
-                    ws_path = self.config.parent
-                default_model = str(data.get('model') or '').strip()
+                ws_raw = str(data.get('workspace') or self.work_profile()['workspace']).strip()
+                ws_path = self.work_workspace(ws_raw)
+                default_model = str(data.get('model') or self.work_profile()['model'] or '').strip()
                 default_runtime = str(data.get('runtime') or 'local').strip()
                 ws_granted = self.workspace_permissions()['granted'] and bool(ws_raw)
 
@@ -2252,10 +2267,7 @@ class Workspace:
                         if not any(row['id'] == tag and row['installed'] for row in vps_state['models']):
                             raise ValueError(f'ติดตั้งโมเดล {tag} ในหน้าตั้งค่าก่อนเริ่มงานทีม Bot')
                         with work_vps.runtime(self.config.parent, status) as request:
-                            if vps_state['active'] != tag:
-                                work_vps.verify_local(request, tag)
-                                self.save_vps_model(tag, activate=True)
-                                self.emit('vps-models', self.vps_models())
+                            work_vps.verify_local(request, tag)
                             return _call(request=request)
                     return shared_ai.run('ollama', lambda port: _call(port=port), status)
 
@@ -2547,6 +2559,10 @@ class WorkRequest(BaseHTTPRequestHandler):
                     state.agent_org.reinstate_bot(str(payload['reinstate']), actor_id=str(payload.get('actor_id') or 'user'))
                 else:
                     state.agent_org.save_bot(payload)
+                self.respond(200, state.agent_org.snapshot())
+            elif self.path == '/api/bot-model':
+                bot = state.agent_org.set_bot_model(str(payload.get('bot_id') or ''), payload.get('model', ''))
+                state.audit('agent_bot', 'select_model', detail=f'bot={bot["id"]} model={bot["model"]}')
                 self.respond(200, state.agent_org.snapshot())
             elif self.path == '/api/agent-team':
                 if payload.get('delete'):

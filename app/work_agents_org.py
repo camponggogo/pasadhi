@@ -619,7 +619,7 @@ class AgentOrganization:
                 'reports_to': str(payload.get('reports_to') or (existing['reports_to'] if existing else 'user')).strip()[:48] or 'user',
                 'use_shared_skills': payload.get('use_shared_skills', True) is not False,
                 'bot_skills': bot_skills,
-                'model': str(payload.get('model') or (existing['model'] if existing else '')).strip()[:120],
+                'model': self.normalize_model(payload['model'] if 'model' in payload else (existing.get('model', '') if existing else '')),
                 'autonomous': payload.get('autonomous', True) is not False,
                 'status': status,
                 'base_score': 0,
@@ -646,6 +646,26 @@ class AgentOrganization:
             raise ValueError('โฟลเดอร์ avatars ต้องไม่เป็น Symlink')
         folder.mkdir(parents=True, exist_ok=True)
         return folder
+
+    @staticmethod
+    def normalize_model(value):
+        if not isinstance(value, str) or len(value) > 240:
+            raise ValueError('ชื่อโมเดลไม่ถูกต้อง')
+        value = value.strip()
+        if value and ('://' in value or not re.fullmatch(r'(?:@vps/)?[A-Za-z0-9][A-Za-z0-9._:/-]*', value)):
+            raise ValueError('ชื่อโมเดลไม่ถูกต้อง')
+        return value
+
+    def set_bot_model(self, bot_id: str, model: str) -> dict:
+        model = self.normalize_model(model)
+        clean_id = normalize_id(bot_id, prefix='bot')
+        with self._lock:
+            state = self._load_unlocked()
+            if clean_id not in state['bots']:
+                raise ValueError('ไม่พบ Bot')
+            state['bots'][clean_id]['model'] = model
+            self._save_unlocked(state)
+            return dict(state['bots'][clean_id])
 
     def get_bot(self, bot_id: str) -> dict:
         clean_id = normalize_id(bot_id, prefix='bot')

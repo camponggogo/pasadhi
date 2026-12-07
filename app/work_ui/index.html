@@ -305,6 +305,9 @@
                 <label>เลือก Bot อิสระ
                   <select id="direct-bot-select"></select>
                 </label>
+                <label>AI Model ของ Bot ตัวนี้ · บันทึกแยกอิสระ
+                  <select id="direct-bot-model" disabled><option value="">ใช้โมเดลกลาง</option></select>
+                </label>
                 <label>อนุญาตให้ไปคุยกับ Bot อื่น (เว้นว่าง = ห้ามคุยกับ Bot อื่น)
                   <select id="direct-bot-peer"><option value="">ไม่คุยกับ Bot อื่น (รายงานเฉพาะหัวหน้าทีม &amp; User)</option></select>
                 </label>
@@ -319,7 +322,26 @@
               <p id="direct-bot-status" class="device-note" role="status"></p>
             </form>
 
-            <form id="agent-mission-form" class="plate form-stack">
+            <section class="plate form-stack" aria-labelledby="agent-model-heading">
+                <h2 id="agent-model-heading">คลัง AI Models กลาง</h2>
+                <p class="device-note">ติดตั้งครั้งเดียวแล้วเลือกแยกให้แต่ละ Bot ได้ การเลือกโมเดลให้ Bot ไม่เปลี่ยนโมเดลกลางหรือของ Bot ตัวอื่น</p>
+                <label>โมเดลกลางสำหรับ Bot ที่เลือกใช้โมเดลกลาง
+                  <select id="agent-shared-model"><option value="">ยังไม่ได้เลือกโมเดลกลาง</option></select>
+                </label>
+                <div class="domain-form-grid">
+                  <label>เพิ่มโมเดลจากคลัง PASADHI
+                    <select id="agent-install-model"></select>
+                  </label>
+                  <div class="actions">
+                    <button type="button" id="agent-install-button" class="subtle">Install โมเดลกลาง</button>
+                    <button type="button" id="agent-refresh-models" class="subtle">รีเฟรชโมเดล</button>
+                  </div>
+                </div>
+                <p class="device-note">Install ดาวน์โหลดไฟล์และอาจใช้พื้นที่หลาย GB · ใช้ Docker หรือ Native Ollama ตามการตั้งค่าเดิม</p>
+                <p id="agent-model-status" class="device-note" role="status"></p>
+              </section>
+
+              <form id="agent-mission-form" class="plate form-stack">
               <h2>สั่งเดินงานทีม AI Bot (Parallel / ทำงานร่วมกัน &amp; เดินงานเอง)</h2>
               <div class="domain-form-grid">
                 <label>เลือกทีม / กลุ่ม Bot
@@ -419,7 +441,7 @@
                 <label>ความเชี่ยวชาญเฉพาะ <input id="bot-specialty" placeholder="เช่น SQL, RAG Analytics, Financial PDF" required></label>
                 <label>รูปแบบนิสัย <input id="bot-personality" placeholder="เช่น ร่าเริง ละเอียด รอบคอบ" required></label>
                 <label>Skill เฉพาะของ Bot นี้ (คั่นด้วยจุลภาค) <input id="bot-skills" placeholder="เช่น coding-architect หรือ image-studio"></label>
-                <label>โมเดล AI เฉพาะ (เว้นว่าง = ใช้โมเดลหลักในแชต) <input id="bot-model" placeholder="เช่น @vps/scb10x/typhoon2.1-gemma3-4b:latest"></label>
+                <label>โมเดล AI ของ Bot นี้ (เลือกใช้โมเดลกลางหรือแยกอิสระ) <select id="bot-model"><option value="">ใช้โมเดลกลาง</option></select></label>
               </div>
               <div class="actions">
                 <label class="check"><input type="checkbox" id="bot-shared-skills" checked> ใช้ Skill กลางร่วมกันได้</label>
@@ -532,7 +554,7 @@
           <div class="heading"><h1>ตั้งค่าในเครื่อง</h1><p>เลือก workspace และจัดสรร CPU กับ RAM ให้งาน AI</p></div>
           <form id="settings-form" class="settings-grid">
             <div class="plate form-stack"><h2>Workspace และโมเดล</h2>
-              <label>พาธโฟลเดอร์ Workspace <input id="workspace" placeholder="D:\Projects\MyProject"></label>
+              <label>พาธโฟลเดอร์ Workspace <input id="workspace" placeholder="กำลังโหลด Workspace ที่บันทึกไว้…" disabled></label>
               <label class="check"><input type="checkbox" id="workspace-granted" checked> อนุญาตให้ AI อ่าน/สร้างไฟล์ และ OCR PDF → Markdown ใน Workspace (ตรวจ diff ก่อนบันทึกทุกครั้ง)</label>
               <label for="model">ชื่อโมเดล Ollama</label>
               <div class="model-picker">

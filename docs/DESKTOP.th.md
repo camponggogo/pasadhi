@@ -189,3 +189,10 @@ PASADHI v1.0.0 ปรับโครงสร้างเป็นสถาป�
 - **L4 ค้นคืนความจำส่วนตัว — Bit-Sliced Trit (512-trit POPCNT):** Rust `pasadhi-core trit-recall` เข้ารหัสข้อความไทย/อังกฤษเป็นเวกเตอร์ 128 ไบต์และคำนวณความคล้ายผ่าน `AND`/`OR` + `POPCNT` ใน RAM ล้วน ๆ
 - **L4 Matrix Kernel — Balanced Ternary Trit (`LUT-5` / `POPCNT`) + Binary (`f32`/`int8`):** C++20 `pasadhi-kernel` เพิ่ม `gemv-trit-lut5` (ลด RAM 5× ชนะ INT8 บน SSE2 เก่า) และ `gemv-trit-popcnt` (119.7 GOPS, เร็วกว่า AVX2 INT8 5.3×) ควบคู่กับ `Q4_K_M`/`INT8` สำหรับโมเดลไทยปกติ
 - **L1/L2/L5 ความปลอดภัย — Binary PQC (Go `GOGC=50`):** คง `TLS 1.3 X25519MLKEM768`, `ML-KEM-768` และ `.psdi` RAM-only vault เป็นฐาน 2 ล้วนตามมาตรฐานสากล
+
+## โมเดลแยกตาม Bot และ Workspace ที่จำค่า
+
+- หน้า AI Bots เลือกโมเดลของ Bot แต่ละตัวจากรายการที่ติดตั้ง หรือเลือกใช้โมเดลกลางได้ ค่านี้บันทึกแยกถาวร รวมทั้ง Bot ลอยนอกแอปและภารกิจทีม
+- คลัง AI Models กลางในหน้าเดียวกันมีปุ่ม Install และรีเฟรช ใช้รายชื่อที่อนุญาตเดิม การรัน Bot ไม่เปลี่ยนโมเดลกลาง
+- Workspace เริ่มต้นอยู่ที่ `%USERPROFILE%\PASADHI_Workspace` บน Windows และ `~/PASADHI_Workspace` บน Linux/macOS ใช้ home ของผู้ใช้จริงตาม OS
+- หากตั้งค่า path เอง จะโหลดค่าที่บันทึกไว้ก่อนเสมอ ไม่มีการย้ายไฟล์เก่าให้อัตโนมัติ หากหาโฟลเดอร์ไม่พบจะแจ้งให้แก้ path แทนการทำงานในโฟลเดอร์ config

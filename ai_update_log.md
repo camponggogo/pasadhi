@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-12-07 18:55 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เลือก AI Model แยกอิสระต่อ Bot / ติดตั้งโมเดลกลางในหน้า AI Bots และตั้ง default Workspace ใต้ home ของผู้ใช้ทุก OS พร้อมโหลด custom path ที่บันทึกไว้ก่อนเสมอ.
+- **วิธีแก้ไข:** เพิ่ม dropdown ในหน้าสั่งงานและจัดการ Bot, endpoint `/api/bot-model` ที่ผ่าน session/origin guard เดิม และบันทึกเฉพาะ model ของ Bot เป้าหมาย. ค่าโมเดลว่างหมายถึงใช้โมเดลกลางและล้าง override เดิมได้จริง. งาน Bot อิสระและภารกิจทีม verify โมเดลที่เลือกโดยไม่สลับ active model กลาง. เพิ่มคลังเลือก/Install/รีเฟรชโมเดลจาก allowlist เดิมในหน้าเดียวกัน และรายงานสถานะติดตั้งทั้งสองหน้า. Workspace default ใช้ `Path.home()/PASADHI_Workspace`; server profile มีลำดับเหนือ browser session cache, ปิดช่อง path จนโหลดค่าเสร็จ, บันทึกภายใต้ config lock, ปฏิเสธ relative/null/เกินขนาด และไม่ fallback ไป config เมื่อ custom directory หาไม่พบ. เพิ่ม README และคู่มือ Desktop ภาษาไทย.
+- **วันเวลา:** 2026-12-07 18:55 (Asia/Bangkok).
+- **ผลของการแก้ไข:** `node --check app/work_ui/work.js` ผ่าน; pytest ชุด Work/VPS/Update/Core/Icon และเทสต์ใหม่รวม **73 passed**. ครอบคลุม parallel Bot ใช้คนละโมเดลโดยไม่เปลี่ยน shared model, เปลี่ยนกลับไปใช้ shared, persistence ข้าม Workspace instance, install allowlist/unknown-tag rejection, HTTP 403 เมื่อไม่มี session และ default/custom path. ตรวจ UI จริงผ่าน preview loopback แยก: ตั้งน้องหมึกเป็น Qwen โดย Lead Code Engineer ไม่เปลี่ยน, กลับมาเลือกน้องหมึกแล้วได้ค่าเดิม, มีปุ่ม Install สำหรับรายการยังไม่ติดตั้ง, default path แสดง home ของ Windows, เปลี่ยน custom path แล้ว reload ยังได้ค่าเดิม. Preview ใช้ installed-model fixtures เท่านั้น ไม่ได้ดาวน์โหลดโมเดล/ทำ inference จริง. ทดสอบบน Windows; Linux/macOS ใช้ Path.home เดียวกันแต่ไม่ได้ทำ native UI test ในรอบนี้.
+- **Security/CVE:** ใช้สกิล cve และ KEV `D:\Projects\#CVE\known_exploited_vulnerabilities 09-02-2026.csv` (mtime 2 ธันวาคม 2026, 1,810 records): query Ollama ไม่มี KEV candidate. ตรวจ official CVE-2024-37032 (PUBLISHED; กระทบ Ollama ก่อน 0.1.34); ไม่เปลี่ยน dependency/runtime และยังไม่ยืนยัน native Ollama version ของเครื่องปลายทาง จึงไม่อ้างว่า audit runtime ครบถ้วน. CWE-20/22/306: ปฏิเสธ URL scheme/ชื่อโมเดลผิดรูปแบบ, ใช้ catalog/install transport เดิม, ทดสอบ auth guard ของ endpoint ใหม่, ไม่เพิ่มการเปิดพอร์ตหรือสิทธิ์ Workspace โดยอัตโนมัติ. อ้างอิง https://cveawg.mitre.org/api/cve/CVE-2024-37032 .
+- **ไฟล์/หลักฐาน:** `app/work_agents_org.py`, `app/work_gui.py`, `app/work_ui/{index.html,work.js}`, `app/test_bot_models_workspace.py`, `README.md`, `docs/DESKTOP.th.md`.
+- **ค้าง/ต่อไป:** คง DESKTOP_VERSION 1.1.4; source main รับการปรับปรุงนี้ แต่ไม่ได้ rebuild/เปลี่ยน tag ของ binary release เดิม. งาน Terminal/VS Code/OS Browser/Capture to Chat ที่ค้างใน checkout เดิมไม่ถูกทับหรือรวมมาในงานนี้.
+
+---
+
 ## 2026-12-07 18:35 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** Windows startup hotfix: `System.ArgumentException: Argument 'picture' must be a picture that can be used as a Icon` เมื่อรัน source checkout v1.1.4 (`f6cbbe1`).
 - **วิธีแก้ไข:** `app/work_window.py` เลือกและตรวจรูปแบบ ICO ก่อนส่ง `webview.start(icon=...)` บน Windows; ไม่ส่ง PNG เข้า WinForms `System.Drawing.Icon`. ไอคอนหาย/เสีย/PNG ปลอมเป็น ICO ให้ใช้ไอคอนเริ่มต้นของ backend แทน. Linux คง PNG และ macOS ใช้ bundled/dock icon. ไม่เพิ่ม dependency, network listener หรือสิทธิ์. แยก checkout hotfix เพื่อไม่แตะงานค้าง Terminal/Clipboard.

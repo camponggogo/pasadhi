@@ -57,7 +57,9 @@ function applyWorkProfile(profile) {
     modelPicker.value = mdl;
     sessionStorage.setItem('setting-model', mdl);
   }
+  if ($('workspace')) $('workspace').disabled = false;
   syncChatModeOptions();
+  syncAgentModels();
 }
 
 async function persistWorkProfile(patch = null, {immediate = true} = {}) {
@@ -69,7 +71,8 @@ async function persistWorkProfile(patch = null, {immediate = true} = {}) {
   }
   if (!token) return;
   const send = async () => {
-    try { await api('work-profile', next); } catch { /* non-fatal background sync */ }
+    try { await api('work-profile', {...readWorkProfileFromDom(), ...(patch || {})}); }
+    catch (error) { status('บันทึก Workspace/Model ไม่สำเร็จ: ' + error.message); }
   };
   clearTimeout(workProfileSaveTimer);
   if (immediate) {
@@ -80,6 +83,7 @@ async function persistWorkProfile(patch = null, {immediate = true} = {}) {
 }
 
 for (const id of settingIds) {
+  if (id === 'workspace') continue;
   const stored = sessionStorage.getItem('setting-' + id);
   if (stored === null) continue;
   if (id === 'model' && stored) {
@@ -294,6 +298,7 @@ async function refreshModels() {
       else modelPicker.value = '';
     }
     syncChatModeOptions();
+    syncAgentModels();
     note.textContent = (installedOllamaModels.length || (vpsCatalog.models || []).some(m => m.installed))
       ? '' : 'ยังไม่พบโมเดล AI บนเครื่อง ติดตั้งจากรายการด้านล่างหรือ Ollama แล้วโหลดรายการใหม่';
   } catch {
@@ -407,6 +412,7 @@ $('preset').onchange = () => {
 modelPicker.onchange = () => {
   void persistWorkProfile({model: modelPicker.value}, {immediate: true});
   syncChatModeOptions(false);
+  syncAgentModels();
 };
 
 function renderCatalog(data, selectActive = false) {
@@ -434,6 +440,7 @@ function renderCatalog(data, selectActive = false) {
     modelPicker.value = vpsPrefix + firstInstalled.id;
   }
   syncChatModeOptions();
+  syncAgentModels();
   $('vps-models').replaceChildren(...data.models.map(model => {
     const row = document.createElement('div');
     row.className = 'vps-model';
@@ -1503,6 +1510,7 @@ async function start(payload, target) {
 }
 function finish() {
   currentTask = null;
+  syncAgentInstallButton();
   document.querySelectorAll('.send, #media-form .primary').forEach(button => { button.disabled = false; });
 }
 $('private-memory-clear').onclick = handle(async () => {
@@ -2006,12 +2014,18 @@ async function poll() {
       const vaultTask = currentTask?.kind.startsWith('vault-');
       if (kind === 'status') {
         status(value);
-        if (modelTask) $('vps-model-status').textContent = value;
+        if (modelTask) {
+          $('vps-model-status').textContent = value;
+          if ($('agent-model-status')) $('agent-model-status').textContent = value;
+        }
         if (storageTask) $('storage-status').textContent = value;
         if (vaultTask) $('vault-status').textContent = value;
       }
       if (kind === 'error') {
-        if (modelTask) $('vps-model-status').textContent = value;
+        if (modelTask) {
+          $('vps-model-status').textContent = value;
+          if ($('agent-model-status')) $('agent-model-status').textContent = value;
+        }
         else if (vaultTask) $('vault-status').textContent = value;
         else if (storageTask) {
           $('storage-status').textContent = value;
@@ -2047,6 +2061,7 @@ async function poll() {
           $('vps-model-status').textContent = activated
             ? 'เลือกโมเดลสำหรับแชตแล้ว'
             : 'ติดตั้งเสร็จแล้ว เลือกใช้งานได้ทันทีจากช่อง "โหมด" ในหน้าแชต';
+          if ($('agent-model-status')) $('agent-model-status').textContent = $('vps-model-status').textContent;
           status('พร้อมใช้งาน');
         }
       }
@@ -3343,7 +3358,7 @@ function populateBotForm(bot) {
   $('bot-personality').value = bot.personality || '';
   if ($('bot-reports-to')) $('bot-reports-to').value = bot.reports_to || 'user';
   $('bot-skills').value = (bot.bot_skills || []).join(', ');
-  $('bot-model').value = bot.model || '';
+  fillAgentModelSelect($('bot-model'), bot.model || '');
   $('bot-shared-skills').checked = bot.use_shared_skills !== false;
   $('bot-autonomous').checked = bot.autonomous !== false;
   const prof = bot.profile || {};
@@ -3385,7 +3400,76 @@ function syncDirectBotPickers(bots = []) {
   if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
   else if (Array.from(sel.options).some(o => o.value === 'bot-octo')) sel.value = 'bot-octo';
   if (prevPeer && Array.from(peer.options).some(o => o.value === prevPeer)) peer.value = prevPeer;
+  syncAgentModels();
 }
+
+function fillAgentModelSelect(select, selected = '', shared = false) {
+  if (!select) return;
+  select.replaceChildren(new Option(shared ? 'ยังไม่ได้เลือกโมเดลกลาง' : 'ใช้โมเดลกลาง (ตามการตั้งค่าหลัก)', ''));
+  for (const entry of vpsCatalog.models || []) {
+    if (entry.installed) select.add(new Option((entry.label || entry.id) + ' · PASADHI', vpsPrefix + entry.id));
+  }
+  for (const name of installedOllamaModels) select.add(new Option(name + ' · Ollama', name));
+  if (selected && !Array.from(select.options).some(option => option.value === selected)) {
+    select.add(new Option(selected + ' · บันทึกไว้ / ยังไม่พบในรายการติดตั้ง', selected));
+  }
+  select.value = selected;
+}
+
+function syncAgentModels() {
+  const bot = agentOrgData?.bots?.find(item => item.id === $('direct-bot-select')?.value);
+  fillAgentModelSelect($('direct-bot-model'), bot?.model || '');
+  if ($('direct-bot-model')) $('direct-bot-model').disabled = !bot;
+  fillAgentModelSelect($('bot-model'), $('bot-model')?.value || '');
+  fillAgentModelSelect($('agent-shared-model'), modelPicker.value || savedWorkModel, true);
+  const catalog = $('agent-install-model');
+  if (catalog) {
+    const selected = catalog.value;
+    catalog.replaceChildren(...(vpsCatalog.models || []).map(entry =>
+      new Option(`${entry.label || entry.id} · ${entry.size}${entry.installed ? ' · ติดตั้งแล้ว' : ''}`, entry.id)));
+    if (Array.from(catalog.options).some(option => option.value === selected)) catalog.value = selected;
+    syncAgentInstallButton();
+  }
+}
+
+function syncAgentInstallButton() {
+  const item = (vpsCatalog.models || []).find(entry => entry.id === $('agent-install-model')?.value);
+  if ($('agent-install-button')) {
+    $('agent-install-button').disabled = !item || item.installed || Boolean(currentTask);
+    $('agent-install-button').textContent = item?.installed ? 'ติดตั้งแล้ว' : 'Install โมเดลกลาง';
+  }
+}
+
+if ($('direct-bot-select')) $('direct-bot-select').addEventListener('change', syncAgentModels);
+if ($('direct-bot-model')) $('direct-bot-model').onchange = handle(async () => {
+  const select = $('direct-bot-model');
+  select.disabled = true;
+  try {
+    renderAgentOrg(await api('bot-model', {bot_id: $('direct-bot-select').value, model: select.value}));
+    $('agent-model-status').textContent = 'บันทึกโมเดลแยกให้ Bot แล้ว';
+  } finally { syncAgentModels(); }
+});
+if ($('agent-shared-model')) $('agent-shared-model').onchange = handle(async () => {
+  modelPicker.value = $('agent-shared-model').value;
+  savedWorkModel = modelPicker.value;
+  await persistWorkProfile({model: modelPicker.value});
+  syncChatModeOptions(false);
+  syncAgentModels();
+});
+if ($('agent-install-model')) $('agent-install-model').onchange = syncAgentInstallButton;
+if ($('agent-install-button')) $('agent-install-button').onclick = handle(async () => {
+  const model = $('agent-install-model').value;
+  if (!model || (vpsCatalog.models || []).find(item => item.id === model)?.installed) return;
+  $('agent-model-status').textContent = 'กำลังติดตั้งโมเดลกลาง…';
+  await start({kind: 'vps-install', model}, 'agent-model-status');
+  syncAgentInstallButton();
+});
+if ($('agent-refresh-models')) $('agent-refresh-models').onclick = handle(async () => {
+  renderCatalog(await api('vps-models'));
+  await refreshModels();
+  syncAgentModels();
+  $('agent-model-status').textContent = 'รีเฟรชรายการโมเดลแล้ว';
+});
 
 if ($('bot-palette')) {
   $('bot-palette').onchange = () => {
