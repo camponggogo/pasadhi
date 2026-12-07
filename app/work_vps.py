@@ -66,46 +66,67 @@ _OLLAMA_HTTP = build_opener(_OllamaRedirect())
 
 def _is_docker_daemon_unavailable(error):
     text = str(error).lower()
+    if 'ต้องใช้ docker socket บนเครื่องนี้' in text:
+        return False
     markers = (
         'dockerdesktoplinuxengine',
         'npipe://',
-        'cannot connect to the docker daemon',
-        'failed to connect to the docker api',
+        'docker.sock',
+        'unix:///',
+        'connect to the docker',
+        'cannot connect to the docker',
+        'failed to connect to the docker',
         'is the docker daemon running',
+        'permission denied',
+        'access is denied',
+        'operation not permitted',
+        'connection refused',
+        'no such file or directory',
         'the system cannot find the file specified',
         'ติดตั้งและเปิด docker',
         'error during connect',
+        'dial unix',
     )
     return any(marker in text for marker in markers)
 
 
 def find_ollama_binary(directory=None):
     """Locate an installed or PASADHI-bundled native Ollama binary (no Docker needed)."""
-    candidates = []
+    local_candidates = []
     if directory is not None:
         base = Path(directory) / 'ollama-runtime'
-        candidates.extend((base / 'ollama.exe', base / 'bin' / 'ollama', base / 'ollama'))
-    which = shutil.which('ollama')
-    if which:
-        candidates.append(Path(which))
-    if platform.system() == 'Windows':
-        local_app = os.environ.get('LOCALAPPDATA', '')
-        if local_app:
-            candidates.extend((
-                Path(local_app) / 'Programs' / 'Ollama' / 'ollama.exe',
-                Path(local_app) / 'pasadhi-toolchains' / 'ollama' / 'ollama.exe',
-            ))
-        candidates.append(Path(r'C:\Program Files\Ollama\ollama.exe'))
-    else:
-        candidates.extend((
-            Path.home() / '.local' / 'bin' / 'ollama',
-            Path('/usr/local/bin/ollama'),
-            Path('/opt/homebrew/bin/ollama'),
-        ))
-    for path in candidates:
+        local_candidates.extend((base / 'ollama.exe', base / 'bin' / 'ollama', base / 'ollama'))
+    for path in local_candidates:
         try:
             if path.is_file() and not path.is_symlink():
                 return str(path.resolve())
+        except OSError:
+            continue
+
+    system_candidates = []
+    which = shutil.which('ollama')
+    if which:
+        system_candidates.append(Path(which))
+    if platform.system() == 'Windows':
+        local_app = os.environ.get('LOCALAPPDATA', '')
+        if local_app:
+            system_candidates.extend((
+                Path(local_app) / 'Programs' / 'Ollama' / 'ollama.exe',
+                Path(local_app) / 'pasadhi-toolchains' / 'ollama' / 'ollama.exe',
+            ))
+        system_candidates.append(Path(r'C:\Program Files\Ollama\ollama.exe'))
+    else:
+        system_candidates.extend((
+            Path.home() / '.local' / 'bin' / 'ollama',
+            Path('/usr/bin/ollama'),
+            Path('/usr/local/bin/ollama'),
+            Path('/opt/homebrew/bin/ollama'),
+        ))
+    for path in system_candidates:
+        try:
+            resolved = path.resolve(strict=True)
+            if resolved.is_file() and (platform.system() == 'Windows' or os.access(resolved, os.X_OK)):
+                return str(resolved)
         except OSError:
             continue
     return None
@@ -137,18 +158,24 @@ def runtime_status(directory=None):
     }
 
 
-def _ollama_asset_name():
+def _ollama_asset_candidates():
     system = platform.system()
     arch = {'x86_64': 'amd64', 'amd64': 'amd64', 'aarch64': 'arm64', 'arm64': 'arm64'}.get(platform.machine().lower())
     if not arch:
-        return None
+        return ()
     if system == 'Windows':
-        return f'ollama-windows-{arch}.zip'
+        return (f'ollama-windows-{arch}.zip',)
     if system == 'Darwin':
-        return 'ollama-darwin.tgz'
+        return ('ollama-darwin.tgz',)
     if system == 'Linux':
-        return f'ollama-linux-{arch}.tar.zst'
-    return None
+        # Prefer .tgz (extractable via Python stdlib without external zstd), fall back to .tar.zst.
+        return (f'ollama-linux-{arch}.tgz', f'ollama-linux-{arch}.tar.zst')
+    return ()
+
+
+def _ollama_asset_name():
+    candidates = _ollama_asset_candidates()
+    return candidates[0] if candidates else None
 
 
 def _safe_extract_zip(archive_path, target_dir):
@@ -174,17 +201,18 @@ def provision_native_ollama(directory, status):
     existing = find_ollama_binary(directory)
     if existing:
         return existing
-    asset_name = _ollama_asset_name()
-    if not asset_name:
+    candidates = _ollama_asset_candidates()
+    if not candidates:
         raise RuntimeError('ยังไม่รองรับการติดตั้ง Ollama อัตโนมัติบนสถาปัตยกรรมนี้ กรุณาติดตั้งจาก https://ollama.com')
-    status(f'ไม่พบ Docker Desktop ที่เปิดอยู่ — กำลังดาวน์โหลด Ollama Runtime ({asset_name}) แบบไม่ต้องใช้ Docker…')
+    status('Docker ไม่พร้อมใช้งานหรือไม่มีสิทธิ์เข้าถึง socket — กำลังเตรียม Ollama Runtime บนเครื่องโดยไม่ต้องใช้ Docker…')
     req = Request(_OLLAMA_API, headers={'User-Agent': 'PASADHI Work', 'Accept': 'application/vnd.github+json'})
     with _OLLAMA_HTTP.open(req, timeout=20) as resp:
         release = json.loads(resp.read(2 * 1024**2))
     assets = {a.get('name'): a for a in release.get('assets', []) if isinstance(a, dict)}
-    row = assets.get(asset_name)
+    asset_name = next((name for name in candidates if name in assets), None)
+    row = assets.get(asset_name) if asset_name else None
     if not row or not isinstance(row.get('browser_download_url'), str):
-        raise RuntimeError(f'ไม่พบไฟล์ {asset_name} บน GitHub Releases ของ Ollama')
+        raise RuntimeError(f'ไม่พบไฟล์ {", ".join(candidates)} บน GitHub Releases ของ Ollama')
     url = row['browser_download_url']
     expected_sha = ''
     digest_field = row.get('digest')

@@ -121,3 +121,42 @@ def test_ollama_zip_extract_blocks_path_traversal(tmp_path):
         zf.writestr('../escape.exe', b'MZ')
     with pytest.raises(ValueError, match='ไม่ปลอดภัย'):
         work_vps._safe_extract_zip(bad_zip, tmp_path / 'out')
+
+
+@pytest.mark.parametrize('docker_error', [
+    'permission denied while trying to connect to the docker API at unix:///var/run/docker.sock',
+    'Got permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock: dial unix /var/run/docker.sock: connect: permission denied',
+    'Cannot connect to the Docker daemon at unix:///Users/demo/.docker/run/docker.sock. Is the docker daemon running?',
+    'open //./pipe/dockerDesktopLinuxEngine: Access is denied.',
+])
+def test_docker_socket_permission_denied_falls_back_to_native_ollama_all_os(monkeypatch, tmp_path, docker_error):
+    from contextlib import contextmanager
+
+    def denied_docker():
+        def run(*args, **kwargs):
+            raise RuntimeError(docker_error)
+        return run
+
+    pulled = []
+
+    @contextmanager
+    def fake_native_runtime(directory, status, *, install=False):
+        def fake_request(endpoint, payload=None, **kwargs):
+            if endpoint == '/api/pull':
+                pulled.append(payload['model'])
+                return b'{"status":"success"}'
+            if endpoint == '/api/show':
+                return b'{}'
+            return b'{"version":"0.40.21"}'
+
+        yield fake_request
+
+    monkeypatch.setattr(work_vps, '_docker', denied_docker)
+    monkeypatch.setattr(work_vps, '_native_ollama_runtime', fake_native_runtime)
+    monkeypatch.setattr(work_vps.shared_ai, 'psutil', object())
+    monkeypatch.setattr(work_vps.shared_ai, 'share_policy', lambda _: (25, 2 * 1024**3))
+
+    work_vps.install_model(tmp_path, 'gemma3:270m', lambda _: None)
+    assert pulled == ['gemma3:270m']
+    # Security check: remote non-local Docker endpoint must NOT fall back silently.
+    assert work_vps._is_docker_daemon_unavailable(RuntimeError('Pasadhi VPS ต้องใช้ Docker socket บนเครื่องนี้')) is False

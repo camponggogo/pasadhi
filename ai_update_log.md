@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-12-07 10:19 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** แก้ error `permission denied while trying to connect to the docker API at unix:///var/run/docker.sock` ทุก OS (Linux / CachyOS / macOS / Windows) — fallback อัตโนมัติไปใช้ **Native Ollama Runtime** เมื่อไม่มีสิทธิ์เข้าถึง Docker socket หรือ Docker ไม่ได้เปิด โดยไม่ต้องใช้ `sudo` / `docker` group
+- **วิธีแก้ไข:**
+  - `app/work_vps.py`:
+    - ขยาย `_is_docker_daemon_unavailable()` ให้ครอบคลุม error Docker socket ทุก OS (`permission denied`, `docker.sock`, `unix:///`, `connect to the docker`, `access is denied`, `operation not permitted`, `connection refused`, `dial unix`, `no such file or directory`) โดยยังคงบล็อก remote `tcp://` Docker endpoint ตามกฎความปลอดภัยเดิม
+    - อัปเกรด `find_ollama_binary()` ให้รองรับ `/usr/bin/ollama` และ symlink ของ package manager (Homebrew `/opt/homebrew/bin/ollama`, Arch/CachyOS/Ubuntu) โดยยังคงตรวจไม่ให้ symlink อยู่ในโฟลเดอร์ `ollama-runtime` ของแอป
+    - เพิ่ม `_ollama_asset_candidates()` บน Linux ให้รองรับทั้ง `ollama-linux-<arch>.tgz` (แตกไฟล์ด้วย Python stdlib ได้เลยไม่ต้องมี `zstd`) และ `ollama-linux-<arch>.tar.zst`
+  - `app/test_work_vps.py`: เพิ่ม parameterized test `test_docker_socket_permission_denied_falls_back_to_native_ollama_all_os` ทดสอบ 4 รูปแบบ error (`unix:///var/run/docker.sock` permission denied, daemon socket denied, macOS `.docker/run/docker.sock`, Windows `Access is denied`) + ยืนยันว่า remote Docker host ยังถูกปฏิเสธ
+- **วันเวลา:** 2026-12-07 10:19 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work_vps.py app/test_work.py app/test_work_update.py app/test_core_runtime.py -v`: **46 passed in 20.94s**
+  - Push `main` และอัปเดต tag `v1.1.3` ขึ้น GitHub เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง (อัปเดตแล้วกด Install/Chat โมเดล AI ได้เลยทุก OS โดยไม่ติดสิทธิ์ `docker.sock`)
+
+---
+
 ## 2026-12-07 09:40 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** อัปเกรดช่อง **โหมด** บนหน้า **แชต** ให้สามารถเลือก **AI Model ที่ติดตั้งไว้ทั้งหมด** (ทั้งโมเดลที่ติดตั้งบน PASADHI และโมเดล Ollama บนเครื่อง) ได้ทันทีโดยไม่ต้องเข้าไปสลับหรือกด Activate ในหน้าตั้งค่า
 - **วิธีแก้ไข:**
