@@ -85,6 +85,32 @@ def _load_winforms_icon():
     return Icon.ExtractAssociatedIcon(sys.executable)
 
 
+def _webview_start_options(webview, windows, mac, linux_gui):
+    """Pass only backend-compatible bundled icons into the native UI thread."""
+    options = {'gui': 'edgechromium' if windows else linux_gui}
+    if 'icon' not in inspect.signature(webview.start).parameters:
+        return options
+    if windows:
+        # WinForms constructs System.Drawing.Icon, which rejects PNG even when
+        # the same PNG works in pystray or Bitmap.GetHicon(). Never pass it here.
+        try:
+            from PIL import Image
+            with Image.open(ICON_ICO) as image:
+                if image.format != 'ICO':
+                    return options
+                image.load()
+            options['icon'] = str(ICON_ICO)
+        except (OSError, ValueError, ImportError):
+            # Optional branding must not prevent opening the application.
+            pass
+    elif not mac:
+        candidate = ICON_PNG if ICON_PNG.is_file() else LOGO
+        if candidate.is_file():
+            options['icon'] = str(candidate)
+    # macOS uses its bundled/dock icon, not the Linux PNG startup parameter.
+    return options
+
+
 def _sync_windows_shortcut_icons():
     """Upgrade existing PASADHI Work.lnk shortcuts that still lack pasadhi.ico (zero-cost if already set)."""
     if sys.platform != 'win32' or not ICON_ICO.is_file():
@@ -458,11 +484,7 @@ def show(server, link, title):
     server.on_quit = window.destroy
     try:
         try:
-            start_kwargs = {'gui': 'edgechromium' if windows else linux_gui if linux else None}
-            icon_candidate = ICON_PNG if ICON_PNG.is_file() else LOGO
-            if icon_candidate.is_file() and 'icon' in inspect.signature(webview.start).parameters:
-                start_kwargs['icon'] = str(icon_candidate)
-            webview.start(**start_kwargs)
+            webview.start(**_webview_start_options(webview, windows, mac, linux_gui))
         except Exception as error:
             raise RuntimeError(f'Desktop window backend failed: {error}') from error
     finally:

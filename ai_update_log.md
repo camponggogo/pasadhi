@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-12-07 18:35 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** Windows startup hotfix: `System.ArgumentException: Argument 'picture' must be a picture that can be used as a Icon` เมื่อรัน source checkout v1.1.4 (`f6cbbe1`).
+- **วิธีแก้ไข:** `app/work_window.py` เลือกและตรวจรูปแบบ ICO ก่อนส่ง `webview.start(icon=...)` บน Windows; ไม่ส่ง PNG เข้า WinForms `System.Drawing.Icon`. ไอคอนหาย/เสีย/PNG ปลอมเป็น ICO ให้ใช้ไอคอนเริ่มต้นของ backend แทน. Linux คง PNG และ macOS ใช้ bundled/dock icon. ไม่เพิ่ม dependency, network listener หรือสิทธิ์. แยก checkout hotfix เพื่อไม่แตะงานค้าง Terminal/Clipboard.
+- **วันเวลา:** 2026-12-07 18:35 (Asia/Bangkok).
+- **ผลของการแก้ไข:** ทำซ้ำ error เดิมด้วย System.Drawing.Icon(PNG) ได้; ICO ที่เลือกโหลดผ่านบน runtime ผู้ใช้ (pywebview 6.2.1, pythonnet 3.2.1, Pillow 13.0.0). เปิด hidden EdgeChromium/WinForms จริง รับ loaded event และปิดปกติ. `pytest app/test_window_icon.py app/test_work.py app/test_work_vps.py app/test_work_update.py app/test_core_runtime.py`: 67 passed. เทสต์แรกพบ Android tracked assets ถูก sparse checkout ข้าม; restore เฉพาะ assets จาก HEAD แล้วรันซ้ำผ่าน โดยไม่แก้ Android source.
+- **Security/CVE:** CWE-20/CWE-248: ตรวจ format ของ bundled icon ก่อนข้าม native UI-thread boundary, ทดสอบ missing/corrupt/disguised PNG. ใช้ CISA KEV `D:\Projects\#CVE\known_exploited_vulnerabilities 09-02-2026.csv` (แก้ไขล่าสุด 2 ธันวาคม 2026; 1,810 records); scoped queries pywebview/pythonnet/Pillow ไม่พบ candidate. Reviewed upstream pywebview security page (ไม่มี published advisories ที่หน้าเพจ) และ API icon formats. Broad project scan มี .NET candidates; ตรวจ official CVE Services record CVE-2024-29059 (PUBLISHED) แต่ยังไม่ยืนยัน Windows/.NET patch level จึงไม่อ้างว่า runtime ทั้งระบบปลอด CVE. ไม่มีการอัปเดต dependencies ใน hotfix นี้.
+- **หลักฐาน/อ้างอิง:** `app/test_window_icon.py`; https://pywebview.flowrl.com/api/ ; https://github.com/r0x0r/pywebview/security ; https://cveawg.mitre.org/api/cve/CVE-2024-29059 .
+- **ค้าง/ต่อไป:** งาน Terminal จริง / VS Code / OS Browser / Capture to Chat / clipboard ใน checkout เดิมยังคงอยู่ ไม่รวมใน hotfix นี้. Binary release assets เดิมยังไม่ถูก rebuild; source startup รับ hotfix ผ่าน main.
+
+---
+
 ## 2026-12-07 12:42 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** อัปเกรดระบบ **คะแนนและการจัดอันดับ AI Bot (Leaderboard มากไปหาน้อย)**: ฐานเริ่มต้น `0` ทุกตัว + โบนัสตามลำดับชั้น (`+0`, `+10`, `+100`, `+100`), ทำงานสำเร็จ `+1`, ได้รับคำชม `+1`, โดนดุ `-1`
 - **วิธีแก้ไข:**
