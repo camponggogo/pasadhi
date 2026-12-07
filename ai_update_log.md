@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-12-07 12:19 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** แก้บั๊ก **Workspace และโมเดล AI ไม่จำค่าเมื่อปิดเปิดโปรแกรมใหม่** — บันทึกถาวรลง `config.json` (`work_profile`) และแก้ race condition ตอนโหลดรายการโมเดล
+- **วิธีแก้ไข:**
+  - `app/work_gui.py`: เพิ่ม `Workspace.work_profile()` และ `Workspace.save_work_profile()` บันทึกค่า `workspace`, `model`, `whisper_model`, `whisper`, `language` แบบ atomic ลง `config.json['work_profile']` พร้อมตรวจสอบ null-byte/ความยาว, เพิ่ม API `GET/POST /api/work-profile`, ส่งคืน `work_profile` ใน `GET /api/settings`, และรองรับบันทึกควบคู่ใน `POST /api/settings`
+  - `app/work_ui/work.js`: เพิ่ม `applyWorkProfile()` และ `persistWorkProfile()` บันทึกอัตโนมัติทันทีเมื่อแก้ไขพาธ Workspace, เลือกโมเดลใน Settings หรือเลือกโมเดลจากหน้าแชต (`#preset`), Activate โมเดล VPS, ส่งข้อความแชต หรือกดบันทึกตั้งค่า พร้อมจัดลำดับ boot ให้โหลด `api('settings')` → `applyWorkProfile()` ก่อนเรียก `api('vps-models')` และ `refreshModels()` เพื่อไม่ให้รายการโมเดลที่โหลดทีหลังทับค่าที่ผู้ใช้บันทึกไว้
+  - `app/test_work.py`: เพิ่ม `test_workspace_and_model_settings_persist_across_restarts` จำลองปิดเปิดโปรแกรมใหม่ด้วย instance ใหม่และยืนยันว่าค่า `workspace` และ `model` ถูกกู้คืนครบถ้วน
+- **วันเวลา:** 2026-12-07 12:19 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - **CVE / CISA KEV Audit:** สแกนด้วย `scan_kev.py` เทียบ `D:\Projects\#CVE\known_exploited_vulnerabilities 09-02-2026.csv` (1,810 records) → **0 matches**; ตรวจปฏิเสธ null-byte injection และบันทึก Encrypted Audit Log ทุกครั้งที่เปลี่ยน `work_profile`
+  - **Tests:** `pytest` ผ่าน **59/59**, `node --check app/work_ui/work.js` **OK**
+  - Commit บน `main`, push ขึ้น `origin/main` และอัปเดต tag `v1.1.4` กระตุ้น GitHub Actions All-OS Release Build
+- **ค้าง/ต่อไป:**
+  - ผู้ใช้ที่ติดตั้งแล้วสามารถกดปุ่ม **Update** ในแอป หรือรัน `git pull` เพื่อรับการแก้ไขนี้ได้ทันที
+
+---
+
 ## 2026-12-07 11:51 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เพิ่ม **สิทธิ์รัน Terminal / PowerShell / Command & Compiler ทุกภาษา (22 ภาษา)**, **หน้าต่าง Side Window** (แสดงรูปภาพ, เว็บ, วิดีโอ/เสียง, PDF, TXT, MD, Word, Excel, PowerPoint, โค้ด, **CAD & 3D Models แบบหมุน/ซูม 3 มิติ** และ Terminal/Compiler), **Default Skills ครบ 19 ชุด (4 มาตรฐานบังคับ CVE / PDPA / การเข้ารหัสสูงสุด / กฎหมาย + 15 Default Skills จากเครื่องนี้) พร้อมล็อกสิทธิ์ Admin**, **Encrypted Activity Audit Log ระดับสูงสุด** และ **ดับเบิ้ลคลิกหัวโปรแกรมขยายหน้าต่างเต็มจอทันที**
 - **วิธีแก้ไข:**

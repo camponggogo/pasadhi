@@ -885,6 +885,38 @@ class Workspace:
             raise ValueError('แนบไฟล์ PDF/ภาพ หรือระบุพาธไฟล์ใน Workspace ก่อนแปลงเป็น Markdown')
         return work_ocr.document_to_markdown(src)
 
+    def work_profile(self):
+        config, _ = self.read_settings()
+        raw = config.get('work_profile')
+        if not isinstance(raw, dict):
+            raw = {}
+        return {
+            'workspace': str(raw.get('workspace') or '').strip()[:1024],
+            'model': str(raw.get('model') or '').strip()[:240],
+            'whisper_model': str(raw.get('whisper_model') or '').strip()[:1024],
+            'whisper': str(raw.get('whisper') or '').strip()[:240],
+            'language': str(raw.get('language') or '').strip()[:32],
+        }
+
+    def save_work_profile(self, payload):
+        if not isinstance(payload, dict):
+            raise ValueError('ข้อมูลการตั้งค่า Workspace/Model ไม่ถูกต้อง')
+        current = self.work_profile()
+        limits = {'workspace': 1024, 'model': 240, 'whisper_model': 1024, 'whisper': 240, 'language': 32}
+        updated = dict(current)
+        for key, max_len in limits.items():
+            if key in payload and payload[key] is not None:
+                val = str(payload[key]).strip()
+                if '\0' in val:
+                    raise ValueError(f'ค่า {key} ไม่ถูกต้อง')
+                updated[key] = val[:max_len]
+        with self.config_lock:
+            config, _ = self.read_settings()
+            config['work_profile'] = updated
+            self.write_config(config)
+        self.audit('settings', 'save_work_profile', detail=f'workspace={updated["workspace"][:120]} model={updated["model"]}')
+        return updated
+
     def ui_preferences(self):
         config, _ = self.read_settings()
         raw = config.get('ui_preferences')
@@ -2229,7 +2261,10 @@ class WorkRequest(BaseHTTPRequestHandler):
                                    'terminal_permissions': state.terminal_permissions(),
                                    'admin': state.admin.status(),
                                    'ui_preferences': state.ui_preferences(),
+                                   'work_profile': state.work_profile(),
                                    'skills': state.skills_view()['skills']})
+            elif path == '/api/work-profile':
+                self.respond(200, state.work_profile())
             elif path == '/api/ui-preferences':
                 self.respond(200, state.ui_preferences())
             elif path == '/api/terminal-status':
@@ -2321,8 +2356,12 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.respond(200, {'file': file.name})
             elif self.path == '/api/settings':
                 res = state.save_settings(payload)
+                if isinstance(payload.get('work_profile'), dict):
+                    state.save_work_profile(payload['work_profile'])
                 state.audit('settings', 'save_share', detail=f'cpu={res.get("cpu_pct")}% ram={res.get("ram_pct")}% gpu={res.get("gpu_pct")}% disk={res.get("disk_pct")}% paused={res.get("paused")}')
                 self.respond(200, res)
+            elif self.path == '/api/work-profile':
+                self.respond(200, state.save_work_profile(payload))
             elif self.path == '/api/ui-preferences':
                 res = state.save_ui_preferences(payload)
                 state.audit('ui', 'save_theme', detail=f'theme={res.get("theme")} tts={res.get("tts_enabled")}')

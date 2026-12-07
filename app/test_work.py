@@ -1438,4 +1438,38 @@ def test_default_skills_admin_lock_and_encrypted_audit_chain(tmp_path, monkeypat
     assert broken['chain_verified'] is False
 
 
+def test_workspace_and_model_settings_persist_across_restarts(tmp_path, monkeypatch):
+    from pasadhi.app import work_gui
+
+    cfg_dir = tmp_path / 'cfg'
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(work_gui.identity, 'config_dir', lambda: cfg_dir)
+
+    ws1 = work_gui.Workspace(tmp_path / 'storage1')
+    saved = ws1.save_work_profile({
+        'workspace': str(tmp_path / 'my-project'),
+        'model': '@vps/gemma3:270m',
+        'whisper_model': str(tmp_path / 'ggml-base.bin'),
+        'whisper': 'whisper-cli',
+        'language': 'th',
+    })
+    assert saved['workspace'] == str(tmp_path / 'my-project')
+    assert saved['model'] == '@vps/gemma3:270m'
+
+    # Simulate closing & reopening PASADHI Work on a fresh server/session
+    ws2 = work_gui.Workspace(tmp_path / 'storage2')
+    restored = ws2.work_profile()
+    assert restored == saved
+
+    # Also persists when updated inside /api/settings payload or individually
+    updated = ws2.save_work_profile({'model': 'llama3.2:3b'})
+    assert updated['workspace'] == str(tmp_path / 'my-project')
+    assert updated['model'] == 'llama3.2:3b'
+
+    # Rejects null-byte injection
+    with pytest.raises(ValueError):
+        ws2.save_work_profile({'workspace': 'bad\x00path'})
+
+
+
 

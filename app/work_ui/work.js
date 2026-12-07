@@ -21,11 +21,78 @@ const chatModelPrefix = 'model:';
 const chatPresetPrefix = 'preset:';
 let vpsCatalog = {models: [], active: null};
 let installedOllamaModels = [];
+let savedWorkModel = '';
+let workProfileSaveTimer = null;
+
+function readWorkProfileFromDom() {
+  return {
+    workspace: ($('workspace')?.value || '').trim(),
+    model: (modelPicker?.value || savedWorkModel || '').trim(),
+    whisper_model: ($('whisper-model')?.value || '').trim(),
+    whisper: ($('whisper')?.value || '').trim(),
+    language: ($('language')?.value || '').trim(),
+  };
+}
+
+function applyWorkProfile(profile) {
+  if (!profile || typeof profile !== 'object') return;
+  const map = [
+    ['workspace', profile.workspace],
+    ['whisper-model', profile.whisper_model],
+    ['whisper', profile.whisper],
+    ['language', profile.language],
+  ];
+  for (const [id, val] of map) {
+    if (typeof val === 'string' && val && $(id)) {
+      $(id).value = val;
+      sessionStorage.setItem('setting-' + id, val);
+    }
+  }
+  const mdl = typeof profile.model === 'string' ? profile.model.trim() : '';
+  if (mdl) {
+    savedWorkModel = mdl;
+    if (!Array.from(modelPicker.options).some(opt => opt.value === mdl)) {
+      modelPicker.add(new Option(mdl, mdl));
+    }
+    modelPicker.value = mdl;
+    sessionStorage.setItem('setting-model', mdl);
+  }
+  syncChatModeOptions();
+}
+
+async function persistWorkProfile(patch = null, {immediate = true} = {}) {
+  const next = {...readWorkProfileFromDom(), ...(patch || {})};
+  if (next.model) savedWorkModel = next.model;
+  for (const [id, val] of [['workspace', next.workspace], ['model', next.model],
+      ['whisper-model', next.whisper_model], ['whisper', next.whisper], ['language', next.language]]) {
+    if (typeof val === 'string') sessionStorage.setItem('setting-' + id, val);
+  }
+  if (!token) return;
+  const send = async () => {
+    try { await api('work-profile', next); } catch { /* non-fatal background sync */ }
+  };
+  clearTimeout(workProfileSaveTimer);
+  if (immediate) {
+    await send();
+  } else {
+    workProfileSaveTimer = setTimeout(() => { void send(); }, 350);
+  }
+}
+
 for (const id of settingIds) {
   const stored = sessionStorage.getItem('setting-' + id);
   if (stored === null) continue;
-  if (id === 'model' && stored) modelPicker.add(new Option(stored, stored));
+  if (id === 'model' && stored) {
+    savedWorkModel = stored;
+    modelPicker.add(new Option(stored, stored));
+  }
   $(id).value = stored;
+}
+for (const id of ['workspace', 'whisper-model', 'whisper', 'language']) {
+  if ($(id)) {
+    $(id).addEventListener('input', () => { void persistWorkProfile(null, {immediate: false}); });
+    $(id).addEventListener('change', () => { void persistWorkProfile(null, {immediate: true}); });
+  }
 }
 
 async function api(path, payload) {
@@ -206,13 +273,16 @@ async function refreshModels() {
   try {
     const {models} = await api('ollama-models');
     installedOllamaModels = Array.isArray(models) ? models : [];
-    const selected = modelPicker.value;
+    const selected = modelPicker.value || savedWorkModel;
     modelPicker.replaceChildren(new Option('เลือกโมเดล', ''),
       ...installedOllamaModels.map(model => new Option(model, model)));
     if (selected && !selected.startsWith(vpsPrefix) && !installedOllamaModels.includes(selected)) {
       modelPicker.add(new Option(selected + ' · ชื่อที่บันทึกไว้', selected));
     }
     addActiveVps();
+    if (selected && selected.startsWith(vpsPrefix) && !Array.from(modelPicker.options).some(opt => opt.value === selected)) {
+      modelPicker.add(new Option(selected.slice(vpsPrefix.length) + ' · ชื่อที่บันทึกไว้', selected));
+    }
     if (selected && Array.from(modelPicker.options).some(opt => opt.value === selected)) {
       modelPicker.value = selected;
     } else if (vpsCatalog.active) {
@@ -242,7 +312,6 @@ if ($('chat-refresh-models')) {
     status('รีเฟรชรายการโมเดล AI ที่ติดตั้งไว้แล้ว');
   });
 }
-if (token) void refreshModels();
 
 function addActiveVps() {
   for (const option of Array.from(modelPicker.options)) {
@@ -328,7 +397,7 @@ $('preset').onchange = () => {
       modelPicker.add(new Option(chosen, chosen));
     }
     modelPicker.value = chosen;
-    sessionStorage.setItem('setting-model', chosen);
+    void persistWorkProfile({model: chosen}, {immediate: true});
     const label = $('preset').selectedOptions[0]?.textContent || chosen;
     status('พร้อมใช้งาน · ' + label);
   } else if (val.startsWith(chatPresetPrefix)) {
@@ -336,7 +405,7 @@ $('preset').onchange = () => {
   }
 };
 modelPicker.onchange = () => {
-  if (modelPicker.value) sessionStorage.setItem('setting-model', modelPicker.value);
+  void persistWorkProfile({model: modelPicker.value}, {immediate: true});
   syncChatModeOptions(false);
 };
 
@@ -351,13 +420,16 @@ function renderCatalog(data, selectActive = false) {
         : 'ยังไม่เปิด Docker — กด Install โมเดลเพื่อดาวน์โหลด Native Ollama Runtime อัตโนมัติ (ไม่ต้องใช้ Docker/Admin)';
     $('vps-runtime-info').textContent = modeLabel + ' · กด Install เพื่อติดตั้งโมเดล แล้วเลือกใช้ได้ทันทีจากหน้าแชต';
   }
-  const previous = modelPicker.value;
+  const previous = modelPicker.value || savedWorkModel;
   addActiveVps();
   const firstInstalled = (data.models || []).find(item => item.installed);
-  if (data.active && (selectActive || !previous || previous.startsWith(vpsPrefix))) {
+  if (selectActive && data.active) {
     modelPicker.value = vpsPrefix + data.active;
+    void persistWorkProfile({model: modelPicker.value}, {immediate: true});
   } else if (previous && Array.from(modelPicker.options).some(opt => opt.value === previous)) {
     modelPicker.value = previous;
+  } else if (data.active) {
+    modelPicker.value = vpsPrefix + data.active;
   } else if (firstInstalled) {
     modelPicker.value = vpsPrefix + firstInstalled.id;
   }
@@ -386,9 +458,6 @@ function renderCatalog(data, selectActive = false) {
     return row;
   }));
 }
-if (token) api('vps-models').then(data => renderCatalog(data)).catch(error => {
-  $('vps-model-status').textContent = error.message;
-});
 
 let fleetRefresh = false;
 let fleetGeneration = 0;
@@ -1398,11 +1467,18 @@ for (const kind of ['vault-init', 'vault-pack', 'vault-unpack']) {
 }
 $('settings-form').onsubmit = handle(async event => {
   event.preventDefault();
-  const value = await api('settings', {cpu_pct: Number($('cpu').value), ram_pct: Number($('ram').value),
-    gpu_pct: Number($('gpu').value), disk_pct: Number($('disk').value), paused: $('paused').checked});
-  for (const id of settingIds) sessionStorage.setItem('setting-' + id, $(id).value);
+  const profile = readWorkProfileFromDom();
+  const value = await api('settings', {
+    cpu_pct: Number($('cpu').value),
+    ram_pct: Number($('ram').value),
+    gpu_pct: Number($('gpu').value),
+    disk_pct: Number($('disk').value),
+    paused: $('paused').checked,
+    work_profile: profile,
+  });
+  await persistWorkProfile(profile, {immediate: true});
   setShare(value);
-  status('บันทึกการตั้งค่าแล้ว');
+  status('บันทึกการตั้งค่า Workspace, โมเดล และฮาร์ดแวร์ลงเครื่องถาวรแล้ว');
 });
 $('share-toggle').onclick = handle(async () => {
   setShare(await api('settings', {...share, paused: !share.paused}));
@@ -1454,8 +1530,8 @@ $('chat-form').onsubmit = handle(async event => {
         modelPicker.add(new Option(selected, selected));
       }
       modelPicker.value = selected;
-      sessionStorage.setItem('setting-model', selected);
     }
+    void persistWorkProfile({workspace, model: selected}, {immediate: true});
     const vps = selected.startsWith(vpsPrefix);
     const model = vps ? selected.slice(vpsPrefix.length) : selected;
     if (!workspace || !model) {
@@ -1966,7 +2042,7 @@ async function poll() {
       if (kind === 'vps-models') {
         const activated = currentTask?.kind === 'vps-activate' || currentTask?.kind === 'chat';
         renderCatalog(value, activated);
-        if (activated) sessionStorage.setItem('setting-model', modelPicker.value);
+        if (activated && modelPicker.value) void persistWorkProfile({model: modelPicker.value}, {immediate: true});
         if (currentTask?.kind !== 'chat') {
           $('vps-model-status').textContent = activated
             ? 'เลือกโมเดลสำหรับแชตแล้ว'
@@ -2100,6 +2176,7 @@ if (token) {
     if (data.terminal_permissions) applyTerminalPermissions(data.terminal_permissions);
     if (data.admin) applyAdminStatus(data.admin);
     if (data.ui_preferences) applyUiPreferences(data.ui_preferences, {announce: false});
+    if (data.work_profile) applyWorkProfile(data.work_profile);
     if (Array.isArray(data.skills)) {
       renderSkills(data.skills);
       renderDefaultSkillsAdmin(data.skills);
@@ -2109,6 +2186,10 @@ if (token) {
     }
     $('media-preset').add(new Option('Workflow ของฉัน', 'custom'));
     syncChatModeOptions();
+    void api('vps-models')
+      .then(vpsData => renderCatalog(vpsData))
+      .catch(error => { if ($('vps-model-status')) $('vps-model-status').textContent = error.message; })
+      .finally(() => { void refreshModels(); });
     poll();
   }).catch(error => status(error.message));
 } else status('เปิดหน้านี้จากตัวเรียก PASADHI Work เพื่อเริ่ม session');
