@@ -731,3 +731,130 @@ def test_chat_auto_activates_any_installed_vps_model(tmp_path, monkeypatch):
         assert any(ev['kind'] == 'error' and 'ติดตั้งโมเดล' in ev['value'] for ev in events2)
     finally:
         ws.close()
+
+
+def _make_sample_pdf(path: Path, text: str) -> Path:
+    import zlib
+    stream = zlib.compress(f'BT /F1 12 Tf 72 720 Td ({text}) Tj ET\n'.encode('latin-1'))
+    body = (
+        b'%PDF-1.4\n'
+        b'1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n'
+        b'2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n'
+        b'3 0 obj << /Type /Page /Parent 2 0 R /Contents 4 0 R >> endobj\n'
+        + f'4 0 obj << /Length {len(stream)} /Filter /FlateDecode >>\nstream\n'.encode('ascii')
+        + stream
+        + b'\nendstream\nendobj\n%%EOF\n'
+    )
+    path.write_bytes(body)
+    return path
+
+
+def test_ocr_pdf_to_markdown_and_workspace_permissions(tmp_path):
+    from pasadhi.app import work_agent, work_ocr
+
+    pdf_file = _make_sample_pdf(tmp_path / 'report.pdf', 'Hello PASADHI PDF OCR')
+    res = work_ocr.pdf_to_markdown(pdf_file)
+    assert 'Hello PASADHI PDF OCR' in res['markdown']
+    assert '## Page 1' in res['markdown']
+
+    # When workspace permission is granted: create dir, OCR PDF -> Markdown & save file, read back.
+    created_dir = work_agent.dispatch(tmp_path, 'create_directory', {'path': 'notes'}, lambda *a: True, workspace_granted=True)
+    assert 'notes' in created_dir
+    out = work_agent.dispatch(
+        tmp_path,
+        'ocr_pdf_to_markdown',
+        {'path': 'report.pdf', 'output_path': 'notes/report.md'},
+        lambda *a: True,
+        workspace_granted=True,
+    )
+    assert 'Saved notes/report.md' in out
+    md_text = work_agent.dispatch(tmp_path, 'read_file', {'path': 'notes/report.md'}, lambda *a: True, workspace_granted=True)
+    assert 'Hello PASADHI PDF OCR' in md_text
+
+    # When workspace permission is disabled, all workspace read/write/OCR tools must be blocked.
+    for tool_name, tool_args in (
+        ('read_file', {'path': 'notes/report.md'}),
+        ('write_file', {'path': 'notes/new.md', 'content': 'blocked'}),
+        ('create_directory', {'path': 'blocked_dir'}),
+        ('ocr_pdf_to_markdown', {'path': 'report.pdf'}),
+    ):
+        with pytest.raises(ValueError, match='Workspace permission'):
+            work_agent.dispatch(tmp_path, tool_name, tool_args, lambda *a: True, workspace_granted=False)
+
+
+def test_ai_skill_memory_recall_and_self_creation(tmp_path, monkeypatch):
+    from pasadhi.app import identity, work_agent, work_groups, work_gui, work_skills
+
+    cfg_dir = tmp_path / 'cfg'
+    ws_dir = tmp_path / 'workspace'
+    cfg_dir.mkdir()
+    ws_dir.mkdir()
+
+    # 1. Agent calls save_skill autonomously during chat.
+    save_call = {
+        'function': {
+            'name': 'save_skill',
+            'arguments': {
+                'name': 'สรุปใบแจ้งหนี้ PDF',
+                'description': 'แปลงไฟล์ PDF ใบแจ้งหนี้เป็น Markdown และสรุปยอดรวม',
+                'instructions': '1. ใช้ ocr_pdf_to_markdown อ่าน PDF\n2. สรุปยอดรวมเป็นตาราง Markdown',
+                'triggers': 'pdf, ใบแจ้งหนี้, invoice',
+                'scope': 'global',
+            },
+        }
+    }
+    captured_systems = []
+    skill_updates = []
+
+    def fake_request(endpoint, payload=None, **kwargs):
+        if endpoint == '/api/show':
+            return json.dumps({'capabilities': ['tools']}).encode()
+        msgs = payload['messages']
+        captured_systems.append([m['content'] for m in msgs if m['role'] == 'system'])
+        if msgs[-1]['role'] == 'tool':
+            return json.dumps({'message': {'role': 'assistant', 'content': 'สร้าง Skill เรียบร้อยแล้ว'}}).encode()
+        if 'สร้าง skill' in msgs[-1]['content'].lower():
+            return json.dumps({'message': {'role': 'assistant', 'content': '', 'tool_calls': [save_call]}}).encode()
+        return json.dumps({'message': {'role': 'assistant', 'content': 'รับทราบและใช้ Skill แล้ว'}}).encode()
+
+    reply1 = work_agent.chat(
+        'ช่วยสร้าง skill สรุปใบแจ้งหนี้ PDF ให้หน่อย',
+        'demo-model',
+        ws_dir,
+        lambda *a: True,
+        request=fake_request,
+        config_dir=cfg_dir,
+        on_skills_changed=lambda: skill_updates.append(True),
+    )
+    assert 'สร้าง Skill เรียบร้อยแล้ว' in reply1
+    assert len(skill_updates) == 1
+
+    # 2. Next chat automatically recalls the AI-created skill into system prompt!
+    skills = work_skills.list_skills(cfg_dir, workspace=ws_dir)
+    assert len(skills) == 1
+    assert skills[0]['created_by'] == 'ai'
+    recalled = work_skills.recall_skills(cfg_dir, 'ช่วยอ่านใบแจ้งหนี้ pdf นี้หน่อย', workspace=ws_dir)
+    assert len(recalled['matched']) == 1 and recalled['matched'][0]['slug'] == skills[0]['slug']
+
+    work_agent.chat(
+        'ช่วยสรุปใบแจ้งหนี้ PDF เดือนนี้',
+        'demo-model',
+        ws_dir,
+        lambda *a: True,
+        request=fake_request,
+        config_dir=cfg_dir,
+    )
+    assert any('สรุปใบแจ้งหนี้ PDF' in s for s in captured_systems[-1])
+
+    # 3. Workspace API save/delete skill & permissions round-trip.
+    monkeypatch.setattr(identity, 'config_dir', lambda: cfg_dir)
+    ws = work_gui.Workspace(tmp_path / 'work-storage')
+    ws.broadcaster = work_groups.GroupBroadcaster(enable_mdns=False, enable_udp=False)
+    try:
+        assert ws.workspace_permissions() == {'granted': True}
+        assert ws.save_workspace_permissions({'granted': False}) == {'granted': False}
+        assert ws.save_workspace_permissions({'granted': True}) == {'granted': True}
+        deleted = ws.update_skills({'delete': skills[0]['slug']})
+        assert deleted['skills'] == []
+    finally:
+        ws.close()

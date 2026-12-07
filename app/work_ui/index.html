@@ -201,12 +201,36 @@
                 <label class="model-select">โหมด <select id="preset"><option value="">แชต · AI Model บนเครื่อง</option></select></label>
                 <button type="button" class="quiet" id="chat-refresh-models" title="รีเฟรชรายการโมเดล AI ที่ติดตั้งไว้" aria-label="รีเฟรชรายการโมเดล AI">↻</button>
               </div>
-              <button type="button" class="quiet" id="clear-chat">ล้างแชต</button>
+              <div class="composer-top-actions">
+                <button type="button" class="quiet" id="skills-toggle" aria-expanded="false">★ Skills (0)</button>
+                <button type="button" class="quiet" id="clear-chat">ล้างแชต</button>
+              </div>
+            </div>
+            <div id="skills-panel" class="skills-panel" hidden>
+              <div class="skills-panel-head">
+                <strong>AI Skill Memory · จดจำและสร้าง Skill เองได้</strong>
+                <small>พิมพ์บอก AI ในแชต เช่น “สร้าง skill สรุป PDF เป็น Markdown” หรือเพิ่มเองด้านล่าง</small>
+              </div>
+              <div id="skills-list" class="skills-list" aria-live="polite"></div>
+              <details class="vps-catalog">
+                <summary>+ สร้าง Skill ใหม่ด้วยตัวเอง</summary>
+                <div class="skill-form">
+                  <input id="skill-name" placeholder="ชื่อ Skill เช่น สรุปเอกสาร PDF เป็นตาราง">
+                  <input id="skill-triggers" placeholder="คำกระตุ้น (คั่นด้วยจุลภาค) เช่น pdf, สรุป, รายงาน">
+                  <input id="skill-desc" placeholder="คำอธิบายสั้น ๆ ว่าใช้ทำอะไร">
+                  <textarea id="skill-instructions" rows="3" placeholder="ขั้นตอนหรือกติกาที่ให้ AI ทำตามทุกครั้งเมื่อใช้ Skill นี้…"></textarea>
+                  <div class="actions">
+                    <label class="check"><input type="checkbox" id="skill-always-on"> เปิดใช้งานอัตโนมัติทุกแชต</label>
+                    <button type="button" class="subtle" id="save-skill">บันทึก Skill</button>
+                  </div>
+                </div>
+              </details>
             </div>
             <label for="prompt" class="sr-only">ข้อความ</label>
-            <textarea id="prompt" placeholder="พิมพ์ข้อความถึง PASADHI…" rows="3" maxlength="24000" required></textarea>
+            <textarea id="prompt" placeholder="พิมพ์ข้อความถึง PASADHI… (ข้อความบรรทัดเดียวกด Enter ส่งได้ทันที)" rows="3" maxlength="24000" required></textarea>
             <div class="actions">
-              <label class="button subtle">แนบภาพ <input id="image-file" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp"></label>
+              <label class="button subtle">แนบภาพ / PDF <input id="image-file" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp,application/pdf,.pdf"></label>
+              <button type="button" class="subtle" id="ocr-attachment" hidden>OCR → Markdown</button>
               <button type="button" class="subtle" id="camera">กล้อง</button>
               <button type="button" class="voice" id="mic" aria-pressed="false">
                 <span class="mic-icon" aria-hidden="true"></span><span id="mic-label">พิมพ์ด้วยเสียง</span>
@@ -222,7 +246,7 @@
             </details>
             <button type="button" id="remove-attachment" class="attachment" hidden></button>
           </form>
-          <p class="hint">Ctrl + Enter เพื่อส่ง · ตรวจ diff ก่อนอนุมัติการแก้ไฟล์</p>
+          <p class="hint">Enter เพื่อส่ง (บรรทัดเดียว) · Shift+Enter ขึ้นบรรทัดใหม่ · Ctrl+Enter ส่งหลายบรรทัด · ตรวจ diff ก่อนอนุมัติการแก้ไฟล์</p>
         </section>
 
         <section class="view stacked" id="media" hidden>
@@ -243,6 +267,7 @@
           <form id="settings-form" class="settings-grid">
             <div class="plate form-stack"><h2>Workspace และโมเดล</h2>
               <label>พาธโฟลเดอร์ Workspace <input id="workspace" placeholder="D:\Projects\MyProject"></label>
+              <label class="check"><input type="checkbox" id="workspace-granted" checked> อนุญาตให้ AI อ่าน/สร้างไฟล์ และ OCR PDF → Markdown ใน Workspace (ตรวจ diff ก่อนบันทึกทุกครั้ง)</label>
               <label for="model">ชื่อโมเดล Ollama</label>
               <div class="model-picker">
                 <select id="model" aria-describedby="model-status"><option value="">เลือกโมเดล</option></select>

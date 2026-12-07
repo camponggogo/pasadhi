@@ -746,8 +746,133 @@ function attach(file, label) {
   const button = $('remove-attachment');
   button.textContent = label + ' ×';
   button.hidden = !file;
+  const ocrBtn = $('ocr-attachment');
+  if (ocrBtn) {
+    const canOcr = Boolean(file) && /\.(pdf|png|jpe?g|webp|bmp|tiff?)$/i.test(String(file));
+    ocrBtn.hidden = !canOcr;
+  }
 }
 $('remove-attachment').onclick = () => attach(null, '');
+if ($('ocr-attachment')) {
+  $('ocr-attachment').onclick = handle(async () => {
+    if (!attachment) return;
+    $('ocr-attachment').disabled = true;
+    status('กำลังอ่านเอกสารและแปลง OCR / PDF → Markdown บนเครื่อง…');
+    try {
+      const res = await api('ocr', {attachment});
+      bubble('chat-log', `OCR → Markdown (${res.filename} · ${res.engine})`, res.markdown);
+      status(`แปลง ${res.filename} เป็น Markdown แล้ว (${res.pages} หน้า)`);
+    } finally {
+      $('ocr-attachment').disabled = false;
+    }
+  });
+}
+
+let cachedSkills = [];
+function renderSkills(items = []) {
+  cachedSkills = Array.isArray(items) ? items : [];
+  if ($('skills-toggle')) {
+    $('skills-toggle').textContent = `★ Skills (${cachedSkills.length})`;
+  }
+  const box = $('skills-list');
+  if (!box) return;
+  box.replaceChildren();
+  if (!cachedSkills.length) {
+    const note = document.createElement('p');
+    note.className = 'device-note';
+    note.textContent = 'ยังไม่มี Skill ที่บันทึกไว้ — พิมพ์สั่ง AI ในแชตให้สร้าง Skill หรือกด "+ สร้าง Skill ใหม่ด้วยตัวเอง" ด้านล่าง';
+    box.appendChild(note);
+    return;
+  }
+  for (const sk of cachedSkills) {
+    const card = document.createElement('div');
+    card.className = 'skill-item';
+
+    const info = document.createElement('div');
+    info.className = 'skill-info';
+
+    const head = document.createElement('div');
+    head.className = 'skill-head';
+    const title = document.createElement('strong');
+    title.textContent = sk.name;
+    head.appendChild(title);
+
+    const badge = document.createElement('span');
+    badge.className = 'skill-badge' + (sk.created_by === 'ai' ? ' ai' : '');
+    badge.textContent = sk.created_by === 'ai' ? 'AI สร้างเอง' : 'ผู้ใช้สร้าง';
+    head.appendChild(badge);
+
+    if (sk.always_on) {
+      const always = document.createElement('span');
+      always.className = 'skill-badge';
+      always.textContent = 'Auto';
+      head.appendChild(always);
+    }
+
+    const meta = document.createElement('small');
+    meta.className = 'hardware-detail';
+    const trigs = Array.isArray(sk.triggers) && sk.triggers.length ? ' · triggers: ' + sk.triggers.join(', ') : '';
+    meta.textContent = (sk.description || sk.slug) + trigs;
+
+    info.append(head, meta);
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'quiet storage-mini-btn';
+    del.textContent = 'ลบ';
+    del.onclick = handle(async () => {
+      const updated = await api('skills', {delete: sk.slug, workspace: $('workspace').value.trim()});
+      renderSkills(updated.skills);
+      status(`ลบ Skill "${sk.name}" แล้ว`);
+    });
+
+    card.append(info, del);
+    box.appendChild(card);
+  }
+}
+
+if ($('skills-toggle')) {
+  $('skills-toggle').onclick = () => {
+    const panel = $('skills-panel');
+    panel.hidden = !panel.hidden;
+    $('skills-toggle').setAttribute('aria-expanded', String(!panel.hidden));
+  };
+}
+if ($('save-skill')) {
+  $('save-skill').onclick = handle(async () => {
+    const name = $('skill-name').value.trim();
+    const triggers = $('skill-triggers').value.trim();
+    const description = $('skill-desc').value.trim();
+    const instructions = $('skill-instructions').value.trim();
+    const always_on = $('skill-always-on').checked;
+    if (!name || !instructions) throw new Error('ระบุชื่อและขั้นตอนของ Skill ก่อนบันทึก');
+    const updated = await api('skills', {
+      name,
+      triggers,
+      description,
+      instructions,
+      always_on,
+      scope: 'global',
+      workspace: $('workspace').value.trim(),
+    });
+    $('skill-name').value = '';
+    $('skill-triggers').value = '';
+    $('skill-desc').value = '';
+    $('skill-instructions').value = '';
+    $('skill-always-on').checked = false;
+    renderSkills(updated.skills);
+    status(`บันทึก Skill "${name}" เรียบร้อยแล้ว`);
+  });
+}
+if ($('workspace-granted')) {
+  $('workspace-granted').onchange = handle(async () => {
+    const granted = $('workspace-granted').checked;
+    await api('workspace-permissions', {granted});
+    status(granted
+      ? 'เปิดสิทธิ์ Workspace แล้ว (AI อ่าน/สร้างไฟล์ & OCR PDF → Markdown ได้)'
+      : 'ปิดสิทธิ์แก้ไข/อ่านไฟล์ใน Workspace แล้ว');
+  });
+}
 
 const resourceKeys = ['cpu', 'ram', 'gpu', 'disk'];
 for (const key of resourceKeys) {
@@ -1028,9 +1153,16 @@ $('chat-form').onsubmit = handle(async event => {
   $('prompt').value = '';
 });
 $('prompt').onkeydown = event => {
-  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+  if (event.key !== 'Enter' || event.isComposing) return;
+  if (event.ctrlKey || event.metaKey) {
     event.preventDefault();
     $('chat-form').requestSubmit();
+    return;
+  }
+  const value = $('prompt').value;
+  if (!event.shiftKey && !event.altKey && !value.includes('\n')) {
+    event.preventDefault();
+    if (value.trim()) $('chat-form').requestSubmit();
   }
 };
 $('clear-chat').onclick = () => {
@@ -1400,6 +1532,9 @@ async function poll() {
         $('vault-status').textContent = value;
         status('พร้อมใช้งาน');
       }
+      if (kind === 'skills') {
+        renderSkills(value?.skills || []);
+      }
       if (kind === 'vps-models') {
         const activated = currentTask?.kind === 'vps-activate' || currentTask?.kind === 'chat';
         renderCatalog(value, activated);
@@ -1528,6 +1663,10 @@ if (token) {
     $('version').textContent = 'v' + data.version;
     setShare(data.share);
     applyCreditsState(data.credits);
+    if ($('workspace-granted') && data.workspace_permissions) {
+      $('workspace-granted').checked = data.workspace_permissions.granted !== false;
+    }
+    if (Array.isArray(data.skills)) renderSkills(data.skills);
     for (const preset of Object.keys(presets)) {
       $('media-preset').add(new Option(preset, preset));
     }

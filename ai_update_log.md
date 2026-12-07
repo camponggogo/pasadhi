@@ -4,6 +4,31 @@
 
 ---
 
+## 2026-12-07 10:38 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** อัปเกรด **Chat & Local AI Agent (`v1.1.3`)** ครบ 3 ฟีเจอร์: (1) **กด Enter ส่งทันทีเมื่อข้อความมีบรรทัดเดียว**, (2) **สิทธิ์ Workspace สร้าง/อ่านไฟล์ + Local Offline OCR PDF/Image → Markdown**, และ (3) **ระบบจดจำ Skill และให้ AI สร้าง Skill เองได้ (`work_skills.py`)**
+- **วิธีแก้ไข:**
+  - **Single-Line Enter Submit (`app/work_ui/work.js`, `app/work_ui/index.html`):**
+    - หากช่อง `#prompt` มีเพียงบรรทัดเดียว (`!value.includes('\n')`) เมื่อกด `Enter` (ไม่กด `Shift`/`Alt` และไม่อยู่ระหว่างพิมพ์ IME) จะส่งข้อความทันที; `Shift+Enter` ขึ้นบรรทัดใหม่; ข้อความหลายบรรทัดใช้ `Ctrl+Enter` / `Cmd+Enter` ส่ง
+  - **Workspace Permissions + Local Offline OCR & PDF-to-Markdown (`app/work_ocr.py`, `app/work_agent.py`, `app/work_gui.py`, `app/work_ui/*`):**
+    - สร้าง `app/work_ocr.py` แปลงไฟล์ **PDF และภาพ (PNG/JPG/WebP/BMP/TIFF) เป็น Markdown แบบออฟไลน์ 100%** รองรับหลาย engine ตามที่มีบนเครื่อง (`PyMuPDF/fitz` + `pypdf` + `pdftotext` + pure-Python stdlib FlateDecode PDF extractor + `Tesseract OCR tha+eng` / `RapidOCR` สำหรับ PDF สแกนและภาพ)
+    - เพิ่มเครื่องมือ Agent ใน `app/work_agent.py`: `list_files`, `read_file`, `write_file` (สร้าง/แก้ไขไฟล์พร้อมตรวจ diff), `create_directory`, และ `ocr_pdf_to_markdown(path, output_path='')` ซึ่งทำงานเฉพาะเมื่อเปิดสิทธิ์ Workspace (`workspace_permissions.granted`)
+    - รองรับแนบไฟล์ `.pdf` ในหน้าแชต (`UPLOADS` + ปุ่ม **แนบภาพ / PDF** + ปุ่ม **OCR → Markdown** แปลงทันทีผ่าน `POST /api/ocr` และส่งข้อความ Markdown ให้โมเดลที่ไม่ใช่ Vision อ่านได้ทันที)
+    - เพิ่มสวิตช์ `#workspace-granted` (`POST /api/workspace-permissions`) ในหน้าตั้งค่า
+  - **Persistent AI Skill Memory & Self-Creating Skills (`app/work_skills.py`, `app/work_agent.py`, `app/work_gui.py`, `app/work_ui/*`):**
+    - สร้าง `app/work_skills.py` เก็บ Skill เป็นไฟล์ Markdown (`<config_dir>/skills/<slug>.md`, สูงสุด 64 skills, 16 KB/skill, ป้องกัน Symlink/Path Traversal) พร้อม `recall_skills()` ดึง Skill ที่ตรงกับคำถามทั้งไทยและอังกฤษ (trigram + trigger + always_on) เข้า system prompt อัตโนมัติทุกแชต
+    - เพิ่มเครื่องมือให้ AI จัดการ Skill เองได้: `list_skills`, `read_skill`, `save_skill` (AI สร้าง/อัปเดต Skill เองและอัปเดต UI แบบเรียลไทม์), `delete_skill`
+    - เพิ่มแผง **`★ Skills (N)`** ในหน้าแชต (`GET/POST /api/skills`) ดูรายการ Skill ที่ AI จดจำ/สร้างเอง เพิ่มเอง หรือลบได้ทันที
+  - `app/test_work.py`: เพิ่ม `test_ocr_pdf_to_markdown_and_workspace_permissions` และ `test_ai_skill_memory_recall_and_self_creation`
+- **วันเวลา:** 2026-12-07 10:38 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work_vps.py app/test_work.py app/test_work_update.py app/test_core_runtime.py -v`: **48 passed in 20.68s**
+  - `node --check app/work_ui/work.js`: **OK**
+  - Push `main` และอัปเดต tag `v1.1.3` ขึ้น GitHub เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ไม่มีงานค้าง (สำหรับ PDF สแกนภาพ หากต้องการ OCR ภาษาไทยเพิ่มบนเครื่อง ให้ติดตั้ง `tesseract-ocr` + ภาษา `tha` หรือ `pip install pymupdf rapidocr-onnxruntime`)
+
+---
+
 ## 2026-12-07 10:30 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** สร้าง **คู่มือ Fix Solutions พร้อมภาพหน้าจอจริงครบทุกเคส (EN & TH)** และเปิด **ช่องทางชุมชน PASADHI Community** บน GitHub (GitHub Discussions + Issue Forms + Community/Support Guides)
 - **วิธีแก้ไข:**

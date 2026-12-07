@@ -18,7 +18,7 @@ import time
 from urllib.parse import urlsplit
 import webbrowser
 
-from pasadhi.app import DESKTOP_VERSION, budget, core_runtime, identity, probe, shared_ai, work_agent, work_fleet, work_groups, work_media, work_memory, work_pqc_payment, work_presets, work_storage, work_update, work_vps
+from pasadhi.app import DESKTOP_VERSION, budget, core_runtime, identity, probe, shared_ai, work_agent, work_fleet, work_groups, work_media, work_memory, work_ocr, work_pqc_payment, work_presets, work_skills, work_storage, work_update, work_vps
 
 
 ASSETS = Path(__file__).with_name('work_ui')
@@ -39,7 +39,7 @@ if not ICON_PNG_512.is_file():
 ICON_ICO = ASSETS / 'pasadhi.ico'
 if not ICON_ICO.is_file():
     ICON_ICO = ASSETS.parents[1] / 'brand' / 'pasadhi.ico'
-UPLOADS = {'.png', '.jpg', '.jpeg', '.webp', '.wav', '.mp3', '.m4a', '.flac', '.ogg', '.webm', '.json'}
+UPLOADS = {'.png', '.jpg', '.jpeg', '.webp', '.pdf', '.wav', '.mp3', '.m4a', '.flac', '.ogg', '.webm', '.json'}
 MAX_BODY = 20 * 1024 * 1024
 GLOBAL_CENTER_PAYMENT_URL = 'https://campong.co.th/projects/pasadhi/payment'
 BILLING_ENABLED = os.environ.get('PASADHI_BILLING_ENABLED') == '1'
@@ -185,6 +185,55 @@ class Workspace:
         config = json.loads(self.config.read_text(encoding='utf-8')) if self.config.exists() else {}
         share = budget.Share(**config.get('share', {})).clamp()
         return config, share
+
+    def workspace_permissions(self):
+        config, _ = self.read_settings()
+        raw = config.get('workspace_permissions')
+        if not isinstance(raw, dict):
+            return {'granted': True}
+        return {'granted': raw.get('granted', True) is not False}
+
+    def save_workspace_permissions(self, payload):
+        granted = payload.get('granted', True) is not False
+        with self.config_lock:
+            config, _ = self.read_settings()
+            config['workspace_permissions'] = {'granted': granted}
+            self.write_config(config)
+        return {'granted': granted}
+
+    def skills_view(self, workspace=None):
+        return {'skills': work_skills.list_skills(self.config.parent, workspace=workspace)}
+
+    def update_skills(self, payload):
+        workspace = payload.get('workspace') or None
+        if 'delete' in payload and payload['delete'] is not None:
+            work_skills.delete_skill(self.config.parent, str(payload['delete']))
+            return self.skills_view(workspace)
+        saved = work_skills.save_skill(
+            self.config.parent,
+            name=payload.get('name', ''),
+            description=payload.get('description', ''),
+            instructions=payload.get('instructions', ''),
+            triggers=payload.get('triggers', ''),
+            scope=payload.get('scope', 'global'),
+            workspace=workspace,
+            always_on=payload.get('always_on') is True,
+            created_by='user',
+            slug=payload.get('slug') or None,
+        )
+        return {'saved': saved, **self.skills_view(workspace)}
+
+    def ocr_to_markdown(self, payload):
+        if payload.get('attachment'):
+            src = self.lookup(payload['attachment'])
+        elif payload.get('workspace') and payload.get('path'):
+            if not self.workspace_permissions()['granted']:
+                raise ValueError('เปิดสิทธิ์ Workspace ก่อนอ่านไฟล์เอกสาร')
+            ws_root = Path(payload['workspace']).expanduser().resolve(strict=True)
+            src = work_agent.workspace_file(ws_root, payload['path'])
+        else:
+            raise ValueError('แนบไฟล์ PDF/ภาพ หรือระบุพาธไฟล์ใน Workspace ก่อนแปลงเป็น Markdown')
+        return work_ocr.document_to_markdown(src)
 
     def save_settings(self, payload):
         with self.config_lock:
@@ -812,9 +861,28 @@ class Workspace:
                     memory = work_memory.Memory(self.config.parent, Path(data['workspace']).expanduser())
                 recalled = memory.recall(data['prompt']) if memory else None
 
+                path = self.lookup(data['attachment']) if data.get('attachment') else None
+                images_arg = (path,) if path and path.suffix.lower() in work_agent.IMAGE_EXTENSIONS else ()
+                docs_arg = (path,) if path and path.suffix.lower() in work_ocr.PDF_EXTENSIONS else ()
+                ws_granted = self.workspace_permissions()['granted']
+                ws_path = Path(data['workspace']).expanduser()
+
                 def chat(**runtime):
-                    return work_agent.chat(data['prompt'], data['model'], Path(data['workspace']).expanduser(),
-                                           self.approve, (path,) if path else (), history, status=status, private_context=recalled, **runtime)
+                    return work_agent.chat(
+                        data['prompt'],
+                        data['model'],
+                        ws_path,
+                        self.approve,
+                        images_arg,
+                        history,
+                        status=status,
+                        private_context=recalled,
+                        config_dir=self.config.parent,
+                        workspace_granted=ws_granted,
+                        documents=docs_arg,
+                        on_skills_changed=lambda: self.emit('skills', self.skills_view(ws_path)),
+                        **runtime,
+                    )
                 if data.get('runtime') == 'vps':
                     tag = work_vps.published_model(data['model'])
                     vps_state = self.vps_models()
@@ -1001,7 +1069,11 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.wfile.write(body)
             elif path == '/api/settings':
                 self.respond(200, {'share': state.read_settings()[1].to_dict(), 'version': DESKTOP_VERSION,
-                                   'presets': work_presets.EXTENSIONS, 'credits': state.credits_status()})
+                                   'presets': work_presets.EXTENSIONS, 'credits': state.credits_status(),
+                                   'workspace_permissions': state.workspace_permissions(),
+                                   'skills': state.skills_view()['skills']})
+            elif path == '/api/skills':
+                self.respond(200, state.skills_view())
             elif path == '/api/credits-status':
                 self.respond(200, state.credits_status())
             elif path == '/api/ollama-models':
@@ -1068,6 +1140,12 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.respond(200, {'file': file.name})
             elif self.path == '/api/settings':
                 self.respond(200, state.save_settings(payload))
+            elif self.path == '/api/workspace-permissions':
+                self.respond(200, state.save_workspace_permissions(payload))
+            elif self.path == '/api/skills':
+                self.respond(200, state.update_skills(payload))
+            elif self.path == '/api/ocr':
+                self.respond(200, state.ocr_to_markdown(payload))
             elif self.path == '/api/storage-paths':
                 self.respond(200, state.update_storage_paths(payload))
             elif self.path == '/api/fleet-job':
