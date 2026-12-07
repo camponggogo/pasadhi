@@ -1,4 +1,4 @@
-# PASADHI v1.1.3 Full-Stack One-Line Installer for Windows (x64 / ARM64)
+# PASADHI v1.1.4 Full-Stack One-Line Installer for Windows (x64 / ARM64)
 # Bare-PC & Zero-Admin Resilient:
 # - Works on Windows PowerShell 5.1 & PowerShell 7+ with Python 3.11 - 3.14+.
 # - Works on a fresh Windows 10/11 PC even WITHOUT winget, WITHOUT Visual Studio,
@@ -426,7 +426,7 @@ function Check-WebView2 {
 $arch = if ($env:PROCESSOR_ARCHITECTURE -match 'ARM64') { 'arm64' } else { 'amd64' }
 
 Write-Host "==================================================================" -ForegroundColor Magenta
-Write-Host "  PASADHI v1.1.3 Full-Stack Installer (Windows / $arch)" -ForegroundColor Magenta
+Write-Host "  PASADHI v1.1.4 Full-Stack Installer (Windows / $arch)" -ForegroundColor Magenta
 Write-Host "  Bare-PC & Zero-Admin Resilient (PSF-signed Python + local build)" -ForegroundColor Gray
 Write-Host "  Install Dir : $InstallDir" -ForegroundColor Gray
 Write-Host "  Toolchains  : $ToolchainRoot" -ForegroundColor Gray
@@ -596,7 +596,7 @@ if (Confirm-YesNo 'Create a Desktop shortcut for PASADHI Work?' $DesktopShortcut
         $desktopDir = [Environment]::GetFolderPath('Desktop')
         if ($desktopDir -and (Test-Path $desktopDir)) {
             $desktopLnk = Join-Path $desktopDir 'PASADHI Work.lnk'
-            New-PasadhiShortcut $desktopLnk $targetCmd $InstallDir 'PASADHI Work v1.1.3 - Sovereign Offline AI & Local Compute' 7 $iconIco
+            New-PasadhiShortcut $desktopLnk $targetCmd $InstallDir 'PASADHI Work v1.1.4 - Sovereign Offline AI & Local Compute' 7 $iconIco
             $createdDesktop = $true
             Write-Host "  [ok] Desktop shortcut created: $desktopLnk" -ForegroundColor Green
         } else {
@@ -605,7 +605,7 @@ if (Confirm-YesNo 'Create a Desktop shortcut for PASADHI Work?' $DesktopShortcut
         $startMenuDir = [Environment]::GetFolderPath('Programs')
         if ($startMenuDir -and (Test-Path $startMenuDir)) {
             $menuLnk = Join-Path $startMenuDir 'PASADHI Work.lnk'
-            New-PasadhiShortcut $menuLnk $targetCmd $InstallDir 'PASADHI Work v1.1.3 - Sovereign Offline AI & Local Compute' 7 $iconIco
+            New-PasadhiShortcut $menuLnk $targetCmd $InstallDir 'PASADHI Work v1.1.4 - Sovereign Offline AI & Local Compute' 7 $iconIco
             Write-Host "  [ok] Start Menu shortcut created: $menuLnk" -ForegroundColor Green
         }
     } catch {
@@ -620,7 +620,7 @@ if (Confirm-YesNo 'Add PASADHI Work to Windows Startup (auto-start on login)?' $
         $startupDir = [Environment]::GetFolderPath('Startup')
         if ($startupDir) {
             $startupLnk = Join-Path $startupDir 'PASADHI Work.lnk'
-            New-PasadhiShortcut $startupLnk $targetCmd $InstallDir 'PASADHI Work v1.1.3 - Auto-start on login' 7 $iconIco
+            New-PasadhiShortcut $startupLnk $targetCmd $InstallDir 'PASADHI Work v1.1.4 - Auto-start on login' 7 $iconIco
             $createdStartup = $true
             Write-Host "  [ok] Startup shortcut created: $startupLnk" -ForegroundColor Green
         } else {
@@ -635,7 +635,7 @@ if (Confirm-YesNo 'Add PASADHI Work to Windows Startup (auto-start on login)?' $
 
 Write-Host ""
 Write-Host "==================================================================" -ForegroundColor Green
-Write-Host "  PASADHI v1.1.3 is installed and verified!" -ForegroundColor Green
+Write-Host "  PASADHI v1.1.4 is installed and verified!" -ForegroundColor Green
 Write-Host "  Location : $InstallDir" -ForegroundColor White
 Write-Host "  Run GUI  : $InstallDir\start-pasadhi.cmd" -ForegroundColor White
 Write-Host "  Run CLI  : $InstallDir\start-pasadhi-cli.cmd --help" -ForegroundColor White

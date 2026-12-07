@@ -4,6 +4,31 @@
 
 ---
 
+## 2026-12-07 11:00 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** อัปเกรดเป็น **`v1.1.4`** — เพิ่มระบบ **Multi-AI Agent Bot Assistant**, **กลุ่มและทีม Bot + สายรายงานผล + เดินงานด้วยตัวเอง (Parallel & Collaborative)**, **ติดตามบทสนทนา User↔Bot และ Bot↔Bot แบบเรียลไทม์**, **แยก Skill เฉพาะ Bot / Skill กลาง**, และ **กฎหมายธรรมนูญ AI ภายในพร้อมบทลงโทษ 6 ขั้นและลำดับอำนาจผู้ดูแลกฎ**
+- **วิธีแก้ไข:**
+  - `app/work_agents_org.py`:
+    - สร้าง `AgentOrganization` (เก็บสถานะ atomic ใน `<config_dir>/agent-org/org.json` ป้องกัน Symlink) พร้อม Starter Organization 4 Bot (`bot-chief`, `bot-coder`, `bot-creative`, `bot-guardian`) และ `core-team`
+    - รองรับการสร้าง Bot เองครบถ้วน: **รูปแบบนิสัย** (`personality`), **หน้าที่การทำงานหลัก** (`primary_role`), **ความเชี่ยวชาญเฉพาะ** (`specialty`), **ฝ่าย/แผนก**, **รายงานผลต่อ** (`reports_to`), **Skill เฉพาะของแต่ละ Bot** (แยกอิสระไม่รั่วข้าม Bot) + **Skill กลางใช้ร่วมกัน** (`resolve_bot_skills`), และโมเดล AI ประจำตัว
+    - รองรับ **กลุ่มและทีมของ Bot** (`save_team` / `delete_team`) พร้อมสายการรายงานผล (`Member → Team Lead → Executive → User`) และ `run_mission()` ทั้งแบบ **Parallel** (รันหลาย Bot พร้อมกันผ่าน `ThreadPoolExecutor`) และ **Autonomous / Collaborative** (หัวหน้าทีมแตกงาน → สมาชิกรันพร้อมกัน → รายงานผล `Bot ↔ Bot` → ผู้บริหารสรุปรายงานส่ง `User`)
+    - **กฎหมายธรรมนูญ AI ภายใน (`DEFAULT_CONSTITUTION` + แก้ไข/เพิ่มมาตราได้):** บังคับใช้ใน system prompt ทุก Bot + ตรวจจับการละเมิดอัตโนมัติ พร้อม **บทลงโทษ 6 ขั้นจากต่ำสุดไปสูงสุด**:
+      1. `warn` (ตักเตือน) → 2. `withhold_score` (งดให้คะแนน) → 3. `clawback_score` (ยึดคืนคะแนน) → 4. `suspend` (หยุดทำงานชั่วคราว) → 5. `cancel_task` (ยกเลิกคำสั่ง Bot นั้นทันทีผ่าน cancel event) → 6. `terminate` (ลบ Bot ออกจากระบบถาวร)
+    - **ลำดับชั้นผู้ดูแลกฎจากน้อยไปสูงสุด:** `team_lead` (หัวหน้าทีม · ลำดับ 1) → `executive` (ผู้บริหาร · ลำดับ 2) → `committee` (คณะกรรมการตัวแทนหัวหน้าสูงสุดของฝ่าย · ลำดับ 3) → `user_appointed` / `User` (Bot ที่ User แต่งตั้ง / สูงสุด · ลำดับ 4) พร้อมบันทึกคำตัดสิน Audit Log ทุกเคส
+  - `app/work_gui.py`: เพิ่ม endpoint `/api/agent-org`, `/api/agent-bot`, `/api/agent-team`, `/api/agent-constitution`, `/api/agent-enforce`, `/api/agent-clear-log` และ task `agent-mission`
+  - `app/work_ui/index.html`, `app/work_ui/work.js`, `app/work_ui/work.css`: เพิ่มเมนู **`❖ AI Bots & ธรรมนูญ`** พร้อม 4 แท็บย่อย (สั่งงาน & ติดตามสนทนาสด `User↔Bot` / `Bot↔Bot`, จัดการ Bot, กลุ่ม & ทีม, ธรรมนูญ AI & บังคับใช้โทษ 6 ขั้น)
+  - อัปเวอร์ชันเป็น **`1.1.4`** ครบทุกแพลตฟอร์ม (`app/__init__.py`, `app/work_browser.py`, `app/test_core_runtime.py`, `android/app/build.gradle` `versionCode 114`, `core/rust/Cargo.toml`, `core/rust/src/main.rs`, `scripts/install-all.ps1`, `scripts/install-all.sh`, `scripts/prepare_website_release.py`, `README.md`, `docs/OS-COMPATIBILITY-MATRIX.md`)
+  - `app/test_work.py`: เพิ่ม `test_multi_agent_org_parallel_collaborative_skills_and_constitution_tribunal`
+- **วันเวลา:** 2026-12-07 11:00 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest app/test_work_vps.py app/test_work.py app/test_work_update.py app/test_core_runtime.py -v`: **52 passed in 22.16s**
+  - `cargo +stable-x86_64-pc-windows-gnullvm test` (`pasadhi-core v1.1.4`): **5 passed; 0 failed**
+  - `node --check app/work_ui/work.js`: **OK**, `install-all.ps1` pure 7-bit ASCII + PS 5.1 AST OK, `install-all.sh` LF-only OK, `README.md` 0 Thai chars OK
+  - Push `main` และสร้าง annotated tag **`v1.1.4`** ขึ้น GitHub เรียบร้อย
+- **ค้าง/ต่อไป:**
+  - ติดตาม GitHub Actions Release Build ของ tag `v1.1.4` ที่ https://github.com/camponggogo/pasadhi/actions
+
+---
+
 ## 2026-12-07 10:47 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เพิ่ม 4 ความสามารถหลักเข้าสู่ **`PASADHI Work v1.1.3`**: (1) **Internal Browser แบบควบคุมสิทธิ์ออกอินเทอร์เน็ต**, (2) **Built-in Skills เขียนโค้ด / สร้างภาพ / สร้างวิดีโอ + เครื่องมือ Agent**, (3) **Local Offline RAG VectorDB ภายใน PASADHI VPS**, และ (4) **Local Domain (`*.pasadhi.local`) & LAN Reverse-Proxy / TCP IP:Port Gateway** ให้ทุกเครื่อง Worker เข้าใช้งานแอปใน VPS ผ่านเว็บเบราว์เซอร์ได้ทันที
 - **วิธีแก้ไข:**

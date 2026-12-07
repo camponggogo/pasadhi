@@ -12,7 +12,7 @@ if (location.hash) {
 let share, presets = {}, attachment, activeReview, currentTask, stopped = false;
 let recording = null, requestingMicrophone = false, capturingCamera = false;
 let conversation = [], conversationKey = '';
-const names = {dashboard: 'Dashboard', chat: 'แชต', media: 'ภาพและวิดีโอ', browser: 'Internal Browser & Local Domain', rag: 'RAG VectorDB', settings: 'ตั้งค่าในเครื่อง', workers: 'Worker List', credits: 'ซื้อเครดิต · Global Center', updates: 'Update'};
+const names = {dashboard: 'Dashboard', chat: 'แชต', agents: 'Multi-AI Bots & ธรรมนูญ AI', media: 'ภาพและวิดีโอ', browser: 'Internal Browser & Local Domain', rag: 'RAG VectorDB', settings: 'ตั้งค่าในเครื่อง', workers: 'Worker List', credits: 'ซื้อเครดิต · Global Center', updates: 'Update'};
 const settingIds = ['workspace', 'model', 'whisper-model', 'whisper', 'language'];
 const modelPicker = $('model');
 const refreshModelsButton = $('refresh-models');
@@ -684,6 +684,9 @@ function view(name) {
   $('location').textContent = names[name];
   if (name === 'dashboard') {
     void refreshDashboard();
+  }
+  if (name === 'agents') {
+    void loadAgentOrg();
   }
   if (name === 'browser') {
     void loadLocalDomains();
@@ -1544,6 +1547,11 @@ async function poll() {
       }
       if (kind === 'rag') {
         renderRagStatus(value);
+      }
+      if (kind === 'agent-org') {
+        renderAgentOrg(value);
+        if ($('mission-status')) $('mission-status').textContent = 'ทีม AI Bot ดำเนินงานเสร็จสิ้นแล้ว · ดูรายละเอียดในบันทึกสนทนาสดด้านล่าง';
+        status('ทีม AI Bot ดำเนินงานเสร็จสิ้นแล้ว');
       }
       if (kind === 'vps-models') {
         const activated = currentTask?.kind === 'vps-activate' || currentTask?.kind === 'chat';
@@ -2425,5 +2433,414 @@ if ($('rag-search-form')) {
   $('rag-search-form').onsubmit = handle(async event => {
     event.preventDefault();
     await runRagSearch($('rag-query').value);
+  });
+}
+
+
+// === Multi-AI Agent Bots, Teams, Bot-to-Bot Monitor & AI Constitution ===
+let agentOrgData = null;
+let agentFeedFilter = 'all';
+
+for (const btn of document.querySelectorAll('[data-agent-tab]')) {
+  btn.onclick = () => {
+    const tab = btn.dataset.agentTab;
+    for (const b of document.querySelectorAll('[data-agent-tab]')) {
+      b.classList.toggle('active', b === btn);
+    }
+    for (const pane of document.querySelectorAll('.agent-tab-pane')) {
+      pane.hidden = pane.id !== 'agent-tab-' + tab;
+    }
+  };
+}
+for (const btn of document.querySelectorAll('[data-feed-filter]')) {
+  btn.onclick = () => {
+    agentFeedFilter = btn.dataset.feedFilter || 'all';
+    for (const b of document.querySelectorAll('[data-feed-filter]')) {
+      b.classList.toggle('active', b === btn);
+    }
+    renderAgentFeed();
+  };
+}
+
+function renderAgentFeed() {
+  const box = $('agent-feed');
+  if (!box || !agentOrgData) return;
+  box.replaceChildren();
+  const raw = Array.isArray(agentOrgData.conversations) ? agentOrgData.conversations : [];
+  const filtered = raw.filter(item => {
+    if (agentFeedFilter === 'all') return true;
+    if (agentFeedFilter === 'user') return item.channel === 'user-to-bot' || item.channel === 'bot-to-user';
+    if (agentFeedFilter === 'bot') return item.channel === 'bot-to-bot';
+    if (agentFeedFilter === 'governance') return item.channel === 'governance';
+    return true;
+  });
+  if (!filtered.length) {
+    const note = document.createElement('p');
+    note.className = 'device-note';
+    note.textContent = 'ยังไม่มีประวัติการสนทนา — พิมพ์เป้าหมายด้านบนแล้วกด "สั่งเดินงานทีม" เพื่อดูการทำงานร่วมกันแบบเรียลไทม์';
+    box.appendChild(note);
+    return;
+  }
+  const labels = {
+    'user-to-bot': 'User → Bot',
+    'bot-to-user': 'Bot → User',
+    'bot-to-bot': 'Bot ↔ Bot',
+    'governance': 'ธรรมนูญ AI',
+  };
+  for (const msg of filtered.slice(-80).reverse()) {
+    const card = document.createElement('div');
+    card.className = 'rag-card feed-item ch-' + (msg.channel || 'user-to-bot');
+
+    const head = document.createElement('div');
+    head.className = 'rag-card-head';
+    const route = document.createElement('strong');
+    route.textContent = `${msg.from_name || msg.from_id} → ${msg.to_name || msg.to_id}`;
+
+    const badge = document.createElement('span');
+    badge.className = 'skill-badge' + (msg.channel === 'bot-to-bot' || msg.channel === 'governance' ? ' ai' : '');
+    const ts = msg.timestamp ? new Date(msg.timestamp * 1000).toLocaleTimeString('th-TH', {hour12: false}) : '';
+    badge.textContent = `${labels[msg.channel] || msg.channel}${ts ? ' · ' + ts : ''}`;
+    head.append(route, badge);
+
+    const body = document.createElement('p');
+    body.className = 'rag-snippet';
+    body.textContent = msg.content || '';
+
+    card.append(head, body);
+    box.appendChild(card);
+  }
+}
+
+function renderAgentOrg(data) {
+  if (!data) return;
+  agentOrgData = data;
+  const bots = Array.isArray(data.bots) ? data.bots : [];
+  const teams = Array.isArray(data.teams) ? data.teams : [];
+  const constitution = Array.isArray(data.constitution) ? data.constitution : [];
+  const cases = Array.isArray(data.governance_cases) ? data.governance_cases : [];
+  const ranks = data.ranks || {};
+
+  if ($('agents-subtitle')) {
+    const activeCount = bots.filter(b => b.status === 'active').length;
+    $('agents-subtitle').textContent =
+      `Bot พร้อมทำงาน ${activeCount}/${bots.length} ตัว · ${teams.length} ทีม · ธรรมนูญ AI ${constitution.length} มาตรา · บันทึกพิจารณาโทษ ${cases.length} เคส`;
+  }
+
+  // Team picker in Mission tab
+  if ($('mission-team')) {
+    const prev = $('mission-team').value;
+    $('mission-team').replaceChildren(
+      ...teams.map(t => new Option(`${t.name} (${(t.member_ids || []).length} Bot)`, t.id)),
+      new Option('Bot ที่พร้อมทำงานทั้งหมดในองค์กร', ''),
+    );
+    if (Array.from($('mission-team').options).some(o => o.value === prev)) $('mission-team').value = prev;
+  }
+
+  // Reports-to, Team Lead, Team Exec, Enforcement Actor & Target selects
+  if ($('bot-reports-to')) {
+    $('bot-reports-to').replaceChildren(
+      new Option('User (ผู้ใช้งานโดยตรง)', 'user'),
+      ...bots.map(b => new Option(`${b.name} (${ranks[b.governance_rank]?.label_th || b.governance_rank})`, b.id)),
+    );
+  }
+  for (const selId of ['team-lead', 'team-exec']) {
+    if ($(selId)) {
+      $(selId).replaceChildren(
+        new Option('อัตโนมัติ / ไม่ระบุ', ''),
+        ...bots.map(b => new Option(`${b.name} (${ranks[b.governance_rank]?.label_th || b.governance_rank})`, b.id)),
+      );
+    }
+  }
+  if ($('team-members-box')) {
+    $('team-members-box').replaceChildren(...bots.map(b => {
+      const lbl = document.createElement('label');
+      lbl.className = 'check team-member-chip';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = b.id;
+      cb.checked = true;
+      lbl.append(cb, document.createTextNode(`${b.name} (${b.department})`));
+      return lbl;
+    }));
+  }
+  if ($('enforce-actor')) {
+    const guardians = bots.filter(b => (ranks[b.governance_rank]?.level || 0) >= 1 && b.status === 'active');
+    $('enforce-actor').replaceChildren(
+      new Option('User (ผู้ใช้งาน · อำนาจสูงสุด ลำดับ 4)', 'user'),
+      ...guardians.map(b => new Option(`${b.name} · ${ranks[b.governance_rank]?.label_th || b.governance_rank}`, b.id)),
+    );
+  }
+  if ($('enforce-target')) {
+    $('enforce-target').replaceChildren(...bots.map(b => new Option(`${b.name} (${b.status} · คะแนน ${b.score})`, b.id)));
+  }
+  if ($('enforce-article')) {
+    $('enforce-article').replaceChildren(...constitution.map(a => new Option(a.title, a.id)));
+  }
+
+  // Bots Roster
+  const botsBox = $('agent-bots-list');
+  if (botsBox) {
+    botsBox.replaceChildren();
+    for (const bot of bots) {
+      const card = document.createElement('div');
+      card.className = 'domain-card' + (bot.status !== 'active' ? ' offline' : '');
+      const head = document.createElement('div');
+      head.className = 'domain-card-head';
+
+      const title = document.createElement('strong');
+      title.textContent = `${bot.name} (${bot.id}) · ${bot.department}`;
+
+      const badges = document.createElement('div');
+      badges.className = 'storage-drive-actions';
+      const rankBadge = document.createElement('span');
+      rankBadge.className = 'skill-badge ai';
+      rankBadge.textContent = ranks[bot.governance_rank]?.label_th || bot.governance_rank;
+      const scoreBadge = document.createElement('span');
+      scoreBadge.className = 'skill-badge';
+      scoreBadge.textContent = `คะแนน ${bot.score} · เตือน ${bot.strikes} · ${bot.status === 'active' ? 'พร้อมทำงาน' : 'หยุดชั่วคราว'}`;
+      badges.append(rankBadge, scoreBadge);
+
+      if (bot.status !== 'active') {
+        const restoreBtn = document.createElement('button');
+        restoreBtn.type = 'button';
+        restoreBtn.className = 'subtle storage-mini-btn';
+        restoreBtn.textContent = 'ปลดพักงาน';
+        restoreBtn.onclick = handle(async () => {
+          renderAgentOrg(await api('agent-bot', {reinstate: bot.id, actor_id: 'user'}));
+          status(`ปลดพักงาน Bot "${bot.name}" แล้ว`);
+        });
+        badges.appendChild(restoreBtn);
+      }
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'quiet storage-mini-btn';
+      delBtn.textContent = 'ลบ';
+      delBtn.onclick = handle(async () => {
+        renderAgentOrg(await api('agent-bot', {delete: bot.id}));
+        status(`ลบ Bot "${bot.name}" แล้ว`);
+      });
+      badges.appendChild(delBtn);
+      head.append(title, badges);
+
+      const meta = document.createElement('small');
+      meta.className = 'hardware-detail';
+      const ownSkills = (bot.bot_skills || []).length ? bot.bot_skills.join(', ') : 'ไม่มี';
+      meta.textContent =
+        `หน้าที่: ${bot.primary_role} · เชี่ยวชาญ: ${bot.specialty} · นิสัย: ${bot.personality} · ` +
+        `Skill เฉพาะ: [${ownSkills}] · Skill กลาง: ${bot.use_shared_skills ? 'เปิด' : 'ปิด'} · รายงานต่อ: ${bot.reports_to}`;
+
+      card.append(head, meta);
+      botsBox.appendChild(card);
+    }
+  }
+
+  // Teams List
+  const teamsBox = $('agent-teams-list');
+  if (teamsBox) {
+    teamsBox.replaceChildren();
+    for (const team of teams) {
+      const card = document.createElement('div');
+      card.className = 'domain-card';
+      const head = document.createElement('div');
+      head.className = 'domain-card-head';
+      const title = document.createElement('strong');
+      title.textContent = `${team.name} · ${team.department}`;
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'quiet storage-mini-btn';
+      delBtn.textContent = 'ลบทีม';
+      delBtn.onclick = handle(async () => {
+        renderAgentOrg(await api('agent-team', {delete: team.id}));
+        status(`ลบทีม "${team.name}" แล้ว`);
+      });
+      head.append(title, delBtn);
+
+      const meta = document.createElement('small');
+      meta.className = 'hardware-detail';
+      meta.textContent =
+        `สมาชิก (${(team.member_ids || []).length}): ${(team.member_ids || []).join(', ')} · ` +
+        `สายรายงานผล: ${(team.reporting_chain || []).join(' → ')}`;
+
+      card.append(head, meta);
+      teamsBox.appendChild(card);
+    }
+  }
+
+  // Constitution List
+  const constBox = $('constitution-list');
+  if (constBox) {
+    constBox.replaceChildren();
+    for (const art of constitution) {
+      const card = document.createElement('div');
+      card.className = 'domain-card';
+      const head = document.createElement('div');
+      head.className = 'domain-card-head';
+      const title = document.createElement('strong');
+      title.textContent = art.title;
+      const right = document.createElement('div');
+      right.className = 'storage-drive-actions';
+      const sev = document.createElement('span');
+      sev.className = 'skill-badge ai';
+      sev.textContent = `โทษขั้นต่ำระดับ ${art.severity}`;
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'quiet storage-mini-btn';
+      delBtn.textContent = 'ลบ';
+      delBtn.onclick = handle(async () => {
+        renderAgentOrg(await api('agent-constitution', {delete: art.id}));
+        status(`ลบมาตรา ${art.title} แล้ว`);
+      });
+      right.append(sev, delBtn);
+      head.append(title, right);
+
+      const ruleText = document.createElement('p');
+      ruleText.className = 'rag-snippet';
+      ruleText.textContent = art.rule + ((art.forbidden_patterns || []).length ? ` (คำต้องห้าม: ${art.forbidden_patterns.join(', ')})` : '');
+
+      card.append(head, ruleText);
+      constBox.appendChild(card);
+    }
+  }
+
+  // Governance Audit Cases
+  const casesBox = $('gov-cases-list');
+  if (casesBox) {
+    casesBox.replaceChildren();
+    if (!cases.length) {
+      const note = document.createElement('p');
+      note.className = 'device-note';
+      note.textContent = 'ยังไม่มีประวัติการลงโทษตามธรรมนูญ AI · Bot ทุกตัวปฏิบัติงานตามกฎเรียบร้อย';
+      casesBox.appendChild(note);
+    } else {
+      for (const c of cases.slice(-40).reverse()) {
+        const card = document.createElement('div');
+        card.className = 'rag-card';
+        const head = document.createElement('div');
+        head.className = 'rag-card-head';
+        const title = document.createElement('strong');
+        title.textContent = `${c.penalty_label} → ${c.target_bot_name}`;
+        const badge = document.createElement('span');
+        badge.className = 'skill-badge ai';
+        badge.textContent = `โดย ${c.actor_label}`;
+        head.append(title, badge);
+        const body = document.createElement('small');
+        body.className = 'hardware-detail';
+        body.textContent = `${c.outcome} · เหตุผล: ${c.reason}`;
+        card.append(head, body);
+        casesBox.appendChild(card);
+      }
+    }
+  }
+
+  renderAgentFeed();
+}
+
+async function loadAgentOrg() {
+  try { renderAgentOrg(await api('agent-org')); }
+  catch (error) { if ($('mission-status')) $('mission-status').textContent = error.message; }
+}
+
+if ($('agent-mission-form')) {
+  $('agent-mission-form').onsubmit = handle(async event => {
+    event.preventDefault();
+    const goal = $('mission-goal').value.trim();
+    if (!goal) return;
+    const modeVal = $('preset')?.value || '';
+    const selected = modeVal.startsWith(chatModelPrefix) ? modeVal.slice(chatModelPrefix.length).trim() : modelPicker.value.trim();
+    const useVps = selected.startsWith(vpsPrefix);
+    const model = useVps ? selected.slice(vpsPrefix.length) : selected;
+    $('mission-status').textContent = 'กำลังเริ่มเดินงานทีม AI Bot…';
+    await start({
+      kind: 'agent-mission',
+      goal,
+      team_id: $('mission-team').value,
+      mode: $('mission-mode').value,
+      workspace: $('workspace').value.trim(),
+      model,
+      runtime: useVps ? 'vps' : 'local',
+    }, 'mission-status');
+  });
+}
+if ($('agent-clear-log')) {
+  $('agent-clear-log').onclick = handle(async () => {
+    renderAgentOrg(await api('agent-clear-log', {}));
+    status('ล้างบันทึกการสนทนาทีม Bot แล้ว');
+  });
+}
+if ($('agent-bot-form')) {
+  $('agent-bot-form').onsubmit = handle(async event => {
+    event.preventDefault();
+    const updated = await api('agent-bot', {
+      name: $('bot-name').value.trim(),
+      department: $('bot-dept').value.trim(),
+      governance_rank: $('bot-rank').value,
+      primary_role: $('bot-role').value.trim(),
+      specialty: $('bot-specialty').value.trim(),
+      personality: $('bot-personality').value.trim(),
+      reports_to: $('bot-reports-to').value,
+      bot_skills: $('bot-skills').value.trim(),
+      model: $('bot-model').value.trim(),
+      use_shared_skills: $('bot-shared-skills').checked,
+      autonomous: $('bot-autonomous').checked,
+    });
+    $('bot-name').value = '';
+    $('bot-role').value = '';
+    $('bot-specialty').value = '';
+    $('bot-personality').value = '';
+    $('bot-skills').value = '';
+    $('bot-model').value = '';
+    renderAgentOrg(updated);
+    status('บันทึก AI Bot เรียบร้อยแล้ว');
+  });
+}
+if ($('agent-team-form')) {
+  $('agent-team-form').onsubmit = handle(async event => {
+    event.preventDefault();
+    const member_ids = Array.from($('team-members-box').querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.value);
+    const updated = await api('agent-team', {
+      name: $('team-name').value.trim(),
+      department: $('team-dept').value.trim(),
+      lead_bot_id: $('team-lead').value,
+      executive_bot_id: $('team-exec').value,
+      member_ids,
+      autonomous: $('team-autonomous').checked,
+    });
+    $('team-name').value = '';
+    $('team-dept').value = '';
+    renderAgentOrg(updated);
+    status('บันทึกกลุ่ม/ทีม Bot เรียบร้อยแล้ว');
+  });
+}
+if ($('agent-enforce-form')) {
+  $('agent-enforce-form').onsubmit = handle(async event => {
+    event.preventDefault();
+    const res = await api('agent-enforce', {
+      actor_id: $('enforce-actor').value,
+      target_bot_id: $('enforce-target').value,
+      penalty_code: $('enforce-penalty').value,
+      article_id: $('enforce-article').value,
+      reason: $('enforce-reason').value.trim(),
+    });
+    $('enforce-reason').value = '';
+    renderAgentOrg(res.org);
+    $('enforce-status').textContent = `ดำเนินการแล้ว: ${res.case.penalty_label} → ${res.case.target_bot_name} (${res.case.outcome})`;
+    status(`บังคับใช้บทลงโทษ ${res.case.penalty_label} เรียบร้อยแล้ว`);
+  });
+}
+if ($('constitution-form')) {
+  $('constitution-form').onsubmit = handle(async event => {
+    event.preventDefault();
+    const updated = await api('agent-constitution', {
+      title: $('const-title').value.trim(),
+      rule: $('const-rule').value.trim(),
+      severity: Number($('const-severity').value) || 2,
+      forbidden_patterns: $('const-patterns').value.trim(),
+    });
+    $('const-title').value = '';
+    $('const-rule').value = '';
+    $('const-patterns').value = '';
+    renderAgentOrg(updated);
+    status('เพิ่มมาตราธรรมนูญ AI ใหม่แล้ว');
   });
 }

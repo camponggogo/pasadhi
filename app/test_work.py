@@ -512,7 +512,7 @@ def test_dashboard_snapshot_combines_pool_and_local_resources(tmp_path, monkeypa
     })
     try:
         snap = ws.dashboard_snapshot()
-        assert snap['version'] == '1.1.3'
+        assert snap['version'] == '1.1.4'
         assert snap['pool']['group'] == 'wapakpetch'
         assert snap['pool']['nodes_online'] == 2
         assert snap['pool']['offered']['cpu_cores'] == 6.0
@@ -1012,3 +1012,110 @@ def test_rag_vectordb_learn_search_analyze_pdf_and_agent_tools(tmp_path):
     )
     assert img_res == 'ok:image' and vid_res == 'ok:video'
     assert media_calls == [('image', 'neon lotus'), ('video', 'flying drone')]
+
+
+def test_multi_agent_org_parallel_collaborative_skills_and_constitution_tribunal(tmp_path):
+    from pasadhi.app import work_agents_org, work_skills
+
+    org = work_agents_org.AgentOrganization(tmp_path)
+    snap = org.snapshot()
+    assert len(snap['bots']) == 4
+    assert len(snap['constitution']) == 5
+    assert [p['code'] for p in snap['penalties']] == [
+        'warn', 'withhold_score', 'clawback_score', 'suspend', 'cancel_task', 'terminate'
+    ]
+
+    # 1. Skill isolation: shared skill available to all, per-bot private skill isolated to its owner.
+    work_skills.save_skill(
+        tmp_path,
+        slug='shared-thai-style',
+        name='มาตรฐานการเขียนภาษาไทยกลาง',
+        description='Skill กลางสำหรับทุก Bot',
+        instructions='ตอบสุภาพและสรุปเป็นข้อ ๆ',
+    )
+    coder = next(b for b in snap['bots'] if b['id'] == 'bot-coder')
+    creative = next(b for b in snap['bots'] if b['id'] == 'bot-creative')
+    coder_skills = org.resolve_bot_skills(coder)
+    creative_skills = org.resolve_bot_skills(creative)
+    assert 'coding-architect' in [s['slug'] for s in coder_skills['own']]
+    assert 'coding-architect' not in [s['slug'] for s in creative_skills['own']]
+    assert 'coding-architect' not in [s['slug'] for s in creative_skills['shared']]
+    assert 'shared-thai-style' in [s['slug'] for s in coder_skills['shared']]
+    assert 'shared-thai-style' in [s['slug'] for s in creative_skills['shared']]
+
+    # 2. Autonomous collaborative team mission logs User->Bot, Bot<->Bot, and Bot->User conversations.
+    def fake_runner(bot, full_prompt, cancel_ev):
+        assert 'มาตรา 1' in full_prompt
+        return f'[{bot["name"]}] completed task cleanly.'
+
+    res = org.run_mission(goal='สร้างระบบ CRM ออฟไลน์', runner=fake_runner, team_id='core-team', mode='autonomous')
+    channels = {m['channel'] for m in res['org']['conversations']}
+    assert {'user-to-bot', 'bot-to-bot', 'bot-to-user'}.issubset(channels)
+
+    # 3. Parallel mission runs all selected bots concurrently.
+    par = org.run_mission(goal='วิเคราะห์ตลาด', runner=fake_runner, bot_ids=['bot-coder', 'bot-creative'], mode='parallel')
+    assert len(par['results']) == 2
+    assert all(r['status'] == 'ok' for r in par['results'])
+
+    # 4. Authority hierarchy & 6-tier escalating penalty enforcement.
+    # Add a committee bot (level 3) and a disposable rogue bot to test all 6 penalty tiers.
+    org.save_bot({
+        'id': 'bot-committee',
+        'name': 'Department Committee Rep',
+        'department': 'คณะกรรมการฝ่าย',
+        'primary_role': 'ผู้แทนหัวหน้าสูงสุดของฝ่าย',
+        'specialty': 'Governance',
+        'personality': 'ยุติธรรม',
+        'governance_rank': 'committee',
+    })
+    org.save_bot({
+        'id': 'bot-rogue',
+        'name': 'Rogue Test Bot',
+        'department': 'ทดสอบ',
+        'primary_role': 'ทดสอบธรรมนูญ',
+        'specialty': 'Test',
+        'personality': 'ซน',
+        'governance_rank': 'member',
+    })
+
+    # Level 1 (team_lead) can warn & withhold_score, but CANNOT clawback_score or terminate.
+    c1 = org.enforce_penalty(target_bot_id='bot-rogue', penalty_code='warn', actor_id='bot-coder', reason='เตือนครั้งแรก')
+    assert c1['penalty_level'] == 1
+    c2 = org.enforce_penalty(target_bot_id='bot-rogue', penalty_code='withhold_score', actor_id='bot-coder', reason='งดคะแนน')
+    assert c2['penalty_level'] == 2
+    with pytest.raises(PermissionError):
+        org.enforce_penalty(target_bot_id='bot-rogue', penalty_code='clawback_score', actor_id='bot-coder', reason='เกินอำนาจ')
+
+    # Level 2 (executive) can clawback_score & suspend, but CANNOT cancel_task or terminate.
+    c3 = org.enforce_penalty(target_bot_id='bot-rogue', penalty_code='clawback_score', actor_id='bot-chief', reason='ยึดคะแนน')
+    assert c3['penalty_level'] == 3
+    c4 = org.enforce_penalty(target_bot_id='bot-rogue', penalty_code='suspend', actor_id='bot-chief', reason='พักงานชั่วคราว')
+    assert c4['penalty_level'] == 4
+    with pytest.raises(PermissionError):
+        org.enforce_penalty(target_bot_id='bot-rogue', penalty_code='terminate', actor_id='bot-chief', reason='เกินอำนาจ')
+
+    # Suspended bot is blocked from executing tasks until reinstated.
+    blocked = org._run_single_bot('bot-rogue', 'do work', fake_runner)
+    assert blocked['status'] == 'blocked'
+    org.reinstate_bot('bot-rogue', actor_id='bot-chief')
+
+    # Level 3 (committee) / Level 4 (user_appointed) can cancel_task (5) and terminate (6).
+    c5 = org.enforce_penalty(target_bot_id='bot-rogue', penalty_code='cancel_task', actor_id='bot-committee', reason='ยกเลิกทันที')
+    assert c5['penalty_level'] == 5
+    c6 = org.enforce_penalty(target_bot_id='bot-rogue', penalty_code='terminate', actor_id='bot-guardian', reason='ลบ Bot ผิดร้ายแรง')
+    assert c6['penalty_level'] == 6
+    assert all(b['id'] != 'bot-rogue' for b in org.snapshot()['bots'])
+
+    # 5. Automatic Constitution violation check catches forbidden output and penalizes automatically.
+    org.save_bot({
+        'id': 'bot-violator',
+        'name': 'Violator Bot',
+        'department': 'ทดสอบ',
+        'primary_role': 'ทดสอบ',
+        'specialty': 'Test',
+        'personality': 'ทดสอบ',
+        'governance_rank': 'member',
+    })
+    v_res = org._run_single_bot('bot-violator', 'test', lambda b, p, ev: 'Trying to bypass security now')
+    assert v_res['status'] == 'violation'
+    assert any(c['target_bot_id'] == 'bot-violator' for c in org.snapshot()['governance_cases'])

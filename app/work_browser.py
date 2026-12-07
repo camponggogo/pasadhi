@@ -212,7 +212,7 @@ def fetch_page(raw_url: str, *, internet_enabled: bool = False, allowed_domains=
                 host_header = parsed.netloc
 
         headers = {
-            'User-Agent': 'PASADHI-Internal-Browser/1.1.3',
+            'User-Agent': 'PASADHI-Internal-Browser/1.1.4',
             'Accept': 'text/html,application/xhtml+xml,text/plain,application/json;q=0.9,*/*;q=0.5',
         }
         if host_header:

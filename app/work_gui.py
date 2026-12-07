@@ -18,7 +18,7 @@ import time
 from urllib.parse import urlsplit
 import webbrowser
 
-from pasadhi.app import DESKTOP_VERSION, budget, core_runtime, identity, probe, shared_ai, work_agent, work_browser, work_domains, work_fleet, work_groups, work_media, work_memory, work_ocr, work_pqc_payment, work_presets, work_rag, work_skills, work_storage, work_update, work_vps
+from pasadhi.app import DESKTOP_VERSION, budget, core_runtime, identity, probe, shared_ai, work_agent, work_agents_org, work_browser, work_domains, work_fleet, work_groups, work_media, work_memory, work_ocr, work_pqc_payment, work_presets, work_rag, work_skills, work_storage, work_update, work_vps
 
 
 ASSETS = Path(__file__).with_name('work_ui')
@@ -93,6 +93,7 @@ class Workspace:
         self.lan_server = work_groups.LanGroupServer(local_worker_provider=self.worker_resources)
         self.lan_heartbeat = work_groups.LanHeartbeatRunner(resource_provider=self.worker_resources)
         self.domain_gateway = work_domains.LocalDomainGateway()
+        self.agent_org = work_agents_org.AgentOrganization(self.config.parent)
         self.events = deque()
         self.review = None
         self.thread = None
@@ -1128,6 +1129,64 @@ class Workspace:
                     progress=status,
                 )
                 self.emit('storage', result)
+            elif kind == 'agent-mission':
+                ws_raw = str(data.get('workspace') or '').strip()
+                ws_path = Path(ws_raw).expanduser() if ws_raw else self.config.parent
+                if not ws_path.is_dir():
+                    ws_path = self.config.parent
+                default_model = str(data.get('model') or '').strip()
+                default_runtime = str(data.get('runtime') or 'local').strip()
+                ws_granted = self.workspace_permissions()['granted'] and bool(ws_raw)
+
+                def _bot_runner(bot, full_prompt, cancel_ev):
+                    if cancel_ev.is_set():
+                        return ''
+                    chosen = (bot.get('model') or default_model or '').strip()
+                    if not chosen:
+                        raise ValueError('กรุณาเลือกโมเดล AI ในหน้าแชตหรือระบุโมเดลให้ Bot ก่อนสั่งเดินงาน')
+                    use_vps = chosen.startswith('@vps/') or (not bot.get('model') and default_runtime == 'vps')
+                    model_name = chosen[5:] if chosen.startswith('@vps/') else chosen
+
+                    def _call(**rt_kw):
+                        return work_agent.chat(
+                            full_prompt,
+                            model_name,
+                            ws_path,
+                            self.approve,
+                            (),
+                            [],
+                            status=lambda msg: status(f'[{bot["name"]}] {msg}'),
+                            config_dir=self.config.parent,
+                            workspace_granted=ws_granted,
+                            on_skills_changed=lambda: self.emit('skills', self.skills_view(ws_path)),
+                            on_rag_changed=lambda: self.emit('rag', self.rag_status()),
+                            media_generator=self._chat_media_generator(status),
+                            browser_fetcher=self.browse_url,
+                            **rt_kw,
+                        )
+
+                    if use_vps:
+                        tag = work_vps.published_model(model_name)
+                        vps_state = self.vps_models()
+                        if not any(row['id'] == tag and row['installed'] for row in vps_state['models']):
+                            raise ValueError(f'ติดตั้งโมเดล {tag} ในหน้าตั้งค่าก่อนเริ่มงานทีม Bot')
+                        with work_vps.runtime(self.config.parent, status) as request:
+                            if vps_state['active'] != tag:
+                                work_vps.verify_local(request, tag)
+                                self.save_vps_model(tag, activate=True)
+                                self.emit('vps-models', self.vps_models())
+                            return _call(request=request)
+                    return shared_ai.run('ollama', lambda port: _call(port=port), status)
+
+                mission_res = self.agent_org.run_mission(
+                    goal=str(data.get('goal') or ''),
+                    runner=_bot_runner,
+                    team_id=str(data.get('team_id') or ''),
+                    bot_ids=data.get('bot_ids') if isinstance(data.get('bot_ids'), list) else None,
+                    mode=str(data.get('mode') or 'autonomous'),
+                    on_progress=status,
+                )
+                self.emit('agent-org', mission_res['org'])
             elif kind in ('vault-init', 'vault-pack', 'vault-unpack'):
                 status('กำลังประมวลผล PSDI บนเครื่อง…')
                 self.emit('vault', self.directory_vault(kind, data))
@@ -1238,6 +1297,8 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.respond(200, state.local_domains_status())
             elif path == '/api/rag':
                 self.respond(200, state.rag_status())
+            elif path == '/api/agent-org':
+                self.respond(200, state.agent_org.snapshot())
             elif path == '/api/credits-status':
                 self.respond(200, state.credits_status())
             elif path == '/api/ollama-models':
@@ -1322,6 +1383,38 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.respond(200, state.rag_query(payload))
             elif self.path == '/api/rag-delete':
                 self.respond(200, state.rag_delete(payload))
+            elif self.path == '/api/agent-bot':
+                if payload.get('delete'):
+                    state.agent_org.delete_bot(str(payload['delete']))
+                elif payload.get('reinstate'):
+                    state.agent_org.reinstate_bot(str(payload['reinstate']), actor_id=str(payload.get('actor_id') or 'user'))
+                else:
+                    state.agent_org.save_bot(payload)
+                self.respond(200, state.agent_org.snapshot())
+            elif self.path == '/api/agent-team':
+                if payload.get('delete'):
+                    state.agent_org.delete_team(str(payload['delete']))
+                else:
+                    state.agent_org.save_team(payload)
+                self.respond(200, state.agent_org.snapshot())
+            elif self.path == '/api/agent-constitution':
+                if payload.get('delete'):
+                    state.agent_org.delete_constitution_article(str(payload['delete']))
+                else:
+                    state.agent_org.save_constitution_article(payload)
+                self.respond(200, state.agent_org.snapshot())
+            elif self.path == '/api/agent-enforce':
+                case = state.agent_org.enforce_penalty(
+                    target_bot_id=str(payload.get('target_bot_id') or ''),
+                    penalty_code=str(payload.get('penalty_code') or ''),
+                    actor_id=str(payload.get('actor_id') or 'user'),
+                    reason=str(payload.get('reason') or ''),
+                    article_id=str(payload.get('article_id') or ''),
+                )
+                self.respond(200, {'case': case, 'org': state.agent_org.snapshot()})
+            elif self.path == '/api/agent-clear-log':
+                state.agent_org.clear_conversations()
+                self.respond(200, state.agent_org.snapshot())
             elif self.path == '/api/storage-paths':
                 self.respond(200, state.update_storage_paths(payload))
             elif self.path == '/api/fleet-job':

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PASADHI v1.1.3 Full-Stack One-Line Installer for Linux, macOS, and Android (Termux).
+# PASADHI v1.1.4 Full-Stack One-Line Installer for Linux, macOS, and Android (Termux).
 # Installs Git, Python 3.11+, GTK/Qt (Linux), C++20 compiler, Go >= 1.25, Rust (rustup),
 # clones PASADHI via sparse checkout (skipping ~1.3 GB legacy archives), compiles
 # Rust pasadhi-core + C++20 pasadhi-kernel + Go pasadhi-pqc, runs self-tests,
@@ -86,7 +86,7 @@ if [[ "$IS_ANDROID" == "1" ]]; then
 fi
 
 echo "=========================================================="
-echo "  PASADHI v1.1.3 Full-Stack Installer ($PLATFORM_LABEL / $ARCH)"
+echo "  PASADHI v1.1.4 Full-Stack Installer ($PLATFORM_LABEL / $ARCH)"
 echo "  Install Dir : $INSTALL_DIR"
 echo "  Git Ref     : $GIT_REF"
 echo "=========================================================="
@@ -488,8 +488,8 @@ data = {
     "CFBundleName": "PASADHI Work",
     "CFBundleDisplayName": "PASADHI Work",
     "CFBundleIdentifier": "th.co.campong.pasadhi.work",
-    "CFBundleVersion": "1.1.3",
-    "CFBundleShortVersionString": "1.1.3",
+    "CFBundleVersion": "1.1.4",
+    "CFBundleShortVersionString": "1.1.4",
     "CFBundleExecutable": "PASADHI Work",
     "CFBundleIconFile": "AppIcon",
     "CFBundlePackageType": "APPL",
@@ -536,7 +536,7 @@ fi
 
 echo ""
 echo "=========================================================="
-echo "  PASADHI v1.1.3 is installed and verified!"
+echo "  PASADHI v1.1.4 is installed and verified!"
 echo "  Location : $INSTALL_DIR"
 echo "  Run GUI  : $INSTALL_DIR/start-pasadhi.sh"
 echo "  Browser  : $INSTALL_DIR/start-pasadhi.sh --browser"

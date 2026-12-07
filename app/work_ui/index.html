@@ -19,6 +19,7 @@
       <nav aria-label="พื้นที่ทำงาน">
         <button class="nav" data-view="dashboard"><span aria-hidden="true">◫</span> Dashboard</button>
         <button class="nav current" data-view="chat"><span aria-hidden="true">◉</span> แชต</button>
+        <button class="nav" data-view="agents"><span aria-hidden="true">❖</span> AI Bots &amp; ธรรมนูญ</button>
         <button class="nav" data-view="media"><span aria-hidden="true">◇</span> ภาพและวิดีโอ</button>
         <button class="nav" data-view="browser"><span aria-hidden="true">◎</span> Browser &amp; Domain</button>
         <button class="nav" data-view="rag"><span aria-hidden="true">⬡</span> RAG VectorDB</button>
@@ -249,6 +250,175 @@
             <button type="button" id="remove-attachment" class="attachment" hidden></button>
           </form>
           <p class="hint">Enter เพื่อส่ง (บรรทัดเดียว) · Shift+Enter ขึ้นบรรทัดใหม่ · Ctrl+Enter ส่งหลายบรรทัด · ตรวจ diff ก่อนอนุมัติการแก้ไฟล์</p>
+        </section>
+
+        <section class="view stacked" id="agents" hidden>
+          <div class="dash-header">
+            <div class="heading">
+              <h1>Multi-AI Agent Bots · ทีมปฏิบัติการ &amp; กฎหมายธรรมนูญ AI</h1>
+              <p id="agents-subtitle">สร้าง Bot พร้อมนิสัย หน้าที่ ความเชี่ยวชาญ แยก Skill เฉพาะ/กลาง ทำงานพร้อมกันและร่วมกัน พร้อมระบบกำกับดูแลตามธรรมนูญ AI</p>
+            </div>
+            <div class="dash-seg" role="tablist" aria-label="หมวดระบบ AI Bots">
+              <button type="button" class="dash-seg-btn active" data-agent-tab="mission">สั่งงาน &amp; สนทนาสด</button>
+              <button type="button" class="dash-seg-btn" data-agent-tab="bots">จัดการ Bot</button>
+              <button type="button" class="dash-seg-btn" data-agent-tab="teams">กลุ่ม &amp; ทีม</button>
+              <button type="button" class="dash-seg-btn" data-agent-tab="constitution">ธรรมนูญ AI &amp; โทษ 6 ขั้น</button>
+            </div>
+          </div>
+
+          <div id="agent-tab-mission" class="agent-tab-pane">
+            <form id="agent-mission-form" class="plate form-stack">
+              <h2>สั่งเดินงานทีม AI Bot (Parallel / ทำงานร่วมกัน &amp; เดินงานเอง)</h2>
+              <div class="domain-form-grid">
+                <label>เลือกทีม / กลุ่ม Bot
+                  <select id="mission-team"></select>
+                </label>
+                <label>รูปแบบการทำงาน
+                  <select id="mission-mode">
+                    <option value="autonomous">เดินงานด้วยตัวเอง &amp; ร่วมมือกัน (Lead → Specialists → รายงานผล)</option>
+                    <option value="parallel">ทำงานพร้อมกันทุก Bot (Parallel)</option>
+                  </select>
+                </label>
+                <div class="actions domain-submit-wrap">
+                  <button type="submit" class="primary" id="run-mission-btn">สั่งเดินงานทีม</button>
+                </div>
+              </div>
+              <label>เป้าหมาย / คำสั่งงาน
+                <textarea id="mission-goal" rows="3" placeholder="เช่น วางแผนสถาปัตยกรรมเว็บแอป CRM เขียนโครงสร้างโค้ดหลัก และออกแบบแนวคิดภาพหน้าปก…" required></textarea>
+              </label>
+              <p id="mission-status" class="device-note" role="status"></p>
+            </form>
+
+            <div class="plate form-stack">
+              <div class="dash-panel-head">
+                <h2>ติดตามการสนทนา (User ↔ Bot · Bot ↔ Bot · ธรรมนูญ AI)</h2>
+                <div class="actions">
+                  <div class="dash-seg" role="group" aria-label="กรองช่องสนทนา">
+                    <button type="button" class="dash-seg-btn active" data-feed-filter="all">ทั้งหมด</button>
+                    <button type="button" class="dash-seg-btn" data-feed-filter="user">User ↔ Bot</button>
+                    <button type="button" class="dash-seg-btn" data-feed-filter="bot">Bot ↔ Bot</button>
+                    <button type="button" class="dash-seg-btn" data-feed-filter="governance">ธรรมนูญ</button>
+                  </div>
+                  <button type="button" class="quiet" id="agent-clear-log">ล้างบันทึก</button>
+                </div>
+              </div>
+              <div id="agent-feed" class="agent-feed" aria-live="polite"></div>
+            </div>
+          </div>
+
+          <div id="agent-tab-bots" class="agent-tab-pane" hidden>
+            <form id="agent-bot-form" class="plate form-stack">
+              <h2>สร้าง / แก้ไข AI Bot Assistant</h2>
+              <div class="domain-form-grid">
+                <label>ชื่อ Bot <input id="bot-name" placeholder="เช่น Data Analyst Bot" required></label>
+                <label>ฝ่าย / แผนก <input id="bot-dept" placeholder="เช่น ฝ่ายวิเคราะห์ข้อมูล"></label>
+                <label>ตำแหน่งและอำนาจผู้ดูแลกฎ (น้อย → สูงสุด)
+                  <select id="bot-rank">
+                    <option value="member">สมาชิกทีม (Bot ปฏิบัติการ · ลำดับ 0)</option>
+                    <option value="team_lead">หัวหน้าทีม (ผู้ดูแลกฎลำดับ 1)</option>
+                    <option value="executive">ผู้บริหาร (ผู้ดูแลกฎลำดับ 2)</option>
+                    <option value="committee">คณะกรรมการตัวแทนหัวหน้าสูงสุดของฝ่าย (ลำดับ 3)</option>
+                    <option value="user_appointed">ผู้พิทักษ์ธรรมนูญที่ User แต่งตั้ง (ลำดับ 4 · สูงสุด)</option>
+                  </select>
+                </label>
+                <label>หน้าที่การทำงานหลัก <input id="bot-role" placeholder="เช่น วิเคราะห์เอกสารและสรุปข้อมูล" required></label>
+                <label>ความเชี่ยวชาญเฉพาะ <input id="bot-specialty" placeholder="เช่น SQL, RAG Analytics, Financial PDF" required></label>
+                <label>รูปแบบนิสัย <input id="bot-personality" placeholder="เช่น ละเอียด รอบคอบ ตรงไปตรงมา" required></label>
+                <label>รายงานผลต่อ <select id="bot-reports-to"><option value="user">User (ผู้ใช้งานโดยตรง)</option></select></label>
+                <label>Skill เฉพาะของ Bot นี้ (คั่นด้วยจุลภาค) <input id="bot-skills" placeholder="เช่น coding-architect หรือ image-studio"></label>
+                <label>โมเดล AI เฉพาะ (เว้นว่าง = ใช้โมเดลหลักในแชต) <input id="bot-model" placeholder="เช่น @vps/scb10x/typhoon2.1-gemma3-4b:latest"></label>
+              </div>
+              <div class="actions">
+                <label class="check"><input type="checkbox" id="bot-shared-skills" checked> ใช้ Skill กลางร่วมกันได้</label>
+                <label class="check"><input type="checkbox" id="bot-autonomous" checked> เดินงานและประสานงานด้วยตัวเองได้</label>
+                <button type="submit" class="primary" id="save-bot-btn">+ บันทึก Bot</button>
+              </div>
+            </form>
+            <div class="plate form-stack">
+              <h2>รายชื่อ AI Bots ในองค์กร (เรียงตามระดับอำนาจ)</h2>
+              <div id="agent-bots-list" class="domain-list" aria-live="polite"></div>
+            </div>
+          </div>
+
+          <div id="agent-tab-teams" class="agent-tab-pane" hidden>
+            <form id="agent-team-form" class="plate form-stack">
+              <h2>สร้าง / แก้ไขกลุ่มและทีมของ Bot</h2>
+              <div class="domain-form-grid">
+                <label>ชื่อทีม / กลุ่ม <input id="team-name" placeholder="เช่น ทีมพัฒนาผลิตภัณฑ์ AI" required></label>
+                <label>ฝ่าย / แผนก <input id="team-dept" placeholder="เช่น ฝ่าย R&amp;D"></label>
+                <label>หัวหน้าทีม (Team Lead) <select id="team-lead"></select></label>
+                <label>ผู้บริหารกำกับ (Executive) <select id="team-exec"></select></label>
+              </div>
+              <div>
+                <small class="hardware-detail">เลือกสมาชิก Bot ในทีม:</small>
+                <div id="team-members-box" class="team-members-box"></div>
+              </div>
+              <div class="actions">
+                <label class="check"><input type="checkbox" id="team-autonomous" checked> อนุญาตให้ทีมเดินงานและรายงานผลอัตโนมัติ</label>
+                <button type="submit" class="primary" id="save-team-btn">+ บันทึกทีม Bot</button>
+              </div>
+            </form>
+            <div class="plate form-stack">
+              <h2>ทีมปฏิบัติการและสายการรายงานผล</h2>
+              <div id="agent-teams-list" class="domain-list" aria-live="polite"></div>
+            </div>
+          </div>
+
+          <div id="agent-tab-constitution" class="agent-tab-pane" hidden>
+            <div class="plate form-stack">
+              <h2>ลำดับบทลงโทษ 6 ขั้น (ต่ำสุด → สูงสุด) &amp; อำนาจผู้ดูแลกฎ</h2>
+              <div class="penalty-ladder">
+                <span>1. ตักเตือน <em>(หัวหน้าทีม+)</em></span>
+                <span>2. งดให้คะแนน <em>(หัวหน้าทีม+)</em></span>
+                <span>3. ยึดคืนคะแนน <em>(ผู้บริหาร+)</em></span>
+                <span>4. หยุดทำงานชั่วคราว <em>(ผู้บริหาร+)</em></span>
+                <span>5. ยกเลิกคำสั่งทันที <em>(คณะกรรมการ/User+)</em></span>
+                <span>6. ลบ Bot ออก <em>(คณะกรรมการ/User+)</em></span>
+              </div>
+              <form id="agent-enforce-form" class="domain-form-grid">
+                <label>ผู้สั่งลงโทษ (ผู้ดูแลกฎ) <select id="enforce-actor"></select></label>
+                <label>Bot เป้าหมาย <select id="enforce-target"></select></label>
+                <label>บทลงโทษ (ต่ำสุด → สูงสุด)
+                  <select id="enforce-penalty">
+                    <option value="warn">1. ตักเตือน</option>
+                    <option value="withhold_score">2. งดให้คะแนน</option>
+                    <option value="clawback_score">3. ยึดคืนคะแนน (-25)</option>
+                    <option value="suspend">4. หยุดทำงานชั่วคราว</option>
+                    <option value="cancel_task">5. ยกเลิกคำสั่ง Bot นั้นทันที</option>
+                    <option value="terminate">6. ลบ Bot ออกจากระบบ</option>
+                  </select>
+                </label>
+                <label>มาตราที่อ้างอิง <select id="enforce-article"></select></label>
+                <label>เหตุผลการพิจารณาโทษ <input id="enforce-reason" placeholder="ระบุพฤติกรรมที่ละเมิดธรรมนูญ…" required></label>
+                <div class="actions domain-submit-wrap">
+                  <button type="submit" class="primary" id="enforce-btn">บังคับใช้บทลงโทษ</button>
+                </div>
+              </form>
+              <p id="enforce-status" class="device-note" role="status"></p>
+            </div>
+
+            <div class="plate form-stack">
+              <h2>กฎหมายธรรมนูญ AI ภายใน (บังคับใช้กับ Bot ทุกตัว)</h2>
+              <div id="constitution-list" class="domain-list"></div>
+              <details class="vps-catalog">
+                <summary>+ เพิ่มมาตราธรรมนูญ AI ใหม่</summary>
+                <form id="constitution-form" class="skill-form">
+                  <input id="const-title" placeholder="ชื่อมาตรา เช่น มาตรา 6 · ห้ามเปิดเผยข้อมูลลูกค้า" required>
+                  <textarea id="const-rule" rows="2" placeholder="รายละเอียดข้อบังคับของมาตรา…" required></textarea>
+                  <div class="domain-form-grid">
+                    <label>ระดับโทษขั้นต่ำ (1–6) <input id="const-severity" type="number" min="1" max="6" value="2"></label>
+                    <label>คำต้องห้ามตรวจอัตโนมัติ (คั่นด้วยจุลภาค) <input id="const-patterns" placeholder="เช่น leak customer, ละเมิดข้อมูล"></label>
+                    <div class="actions domain-submit-wrap"><button type="submit" class="subtle">บันทึกมาตรา</button></div>
+                  </div>
+                </form>
+              </details>
+            </div>
+
+            <div class="plate form-stack">
+              <h2>บันทึกคำตัดสินและประวัติการลงโทษ (Tribunal Audit Log)</h2>
+              <div id="gov-cases-list" class="domain-list" aria-live="polite"></div>
+            </div>
+          </div>
         </section>
 
         <section class="view stacked" id="media" hidden>

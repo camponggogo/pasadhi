@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-const VERSION: &str = "1.1.3";
+const VERSION: &str = "1.1.4";
 const MAX_PRIME: u32 = 100_000;
 const MAX_QUEUE_JOBS: u32 = 200_000;
 const MAX_QUEUE_CAP: usize = 1024;
