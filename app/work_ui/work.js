@@ -9,7 +9,7 @@ if (location.hash) {
   sessionStorage.setItem('pasadhi-session', token);
   history.replaceState(null, '', location.pathname + location.search);
 }
-let share, presets = {}, attachment, activeReview, currentTask, stopped = false;
+let share, presets = {}, attachment, attachments = [], activeReview, currentTask, stopped = false;
 let recording = null, requestingMicrophone = false, capturingCamera = false;
 let conversation = [], conversationKey = '';
 const names = {dashboard: 'Dashboard', chat: 'แชต', agents: 'Multi-AI Bots & ธรรมนูญ AI', media: 'ภาพและวิดีโอ', browser: 'Internal Browser & Local Domain', rag: 'RAG VectorDB', settings: 'ตั้งค่าในเครื่อง', workers: 'Worker List', credits: 'ซื้อเครดิต · Global Center', updates: 'Update'};
@@ -757,25 +757,161 @@ async function upload(file) {
   });
   return (await api('attach', {name: file.name, data: encoded})).file;
 }
-function attach(file, label) {
-  attachment = file;
-  const button = $('remove-attachment');
-  button.textContent = label + ' ×';
-  button.hidden = !file;
+const MAX_CHAT_ATTACHMENTS = 12;
+const CHAT_URL_RE = /https?:\/\/[^\s<>"'`)\]]+/gi;
+
+function fileIconFor(name) {
+  const ext = (String(name || '').split('.').pop() || '').toLowerCase();
+  if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'tif', 'tiff'].includes(ext)) return '🖼';
+  if (['wav', 'mp3', 'm4a', 'flac', 'ogg', 'aac', 'opus'].includes(ext)) return '🎵';
+  if (['mp4', 'mov', 'mkv', 'webm', 'avi', 'm4v'].includes(ext)) return '🎬';
+  if (ext === 'pdf') return '📑';
+  return '📄';
+}
+
+function formatBytesShort(bytes) {
+  const n = Number(bytes) || 0;
+  if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + ' MB';
+  if (n >= 1024) return Math.max(1, Math.round(n / 1024)) + ' KB';
+  return n ? n + ' B' : '';
+}
+
+function renderAttachmentsTray() {
+  attachment = attachments[0]?.file || null;
+  const tray = $('attachments-tray');
+  const legacyBtn = $('remove-attachment');
+  if (legacyBtn) legacyBtn.hidden = true;
+  if (tray) {
+    tray.replaceChildren();
+    tray.hidden = attachments.length === 0;
+    for (let i = 0; i < attachments.length; i++) {
+      const item = attachments[i];
+      const chip = document.createElement('span');
+      chip.className = 'attachment-chip';
+      const icon = document.createElement('i');
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = fileIconFor(item.name);
+      const label = document.createElement('span');
+      label.textContent = item.name;
+      label.title = item.name;
+      chip.append(icon, label);
+      if (item.size) {
+        const sz = document.createElement('small');
+        sz.textContent = formatBytesShort(item.size);
+        chip.appendChild(sz);
+      }
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.setAttribute('aria-label', 'เอาไฟล์ ' + item.name + ' ออก');
+      rm.textContent = '×';
+      rm.onclick = () => {
+        attachments.splice(i, 1);
+        renderAttachmentsTray();
+      };
+      chip.appendChild(rm);
+      tray.appendChild(chip);
+    }
+    if (attachments.length > 1) {
+      const clearAll = document.createElement('button');
+      clearAll.type = 'button';
+      clearAll.className = 'quiet storage-mini-btn';
+      clearAll.textContent = `ล้างทั้งหมด (${attachments.length})`;
+      clearAll.onclick = () => {
+        attachments = [];
+        renderAttachmentsTray();
+      };
+      tray.appendChild(clearAll);
+    }
+  }
   const ocrBtn = $('ocr-attachment');
   if (ocrBtn) {
-    const canOcr = Boolean(file) && /\.(pdf|png|jpe?g|webp|bmp|tiff?)$/i.test(String(file));
-    ocrBtn.hidden = !canOcr;
+    const firstOcr = attachments.find(a => /\.(pdf|png|jpe?g|webp|bmp|tiff?)$/i.test(String(a.file)));
+    ocrBtn.hidden = !firstOcr;
+    ocrBtn.dataset.file = firstOcr?.file || '';
   }
 }
+
+function attach(file, label, size = 0) {
+  if (!file) {
+    attachments = [];
+    renderAttachmentsTray();
+    return;
+  }
+  if (attachments.length >= MAX_CHAT_ATTACHMENTS) {
+    throw new Error(`แนบได้สูงสุด ${MAX_CHAT_ATTACHMENTS} ไฟล์ต่อครั้ง`);
+  }
+  attachments.push({file, name: label || file, size});
+  renderAttachmentsTray();
+}
+
+async function addMultiFiles(fileList) {
+  const files = Array.from(fileList || []).filter(Boolean);
+  if (!files.length) return;
+  const remaining = MAX_CHAT_ATTACHMENTS - attachments.length;
+  if (remaining <= 0) throw new Error(`แนบได้สูงสุด ${MAX_CHAT_ATTACHMENTS} ไฟล์ต่อครั้ง`);
+  const batch = files.slice(0, remaining);
+  let added = 0;
+  for (let i = 0; i < batch.length; i++) {
+    const f = batch[i];
+    status(`กำลังอัปโหลดไฟล์ (${i + 1}/${batch.length}): ${f.name}…`);
+    const uploaded = await upload(f);
+    attachments.push({file: uploaded, name: f.name, size: f.size || 0});
+    added++;
+    renderAttachmentsTray();
+  }
+  const skipped = files.length - batch.length;
+  const msg = skipped > 0
+    ? `แนบไฟล์แล้ว ${added} ไฟล์ (ข้าม ${skipped} ไฟล์เพราะครบสูงสุด ${MAX_CHAT_ATTACHMENTS} ไฟล์)`
+    : `แนบไฟล์พร้อมอ่านรวมกับ Prompt แล้ว ${added} ไฟล์`;
+  status(msg);
+}
+
+function detectPromptUrls() {
+  const text = $('prompt')?.value || '';
+  const matches = text.match(CHAT_URL_RE) || [];
+  const unique = [];
+  for (const raw of matches) {
+    const clean = raw.replace(/[.,;:!?]+$/, '');
+    if (clean && !unique.includes(clean)) unique.push(clean);
+    if (unique.length >= 5) break;
+  }
+  return unique;
+}
+
+function renderChatUrlBar() {
+  const bar = $('chat-url-bar');
+  const pills = $('chat-url-pills');
+  if (!bar || !pills) return;
+  const urls = detectPromptUrls();
+  bar.hidden = urls.length === 0;
+  pills.replaceChildren();
+  if (!urls.length) return;
+  const intro = document.createElement('strong');
+  intro.textContent = `🔗 จะอ่านเว็บ ${urls.length} ลิงก์พร้อม Prompt:`;
+  pills.appendChild(intro);
+  for (const u of urls) {
+    const pill = document.createElement('span');
+    pill.className = 'chat-url-pill';
+    try {
+      const parsed = new URL(u);
+      pill.textContent = parsed.host + (parsed.pathname && parsed.pathname !== '/' ? parsed.pathname : '');
+    } catch {
+      pill.textContent = u;
+    }
+    pill.title = u;
+    pills.appendChild(pill);
+  }
+}
+
 $('remove-attachment').onclick = () => attach(null, '');
 if ($('ocr-attachment')) {
   $('ocr-attachment').onclick = handle(async () => {
-    if (!attachment) return;
+    const targetFile = $('ocr-attachment').dataset.file || attachment;
+    if (!targetFile) return;
     $('ocr-attachment').disabled = true;
     status('กำลังอ่านเอกสารและแปลง OCR / PDF → Markdown บนเครื่อง…');
     try {
-      const res = await api('ocr', {attachment});
+      const res = await api('ocr', {attachment: targetFile});
       bubble('chat-log', `OCR → Markdown (${res.filename} · ${res.engine})`, res.markdown);
       status(`แปลง ${res.filename} เป็น Markdown แล้ว (${res.pages} หน้า)`);
     } finally {
@@ -1274,7 +1410,7 @@ async function start(payload, target) {
   status('กำลังเตรียมงานบนเครื่อง…');
   try {
     await api('task', payload);
-    if (payload.prompt) bubble(target, 'คุณ', payload.prompt);
+    if (payload.display_prompt || payload.prompt) bubble(target, 'คุณ', payload.display_prompt || payload.prompt);
   } catch (error) {
     finish();
     throw error;
@@ -1323,11 +1459,103 @@ $('chat-form').onsubmit = handle(async event => {
     if (privateMemory && !vps) throw new Error('เลือกโมเดล VPS สำหรับแชตที่ใช้หน่วยความจำส่วนตัว');
     const key = JSON.stringify([workspace, selected, privateMemory]);
     if (key !== conversationKey) { conversation = []; conversationKey = key; }
-    await start({kind: 'chat', prompt, workspace, model, runtime: vps ? 'vps' : 'local',
-      attachment, private_memory: privateMemory, history: conversation.slice(-12)}, 'chat-log');
+    const detectedUrls = detectPromptUrls();
+    const sentAttachments = attachments.map(({file, name}) => ({file, name}));
+    const chatPayload = {
+      kind: 'chat',
+      prompt,
+      workspace,
+      model,
+      runtime: vps ? 'vps' : 'local',
+      attachment: sentAttachments[0]?.file || null,
+      attachments: sentAttachments,
+      urls: detectedUrls,
+      whisper_model: $('whisper-model')?.value || '',
+      whisper_program: $('whisper')?.value || 'whisper-cli',
+      language: $('language')?.value || 'auto',
+      private_memory: privateMemory,
+      history: conversation.slice(-12),
+    };
+    const bubbleParts = [prompt];
+    if (sentAttachments.length) {
+      bubbleParts.push('📎 ไฟล์แนบ: ' + sentAttachments.map(a => a.name).join(', '));
+    }
+    if (detectedUrls.length) {
+      bubbleParts.push('🔗 อ่านลิงก์เว็บ: ' + detectedUrls.join(', '));
+    }
+    chatPayload.display_prompt = bubbleParts.join('\n');
+    await start(chatPayload, 'chat-log');
+    attachments = [];
+    renderAttachmentsTray();
   }
   $('prompt').value = '';
+  renderChatUrlBar();
 });
+$('prompt').oninput = () => renderChatUrlBar();
+$('prompt').onpaste = handle(async event => {
+  const clipFiles = event.clipboardData?.files;
+  if (clipFiles && clipFiles.length > 0) {
+    event.preventDefault();
+    await addMultiFiles(clipFiles);
+  }
+  setTimeout(renderChatUrlBar, 0);
+});
+if ($('chat-allow-internet')) {
+  $('chat-allow-internet').onchange = handle(async () => {
+    const enabled = $('chat-allow-internet').checked;
+    const saved = await api('browser-permissions', {
+      internet_enabled: enabled,
+      allowed_domains: $('browser-allow-domains')?.value?.trim() || '',
+    });
+    if (typeof applyBrowserPermissions === 'function') applyBrowserPermissions(saved);
+    status(enabled ? 'เปิดสิทธิ์อ่านลิงก์เว็บภายนอกในแชตแล้ว' : 'ปิดสิทธิ์อ่านลิงก์เว็บภายนอกแล้ว (อ่านได้เฉพาะ *.pasadhi.local)');
+  });
+}
+(() => {
+  const dropZone = $('chat-form');
+  const overlay = $('drop-overlay');
+  if (!dropZone) return;
+  let dragDepth = 0;
+  const setDrag = active => {
+    dropZone.classList.toggle('drag-over', active);
+    if (overlay) overlay.hidden = !active;
+  };
+  for (const evName of ['dragenter', 'dragover']) {
+    dropZone.addEventListener(evName, event => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (evName === 'dragenter') dragDepth++;
+      setDrag(true);
+    });
+  }
+  dropZone.addEventListener('dragleave', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0) setDrag(false);
+  });
+  dropZone.addEventListener('drop', handle(async event => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepth = 0;
+    setDrag(false);
+    const dt = event.dataTransfer;
+    if (dt?.files && dt.files.length > 0) {
+      await addMultiFiles(dt.files);
+      $('prompt')?.focus();
+      return;
+    }
+    const droppedLink = (dt?.getData('text/uri-list') || dt?.getData('text/plain') || '').trim();
+    if (/^https?:\/\//i.test(droppedLink)) {
+      const box = $('prompt');
+      const prefix = box.value && !/\s$/.test(box.value) ? '\n' : '';
+      box.value += prefix + droppedLink + '\n';
+      renderChatUrlBar();
+      box.focus();
+      status('วางลิงก์เว็บลงในช่องแชตแล้ว พิมพ์คำสั่งต่อได้เลย');
+    }
+  }));
+})();
 $('prompt').onkeydown = event => {
   if (event.key !== 'Enter' || event.isComposing) return;
   if (event.ctrlKey || event.metaKey) {
@@ -1349,8 +1577,7 @@ $('clear-chat').onclick = () => {
   attach(null, '');
 };
 $('image-file').onchange = handle(async event => {
-  const file = event.target.files[0];
-  if (file) attach(await upload(file), file.name);
+  if (event.target.files?.length) await addMultiFiles(event.target.files);
   event.target.value = '';
 });
 async function refreshDevices() {
@@ -2258,6 +2485,7 @@ let browserLastPage = null;
 function applyBrowserPermissions(perms) {
   if (!perms) return;
   if ($('browser-internet')) $('browser-internet').checked = perms.internet_enabled === true;
+  if ($('chat-allow-internet')) $('chat-allow-internet').checked = perms.internet_enabled === true;
   if ($('browser-allow-domains') && Array.isArray(perms.allowed_domains)) {
     $('browser-allow-domains').value = perms.allowed_domains.join(', ');
   }

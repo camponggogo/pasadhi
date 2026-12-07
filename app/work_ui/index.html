@@ -250,16 +250,25 @@
                 </div>
               </details>
             </div>
+            <div id="drop-overlay" class="drop-overlay" hidden>
+              <strong>วางไฟล์หลายไฟล์หรือลิงก์เว็บที่นี่</strong>
+              <small>รองรับเอกสาร · PDF · โค้ด · รูปภาพ · เสียง · วิดีโอ (สูงสุด 12 ไฟล์พร้อมกัน)</small>
+            </div>
             <label for="prompt" class="sr-only">ข้อความ</label>
-            <textarea id="prompt" placeholder="พิมพ์ข้อความถึง PASADHI… (ข้อความบรรทัดเดียวกด Enter ส่งได้ทันที)" rows="3" maxlength="24000" required></textarea>
+            <textarea id="prompt" placeholder="พิมพ์ข้อความ วางลิงก์ URL หรือลากวางไฟล์หลายไฟล์ที่นี่… (บรรทัดเดียวกด Enter ส่งได้ทันที)" rows="3" maxlength="24000" required></textarea>
+            <div id="attachments-tray" class="attachments-tray" aria-live="polite" hidden></div>
+            <div id="chat-url-bar" class="chat-url-bar" aria-live="polite" hidden>
+              <div id="chat-url-pills" class="chat-url-pills"></div>
+              <label class="check chat-url-perm"><input type="checkbox" id="chat-allow-internet"> อนุญาตอ่านลิงก์เว็บภายนอก (Internet)</label>
+            </div>
             <div class="actions">
-              <label class="button subtle">แนบภาพ / PDF <input id="image-file" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp,application/pdf,.pdf"></label>
+              <label class="button subtle" title="เลือกได้หลายไฟล์พร้อมกัน (เอกสาร, PDF, รูปภาพ, เสียง, วิดีโอ)">แนบไฟล์ / สื่อ <input id="image-file" class="sr-only" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.pdf,.md,.txt,.csv,.tsv,.json,.xml,.yaml,.yml,.toml,.ini,.log,.html,.htm,.css,.js,.ts,.tsx,.jsx,.py,.rs,.go,.cpp,.cc,.c,.h,.hpp,.java,.kt,.sh,.ps1,.sql,.docx,.xlsx,.pptx,.wav,.mp3,.m4a,.flac,.ogg,.aac,.opus,.mp4,.mov,.mkv,.webm,.avi,.m4v"></label>
               <button type="button" class="subtle" id="ocr-attachment" hidden>OCR → Markdown</button>
               <button type="button" class="subtle" id="camera">กล้อง</button>
               <button type="button" class="voice" id="mic" aria-pressed="false">
                 <span class="mic-icon" aria-hidden="true"></span><span id="mic-label">พิมพ์ด้วยเสียง</span>
               </button>
-              <label class="button subtle">ไฟล์เสียง <input id="audio-file" class="sr-only" type="file" accept="audio/*"></label>
+              <label class="button subtle">ถอดเสียง <input id="audio-file" class="sr-only" type="file" accept="audio/*"></label>
               <button type="submit" class="primary send">ส่งข้อความ <span aria-hidden="true">↑</span></button>
             </div>
             <label class="voice-help"><input type="checkbox" id="private-memory"> จดจำแชตแบบเข้ารหัสในเครื่อง (VPS)</label>
@@ -270,7 +279,7 @@
             </details>
             <button type="button" id="remove-attachment" class="attachment" hidden></button>
           </form>
-          <p class="hint">Enter เพื่อส่ง (บรรทัดเดียว) · Shift+Enter ขึ้นบรรทัดใหม่ · Ctrl+Enter ส่งหลายบรรทัด · ตรวจ diff ก่อนอนุมัติการแก้ไฟล์</p>
+          <p class="hint">ลากวางไฟล์หลายไฟล์ (เอกสาร/ภาพ/เสียง/วิดีโอ) หรือวาง URL ได้ทันที · Enter ส่ง (บรรทัดเดียว) · Shift+Enter ขึ้นบรรทัดใหม่</p>
         </section>
 
         <section class="view stacked" id="agents" hidden>

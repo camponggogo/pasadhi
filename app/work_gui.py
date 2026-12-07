@@ -16,7 +16,10 @@ import tempfile
 import threading
 import time
 from urllib.parse import urlsplit
+import wave
 import webbrowser
+import xml.etree.ElementTree as ET
+import zipfile
 
 from pasadhi.app import DESKTOP_VERSION, budget, core_runtime, identity, probe, shared_ai, work_agent, work_agents_org, work_browser, work_domains, work_fleet, work_groups, work_media, work_memory, work_ocr, work_pqc_payment, work_presets, work_rag, work_skills, work_storage, work_update, work_vps
 
@@ -39,8 +42,119 @@ if not ICON_PNG_512.is_file():
 ICON_ICO = ASSETS / 'pasadhi.ico'
 if not ICON_ICO.is_file():
     ICON_ICO = ASSETS.parents[1] / 'brand' / 'pasadhi.ico'
-UPLOADS = {'.png', '.jpg', '.jpeg', '.webp', '.pdf', '.md', '.txt', '.py', '.js', '.ts', '.html', '.css', '.wav', '.mp3', '.m4a', '.flac', '.ogg', '.webm', '.json'}
-MAX_BODY = 20 * 1024 * 1024
+IMAGE_UPLOADS = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.tif', '.tiff'}
+AUDIO_UPLOADS = {'.wav', '.mp3', '.m4a', '.flac', '.ogg', '.aac', '.opus'}
+VIDEO_UPLOADS = {'.mp4', '.mov', '.mkv', '.webm', '.avi', '.m4v'}
+OFFICE_UPLOADS = {'.docx', '.xlsx', '.pptx'}
+TEXT_UPLOADS = {
+    '.md', '.txt', '.csv', '.tsv', '.json', '.xml', '.yaml', '.yml', '.toml', '.ini', '.log',
+    '.html', '.htm', '.css', '.js', '.ts', '.tsx', '.jsx', '.py', '.rs', '.go', '.cpp', '.cc',
+    '.c', '.h', '.hpp', '.java', '.kt', '.sh', '.ps1', '.sql',
+}
+UPLOADS = IMAGE_UPLOADS | AUDIO_UPLOADS | VIDEO_UPLOADS | OFFICE_UPLOADS | TEXT_UPLOADS | {'.pdf'}
+MAX_BODY = 64 * 1024 * 1024
+MAX_CHAT_ATTACHMENTS = 12
+MAX_CHAT_URLS = 5
+MAX_FILE_TEXT_CHARS = 16000
+MAX_OFFICE_XML_BYTES = 10 * 1024 * 1024
+_URL_RE = re.compile(r'https?://[^\s<>"\'`)\]]+', re.IGNORECASE)
+
+
+def extract_urls_from_text(text, limit=MAX_CHAT_URLS):
+    if not isinstance(text, str) or not text:
+        return []
+    found = []
+    seen = set()
+    for match in _URL_RE.findall(text):
+        cleaned = match.rstrip('.,;:!?')
+        if cleaned and cleaned not in seen:
+            seen.add(cleaned)
+            found.append(cleaned)
+            if len(found) >= limit:
+                break
+    return found
+
+
+def extract_office_text(path: Path) -> str:
+    """Safely extract readable text from .docx/.xlsx/.pptx using stdlib zipfile + XML with zip-bomb caps."""
+    suffix = path.suffix.lower()
+    chunks = []
+    total_read = 0
+    with zipfile.ZipFile(path, 'r') as zf:
+        names = zf.namelist()
+        if suffix == '.docx':
+            targets = [n for n in names if n in ('word/document.xml', 'word/header1.xml', 'word/footer1.xml')]
+        elif suffix == '.xlsx':
+            targets = [n for n in names if n == 'xl/sharedStrings.xml' or re.fullmatch(r'xl/worksheets/sheet\d+\.xml', n)]
+        else:
+            targets = sorted(n for n in names if re.fullmatch(r'ppt/slides/slide\d+\.xml', n))
+        for name in targets[:40]:
+            info = zf.getinfo(name)
+            if info.file_size > MAX_OFFICE_XML_BYTES or total_read + info.file_size > MAX_OFFICE_XML_BYTES * 2:
+                continue
+            raw = zf.read(name)
+            total_read += len(raw)
+            try:
+                root = ET.fromstring(raw)
+            except ET.ParseError:
+                continue
+            texts = [t.strip() for t in root.itertext() if t and t.strip()]
+            if texts:
+                chunks.append(' '.join(texts))
+    return '\n'.join(chunks)[:MAX_FILE_TEXT_CHARS]
+
+
+def probe_media_duration(path: Path) -> str:
+    """Best-effort media duration metadata (WAV stdlib or ffprobe if available)."""
+    if path.suffix.lower() == '.wav':
+        try:
+            with wave.open(str(path), 'rb') as wf:
+                rate = wf.getframerate() or 1
+                secs = wf.getnframes() / rate
+                return f'{secs:.1f}s ({wf.getnchannels()}ch, {rate} Hz)'
+        except Exception:
+            pass
+    ffprobe = shutil.which('ffprobe')
+    if ffprobe:
+        try:
+            proc = subprocess.run(
+                [ffprobe, '-v', 'error', '-show_entries', 'format=duration',
+                 '-of', 'default=noprint_wrappers=1:nokey=1', str(path)],
+                capture_output=True, stdin=subprocess.DEVNULL, text=True, timeout=10,
+                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+            )
+            if proc.returncode == 0 and proc.stdout.strip():
+                return f'{float(proc.stdout.strip()):.1f}s'
+        except Exception:
+            pass
+    return ''
+
+
+def extract_video_frame(video_path: Path, output_jpg: Path) -> bool:
+    """Best-effort single keyframe JPEG extraction for video vision analysis."""
+    ffmpeg = shutil.which('ffmpeg')
+    if not ffmpeg:
+        return False
+    try:
+        proc = subprocess.run(
+            [ffmpeg, '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
+             '-protocol_whitelist', 'file,pipe', '-i', str(video_path),
+             '-ss', '00:00:01', '-frames:v', '1', '-q:v', '3', str(output_jpg)],
+            capture_output=True, stdin=subprocess.DEVNULL, timeout=20,
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+        )
+        if proc.returncode == 0 and output_jpg.is_file() and output_jpg.stat().st_size > 0:
+            return True
+        proc2 = subprocess.run(
+            [ffmpeg, '-hide_banner', '-loglevel', 'error', '-nostdin', '-y',
+             '-protocol_whitelist', 'file,pipe', '-i', str(video_path),
+             '-frames:v', '1', '-q:v', '3', str(output_jpg)],
+            capture_output=True, stdin=subprocess.DEVNULL, timeout=20,
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+        )
+        return proc2.returncode == 0 and output_jpg.is_file() and output_jpg.stat().st_size > 0
+    except Exception:
+        return False
 GLOBAL_CENTER_PAYMENT_URL = 'https://campong.co.th/projects/pasadhi/payment'
 BILLING_ENABLED = os.environ.get('PASADHI_BILLING_ENABLED') == '1'
 STRIPE_SUBSCRIPTION_PLANS = {
@@ -1150,6 +1264,159 @@ class Workspace:
             self.thread = threading.Thread(target=self.execute, args=(data,), daemon=False)
             self.thread.start()
 
+    def prepare_chat_inputs(self, data, status=lambda _msg: None):
+        """Read multi-file attachments (docs/PDF/images/audio/video) and inline URLs into one unified prompt context."""
+        prompt = str(data.get('prompt') or '')
+        raw_items = []
+        if isinstance(data.get('attachments'), list):
+            for entry in data['attachments'][:MAX_CHAT_ATTACHMENTS]:
+                if isinstance(entry, dict) and entry.get('file'):
+                    raw_items.append((str(entry['file']), str(entry.get('name') or entry['file'])))
+                elif isinstance(entry, str) and entry.strip():
+                    raw_items.append((entry.strip(), entry.strip()))
+        elif data.get('attachment'):
+            att = str(data['attachment']).strip()
+            if att:
+                raw_items.append((att, str(data.get('attachment_name') or att)))
+
+        whisper_model_raw = str(data.get('whisper_model') or '').strip()
+        whisper_model = Path(whisper_model_raw).expanduser() if whisper_model_raw else None
+        whisper_program = str(data.get('whisper_program') or 'whisper-cli').strip() or 'whisper-cli'
+        language = str(data.get('language') or 'auto').strip() or 'auto'
+
+        images = []
+        sections = []
+        summaries = []
+
+        for idx, (server_file, display_name) in enumerate(raw_items, start=1):
+            fpath = self.lookup(server_file)
+            suffix = fpath.suffix.lower()
+            size_kb = round(fpath.stat().st_size / 1024, 1)
+            safe_label = Path(display_name).name[:120] or fpath.name
+
+            if suffix in IMAGE_UPLOADS:
+                if suffix in work_agent.IMAGE_EXTENSIONS:
+                    images.append(fpath)
+                ocr_snippet = ''
+                try:
+                    status(f'กำลังวิเคราะห์รูปภาพ ({idx}/{len(raw_items)}): {safe_label}…')
+                    ocr_res = work_ocr.document_to_markdown(fpath)
+                    md = str(ocr_res.get('markdown') or '').strip()
+                    if md and 'ไม่พบข้อความ' not in md:
+                        ocr_snippet = md[:6000]
+                except Exception:
+                    pass
+                entry_text = f'### Attached Image #{idx}: {safe_label} ({size_kb} KiB)\n'
+                entry_text += 'Image attached directly for visual inspection.'
+                if ocr_snippet:
+                    entry_text += f'\nExtracted OCR text:\n{ocr_snippet}'
+                sections.append(entry_text)
+                summaries.append(f'Image:{safe_label}')
+
+            elif suffix == '.pdf':
+                status(f'กำลังอ่านและแปลง PDF/OCR ({idx}/{len(raw_items)}): {safe_label}…')
+                try:
+                    ocr_res = work_ocr.document_to_markdown(fpath)
+                    md = str(ocr_res.get('markdown') or '').strip()[:MAX_FILE_TEXT_CHARS]
+                    pages = ocr_res.get('pages', 1)
+                    sections.append(f'### Attached PDF #{idx}: {safe_label} ({pages} pages, {size_kb} KiB)\n{md}')
+                except Exception as exc:
+                    sections.append(f'### Attached PDF #{idx}: {safe_label} ({size_kb} KiB)\n[PDF extraction error: {exc}]')
+                summaries.append(f'PDF:{safe_label}')
+
+            elif suffix in OFFICE_UPLOADS:
+                status(f'กำลังอ่านเอกสาร ({idx}/{len(raw_items)}): {safe_label}…')
+                try:
+                    content = extract_office_text(fpath)
+                    sections.append(f'### Attached Document #{idx}: {safe_label} ({size_kb} KiB)\n{content or "(empty document)"}')
+                except Exception as exc:
+                    sections.append(f'### Attached Document #{idx}: {safe_label} ({size_kb} KiB)\n[Document read error: {exc}]')
+                summaries.append(f'Doc:{safe_label}')
+
+            elif suffix in TEXT_UPLOADS:
+                status(f'กำลังอ่านไฟล์ข้อความ/โค้ด ({idx}/{len(raw_items)}): {safe_label}…')
+                raw_text = fpath.read_text(encoding='utf-8', errors='replace')
+                truncated = raw_text[:MAX_FILE_TEXT_CHARS]
+                note = f'\n...[truncated from {len(raw_text)} chars]' if len(raw_text) > MAX_FILE_TEXT_CHARS else ''
+                sections.append(f'### Attached File #{idx}: {safe_label} ({size_kb} KiB)\n```\n{truncated}{note}\n```')
+                summaries.append(f'File:{safe_label}')
+
+            elif suffix in AUDIO_UPLOADS:
+                status(f'กำลังอ่านไฟล์เสียง ({idx}/{len(raw_items)}): {safe_label}…')
+                duration = probe_media_duration(fpath)
+                transcript = ''
+                transcribe_note = ''
+                if whisper_model and whisper_model.is_file():
+                    try:
+                        transcript = work_media.transcribe(fpath, whisper_model, whisper_program, language)[:MAX_FILE_TEXT_CHARS]
+                    except Exception as exc:
+                        transcribe_note = f'Audio transcription failed: {exc}'
+                else:
+                    transcribe_note = 'Local Whisper GGML model is not configured in Settings; metadata provided.'
+                meta_line = f'Duration: {duration}, Size: {size_kb} KiB' if duration else f'Size: {size_kb} KiB'
+                body = f'Transcript:\n{transcript}' if transcript else transcribe_note
+                sections.append(f'### Attached Audio #{idx}: {safe_label} ({meta_line})\n{body}')
+                summaries.append(f'Audio:{safe_label}')
+
+            elif suffix in VIDEO_UPLOADS:
+                status(f'กำลังวิเคราะห์ไฟล์วิดีโอ ({idx}/{len(raw_items)}): {safe_label}…')
+                duration = probe_media_duration(fpath)
+                frame_note = ''
+                frame_path = self.file('.jpg')
+                if extract_video_frame(fpath, frame_path):
+                    images.append(frame_path)
+                    frame_note = 'Extracted representative keyframe image for visual inspection.'
+                else:
+                    frame_path.unlink(missing_ok=True)
+                transcript = ''
+                if whisper_model and whisper_model.is_file():
+                    try:
+                        transcript = work_media.transcribe(fpath, whisper_model, whisper_program, language)[:MAX_FILE_TEXT_CHARS]
+                    except Exception:
+                        pass
+                meta_line = f'Duration: {duration}, Size: {size_kb} KiB' if duration else f'Size: {size_kb} KiB'
+                parts = [p for p in (frame_note, f'Audio transcript:\n{transcript}' if transcript else '') if p]
+                if not parts:
+                    parts.append('Video metadata loaded (install ffmpeg / configure Whisper GGML model in Settings for keyframe & speech extraction).')
+                sections.append(f'### Attached Video #{idx}: {safe_label} ({meta_line})\n' + '\n'.join(parts))
+                summaries.append(f'Video:{safe_label}')
+
+        # Detect & fetch inline URLs from prompt or explicit urls list via SSRF-safe browse_url()
+        raw_urls = []
+        if isinstance(data.get('urls'), list):
+            for u in data['urls']:
+                if isinstance(u, str) and u.strip():
+                    raw_urls.append(u.strip())
+        for u in extract_urls_from_text(prompt, limit=MAX_CHAT_URLS):
+            if u not in raw_urls:
+                raw_urls.append(u)
+        raw_urls = raw_urls[:MAX_CHAT_URLS]
+
+        fetched_urls = []
+        for idx, url in enumerate(raw_urls, start=1):
+            status(f'กำลังอ่านเนื้อหาเว็บ ({idx}/{len(raw_urls)}): {url}…')
+            try:
+                page = self.browse_url(url)
+                title = str(page.get('title') or page.get('url') or url).strip()
+                content = str(page.get('content') or '').strip()[:MAX_FILE_TEXT_CHARS]
+                sections.append(f'### Fetched Web Link #{idx}: {title}\nURL: {page.get("url", url)}\n\n{content}')
+                fetched_urls.append({'url': page.get('url', url), 'title': title, 'ok': True})
+                summaries.append(f'URL:{title[:40]}')
+            except Exception as exc:
+                sections.append(f'### Web Link #{idx}: {url}\n[Could not fetch URL: {exc}]')
+                fetched_urls.append({'url': url, 'error': str(exc), 'ok': False})
+
+        if not sections:
+            return prompt, tuple(images), fetched_urls, summaries
+
+        bundle = (
+            '[UNIFIED MULTI-FILE & WEB LINK CONTEXT — READ ALL ITEMS BELOW AND EXECUTE THE USER PROMPT CONTINUOUSLY]\n\n'
+            + '\n\n'.join(sections)
+            + '\n\n[END CONTEXT — USER PROMPT FOLLOWS]\n\n'
+            + prompt
+        )
+        return bundle, tuple(images), fetched_urls, summaries
+
     def execute(self, data):
         try:
             kind = data['kind']
@@ -1165,15 +1432,13 @@ class Workspace:
                     memory = work_memory.Memory(self.config.parent, Path(data['workspace']).expanduser())
                 recalled = memory.recall(data['prompt']) if memory else None
 
-                path = self.lookup(data['attachment']) if data.get('attachment') else None
-                images_arg = (path,) if path and path.suffix.lower() in work_agent.IMAGE_EXTENSIONS else ()
-                docs_arg = (path,) if path and path.suffix.lower() in work_ocr.PDF_EXTENSIONS else ()
+                enriched_prompt, images_arg, _fetched_urls, _summaries = self.prepare_chat_inputs(data, status=status)
                 ws_granted = self.workspace_permissions()['granted']
                 ws_path = Path(data['workspace']).expanduser()
 
                 def chat(**runtime):
                     return work_agent.chat(
-                        data['prompt'],
+                        enriched_prompt,
                         data['model'],
                         ws_path,
                         self.approve,
@@ -1183,7 +1448,7 @@ class Workspace:
                         private_context=recalled,
                         config_dir=self.config.parent,
                         workspace_granted=ws_granted,
-                        documents=docs_arg,
+                        documents=(),
                         on_skills_changed=lambda: self.emit('skills', self.skills_view(ws_path)),
                         on_rag_changed=lambda: self.emit('rag', self.rag_status()),
                         media_generator=self._chat_media_generator(status),

@@ -1239,3 +1239,75 @@ def test_seven_themes_and_blind_accessibility_preferences(tmp_path, monkeypatch)
     with pytest.raises(ValueError):
         ws.save_ui_preferences({'theme': 'dark"><script>alert(1)</script>'})
 
+
+def test_multi_file_drag_drop_and_inline_url_continuous_chat(tmp_path, monkeypatch):
+    import wave
+    import zipfile
+    from pasadhi.app import work_gui
+
+    cfg_dir = tmp_path / 'cfg'
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    ws_storage = tmp_path / 'storage'
+    ws_storage.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(work_gui.identity, 'config_dir', lambda: cfg_dir)
+    ws = work_gui.Workspace(ws_storage)
+
+    # 1. Create multi-modal dropped files: text/code, docx, image, wav audio, mp4 video
+    txt_file = ws.file('.md')
+    txt_file.write_text('# Q4 Notes\nTarget revenue: 42M THB', encoding='utf-8')
+
+    docx_file = ws.file('.docx')
+    with zipfile.ZipFile(docx_file, 'w') as zf:
+        zf.writestr('word/document.xml', '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Board approved PASADHI expansion</w:t></w:r></w:p></w:body></w:document>')
+
+    img_file = ws.file('.png')
+    # Minimal valid 1x1 PNG header bytes
+    img_file.write_bytes(b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc`\x00\x00\x00\x04\x00\x01\xf6\x178U\x00\x00\x00\x00IEND\xaeB`\x82')
+
+    wav_file = ws.file('.wav')
+    with wave.open(str(wav_file), 'wb') as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(16000)
+        wf.writeframes(b'\x00\x00' * 16000)
+
+    mp4_file = ws.file('.mp4')
+    mp4_file.write_bytes(b'\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom')
+
+    # 2. Stub SSRF-safe browse_url to return fetched web page content
+    fetched_calls = []
+
+    def fake_browse(url):
+        fetched_calls.append(url)
+        return {'url': url, 'title': 'PASADHI Docs', 'content': 'Local cluster supports unlimited LAN nodes.'}
+
+    monkeypatch.setattr(ws, 'browse_url', fake_browse)
+
+    # 3. Extract inline URLs + build unified continuous prompt bundle with all 5 files + URL
+    prompt = 'อ่านไฟล์ทั้งหมดและสรุปเทียบกับ https://pasadhi.tech/docs แล้วร่างแผนงาน 3 ข้อ'
+    assert work_gui.extract_urls_from_text(prompt) == ['https://pasadhi.tech/docs']
+
+    bundle, images, urls_info, summaries = ws.prepare_chat_inputs({
+        'prompt': prompt,
+        'attachments': [
+            {'file': txt_file.name, 'name': 'notes.md'},
+            {'file': docx_file.name, 'name': 'board.docx'},
+            {'file': img_file.name, 'name': 'slide.png'},
+            {'file': wav_file.name, 'name': 'voice.wav'},
+            {'file': mp4_file.name, 'name': 'demo.mp4'},
+        ],
+    })
+
+    assert 'Target revenue: 42M THB' in bundle
+    assert 'Board approved PASADHI expansion' in bundle
+    assert 'Attached Image #3: slide.png' in bundle
+    assert 'Attached Audio #4: voice.wav' in bundle and '1.0s' in bundle
+    assert 'Attached Video #5: demo.mp4' in bundle
+    assert 'PASADHI Docs' in bundle and 'unlimited LAN nodes' in bundle
+    assert prompt in bundle
+    assert img_file in images
+    assert fetched_calls == ['https://pasadhi.tech/docs']
+    assert len(urls_info) == 1 and urls_info[0]['ok'] is True
+    assert len(summaries) == 6
+
+

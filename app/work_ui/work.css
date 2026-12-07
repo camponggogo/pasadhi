@@ -736,3 +736,64 @@ html[data-theme="blind"] .nav.current {
   color: #000000 !important;
   border-color: #ffeb3b !important;
 }
+
+/* === Drag & Drop Multi-File & Inline URL Bar in Chat === */
+.composer { position: relative; }
+.composer.drag-over {
+  border: 2px dashed var(--brand);
+  box-shadow: 0 0 0 4px #5a389e26, var(--shadow);
+}
+.drop-overlay {
+  position: absolute; inset: 6px; z-index: 6;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border-radius: 16px; border: 2px dashed var(--brand);
+  background: #f5effef0; color: var(--violet); text-align: center; pointer-events: none;
+}
+.drop-overlay strong { font-size: 1rem; }
+.drop-overlay small { font-size: .78rem; color: var(--muted); }
+.attachments-tray {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin: 4px 0 8px; padding: 7px 9px; border-radius: 12px;
+  border: 1px solid var(--line); background: #f8f5fd;
+}
+.attachment-chip {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line);
+  background: #fff; color: var(--ink); font-size: .77rem; font-weight: 600;
+}
+.attachment-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px; }
+.attachment-chip small { color: var(--muted); font-weight: 500; }
+.attachment-chip button {
+  border: 0; background: transparent; color: var(--muted); padding: 0 2px; font-weight: 800; line-height: 1;
+}
+.attachment-chip button:hover { color: #b91c1c; }
+.chat-url-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 0 0 8px; padding: 6px 10px; border-radius: 11px;
+  border: 1px solid var(--line); background: #f3effb; font-size: .77rem;
+}
+.chat-url-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chat-url-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line);
+  background: #fff; color: var(--violet); font-weight: 600; max-width: 240px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.chat-url-perm { display: inline-flex; align-items: center; gap: 6px; font-size: .76rem; color: var(--ink); cursor: pointer; }
+html[data-theme="dark"] .drop-overlay { background: #1e1836f2; color: #e2d6ff; }
+html[data-theme="dark"] .attachments-tray,
+html[data-theme="dark"] .chat-url-bar { background: #14182a; border-color: #343b5e; }
+html[data-theme="dark"] .attachment-chip,
+html[data-theme="dark"] .chat-url-pill { background: #232842; border-color: #3a4168; color: var(--ink); }
+html[data-theme="bw"] .drop-overlay,
+html[data-theme="blind"] .drop-overlay,
+html[data-theme="bw"] .attachments-tray,
+html[data-theme="blind"] .attachments-tray,
+html[data-theme="bw"] .chat-url-bar,
+html[data-theme="blind"] .chat-url-bar,
+html[data-theme="bw"] .attachment-chip,
+html[data-theme="blind"] .attachment-chip,
+html[data-theme="bw"] .chat-url-pill,
+html[data-theme="blind"] .chat-url-pill {
+  background: #000000 !important; color: #ffffff !important; border: 2px solid #ffffff !important;
+}

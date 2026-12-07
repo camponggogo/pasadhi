@@ -4,6 +4,28 @@
 
 ---
 
+## 2026-12-07 11:36 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เพิ่ม **Drag & Drop Multi-Files บนช่องแชต** (อ่านเอกสาร, โค้ด, Office `.docx/.xlsx/.pptx`, PDF/OCR, รูปภาพ, เสียง และวิดีโอ ได้พร้อมกันสูงสุด 12 ไฟล์) และ **อ่านเนื้อหาจาก URL/Link ที่วางในแชต** เพื่อรวมบริบทดำเนินการตาม Prompt ต่อเนื่องเป็นชุดเดียวกัน
+- **วิธีแก้ไข:**
+  - `app/work_gui.py`:
+    - ขยาย allowlist ไฟล์ที่แนบได้ (`IMAGE_UPLOADS`, `AUDIO_UPLOADS`, `VIDEO_UPLOADS`, `OFFICE_UPLOADS`, `TEXT_UPLOADS`, `.pdf`) พร้อมจำกัดขนาด body (`64 MiB`), จำนวนไฟล์ต่อครั้ง (`MAX_CHAT_ATTACHMENTS = 12`), จำนวน URL ต่อครั้ง (`MAX_CHAT_URLS = 5`) และ zip-bomb guard (`MAX_OFFICE_XML_BYTES`)
+    - เพิ่ม `extract_urls_from_text()`, `extract_office_text()`, `probe_media_duration()`, `extract_video_frame()` และ `Workspace.prepare_chat_inputs()` ที่อ่านเอกสาร/โค้ด/Office/PDF OCR/รูปภาพ (ส่งเข้า vision + OCR)/เสียง (Whisper transcript หรือ WAV/ffprobe metadata)/วิดีโอ (ดึง keyframe เข้า vision + ถอดเสียงถ้ามี ffmpeg/Whisper) และดึงเนื้อหา URL ผ่าน `browse_url()` (SSRF-safe) มารวมเป็นบริบทเดียวส่งต่อให้ `work_agent.chat()` ทำงานต่อเนื่องตาม Prompt ในครั้งเดียว
+  - `app/work_ui/index.html`, `app/work_ui/work.css`, `app/work_ui/work.js`:
+    - เพิ่ม Dropzone overlay (`#drop-overlay`), รองรับ Drag & Drop หลายไฟล์หรือวางลิงก์เว็บลงบน `#chat-form`, รองรับ `Ctrl+V` วางภาพ/ไฟล์จาก Clipboard, และปุ่มเลือกหลายไฟล์ (`multiple`)
+    - เพิ่มแถบชิปไฟล์แนบ (`#attachments-tray`) แสดงไอคอนตามประเภทไฟล์ ขนาดไฟล์ ปุ่มลบรายไฟล์ และล้างทั้งหมด
+    - เพิ่มแถบตรวจจับลิงก์เว็บอัตโนมัติ (`#chat-url-bar`) แสดงลิงก์ที่จะอ่านพร้อมสวิตช์ `อนุญาตอ่านลิงก์เว็บภายนอก (Internet)` ซิงก์ตรงกับ `browser_permissions`
+  - `app/test_work.py`: เพิ่ม `test_multi_file_drag_drop_and_inline_url_continuous_chat` ทดสอบครบ 5 ประเภทไฟล์ (`.md`, `.docx`, `.png`, `.wav`, `.mp4`) + อ่านลิงก์ URL รวมเข้า Prompt เดียวกัน
+  - จับภาพหน้าต่างจริง `web/assets/pasadhi-work-v1.1.4-windows.png` (`1024 × 780`) ใหม่ และอัปเดต `README.md`, `web/index.html`, `web/th/index.html`
+- **วันเวลา:** 2026-12-07 11:36 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - **CVE / CISA KEV Audit:** สแกนด้วย `scan_kev.py` เทียบ `D:\Projects\#CVE\known_exploited_vulnerabilities 09-02-2026.csv` (1,810 records) → **0 matches**; ตรวจ allowlist นามสกุลไฟล์, zip-bomb cap, `-protocol_whitelist file,pipe` สำหรับ `ffmpeg` และ SSRF-safe `browse_url` ผ่านครบ
+  - **Tests:** `pytest` ผ่าน **55/55** (`25.91s`), `node --check app/work_ui/work.js` **OK**, `README.md` **0 Thai chars**
+  - Commit บน `main`, push ขึ้น `origin/main` และอัปเดต tag `v1.1.4` กระตุ้น GitHub Actions All-OS Release Build
+- **ค้าง/ต่อไป:**
+  - รอ GitHub Actions Release Build ของ tag `v1.1.4` คอมไพล์ไบนารีทุกแพลตฟอร์มอัปโหลดขึ้นหน้า Release (~7 นาที)
+
+---
+
 ## 2026-12-07 11:26 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เพิ่มระบบ **Theme & Accessibility ครบทั้ง 7 โหมด** (`สว่าง`, `ขาวมุก`, `สีสดใส`, `Dark Mode`, `Gray Scale`, `ขาว-ดำ คอนทราสต์สูง 21:1 สำหรับผู้มีความผิดปกติทางการมองเห็น` และ `โหมดคนตาบอดพร้อมเสียงอ่านอัตโนมัติ + Screen Reader + คีย์ลัด`) ในรุ่น `v1.1.4` พร้อมจับภาพหน้าจอใหม่, อัปเดต `README.md` + หน้าเว็บ (EN/TH) และรัน `/full-push-github`
 - **วิธีแก้ไข:**
