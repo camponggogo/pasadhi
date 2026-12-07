@@ -1556,6 +1556,66 @@ def test_independent_octopus_bot_profile_avatars_and_strict_lead_user_reporting(
     assert res_peer['reported_to'] == ['bot-coder', 'user']
 
 
+def test_bot_scoring_rank_tiers_praise_scold_and_leaderboard_order(tmp_path):
+    from pasadhi.app import work_agents_org
+
+    org = work_agents_org.AgentOrganization(tmp_path)
+    snap = org.snapshot()
+    by_id = {b['id']: b for b in snap['bots']}
+
+    # Base score = 0 for all bots + tier bonuses: member +0, team_lead +10, executive +100, committee/user_appointed +100
+    assert by_id['bot-octo']['base_score'] == 0 and by_id['bot-octo']['score'] == 0
+    assert by_id['bot-creative']['score'] == 0
+    assert by_id['bot-coder']['score'] == 10
+    assert by_id['bot-chief']['score'] == 100
+    assert by_id['bot-guardian']['score'] == 100
+
+    # Add committee bot (+100)
+    comm = org.save_bot({
+        'id': 'bot-comm',
+        'name': 'Committee Chair',
+        'governance_rank': 'committee',
+        'primary_role': 'คณะกรรมการ',
+        'specialty': 'Audit',
+        'personality': 'เที่ยงธรรม',
+    })
+    assert comm['score'] == 100
+
+    # Task completion = +1, Praise = +1, Scold = -1
+    ev1 = org.adjust_bot_score('bot-octo', 'task_success', reason='done')
+    assert ev1['delta'] == 1 and ev1['score'] == 1
+    ev2 = org.adjust_bot_score('bot-octo', 'praise', reason='เก่งมาก')
+    assert ev2['delta'] == 1 and ev2['score'] == 2
+    ev3 = org.adjust_bot_score('bot-octo', 'scold', reason='ทำผิด')
+    assert ev3['delta'] == -1 and ev3['score'] == 1
+
+    # Auto-detect praise (+1) + task_success (+1) in independent command -> +2 total
+    res_praise = org.run_independent_command(
+        bot_id='bot-chief',
+        command='เก่งมาก ช่วยสรุปยอดวันนี้หน่อย',
+        runner=lambda bot, p, c: 'สรุปเรียบร้อย',
+        source='main',
+    )
+    assert res_praise['score'] == 102  # 100 + 1 (praise) + 1 (task_success)
+
+    # Auto-detect scold (-1) + task_success (+1) -> net 0 on bot-coder (stays 10)
+    res_scold = org.run_independent_command(
+        bot_id='bot-coder',
+        command='ทำผิด ลองแก้ใหม่ให้หน่อย',
+        runner=lambda bot, p, c: 'แก้ไขแล้ว',
+        source='main',
+    )
+    assert res_scold['score'] == 10
+
+    # Leaderboard is strictly sorted descending from highest score to lowest score
+    lb = org.snapshot()['leaderboard']
+    scores = [row['score'] for row in lb]
+    assert scores == sorted(scores, reverse=True)
+    assert lb[0]['id'] == 'bot-chief' and lb[0]['rank_position'] == 1 and lb[0]['score'] == 102
+    assert lb[-1]['id'] == 'bot-creative' and lb[-1]['score'] == 0
+
+
+
 
 
 

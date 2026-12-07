@@ -3087,18 +3087,40 @@ function renderAgentOrg(data) {
       const head = document.createElement('div');
       head.className = 'domain-card-head';
 
+      const pos = Number(bot.rank_position || 0);
+      const medal = pos === 1 ? '🥇 #1 ' : pos === 2 ? '🥈 #2 ' : pos === 3 ? '🥉 #3 ' : (pos ? `#${pos} ` : '');
       const title = document.createElement('strong');
-      title.textContent = `${bot.name} (${bot.id}) · ${bot.department}`;
+      title.textContent = `${medal}${bot.name} (${bot.id}) · ${bot.department}`;
 
       const badges = document.createElement('div');
       badges.className = 'storage-drive-actions';
       const rankBadge = document.createElement('span');
       rankBadge.className = 'skill-badge ai';
-      rankBadge.textContent = ranks[bot.governance_rank]?.label_th || bot.governance_rank;
+      rankBadge.textContent = (ranks[bot.governance_rank]?.label_th || bot.governance_rank) + ` (+${bot.rank_bonus ?? 0})`;
       const scoreBadge = document.createElement('span');
       scoreBadge.className = 'skill-badge';
-      scoreBadge.textContent = `คะแนน ${bot.score} · เตือน ${bot.strikes} · ${bot.status === 'active' ? 'พร้อมทำงาน' : 'หยุดชั่วคราว'}`;
+      scoreBadge.textContent = `🏆 ${bot.score} แต้ม (งาน ${bot.tasks_completed || 0} · ชม ${bot.praises || 0} · ดุ ${bot.scolds || 0}) · ${bot.status === 'active' ? 'พร้อมทำงาน' : 'หยุดชั่วคราว'}`;
       badges.append(rankBadge, scoreBadge);
+
+      const praiseBtn = document.createElement('button');
+      praiseBtn.type = 'button';
+      praiseBtn.className = 'subtle storage-mini-btn';
+      praiseBtn.textContent = '👍 ชม (+1)';
+      praiseBtn.onclick = handle(async () => {
+        const res = await api('bot-score', {bot_id: bot.id, action: 'praise', reason: 'ชมเชยผลงาน'});
+        renderAgentOrg(res.org);
+        status(`ชม "${bot.name}" (+1 แต้ม → รวม ${res.event.score} แต้ม)`);
+      });
+      const scoldBtn = document.createElement('button');
+      scoldBtn.type = 'button';
+      scoldBtn.className = 'quiet storage-mini-btn';
+      scoldBtn.textContent = '👎 ดุ (-1)';
+      scoldBtn.onclick = handle(async () => {
+        const res = await api('bot-score', {bot_id: bot.id, action: 'scold', reason: 'ตำหนิผลงาน'});
+        renderAgentOrg(res.org);
+        status(`ดุ "${bot.name}" (-1 แต้ม → เหลือ ${res.event.score} แต้ม)`);
+      });
+      badges.append(praiseBtn, scoldBtn);
 
       const launchBtn = document.createElement('button');
       launchBtn.type = 'button';

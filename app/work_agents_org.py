@@ -177,28 +177,57 @@ GOVERNANCE_RANKS = {
         'level': 0,
         'label_th': 'สมาชิกทีม (Bot ปฏิบัติการ)',
         'max_penalty': 0,
+        'rank_bonus': 0,
     },
     'team_lead': {
         'level': 1,
         'label_th': 'หัวหน้าทีม (ผู้ดูแลกฎลำดับ 1)',
         'max_penalty': 2,
+        'rank_bonus': 10,
     },
     'executive': {
         'level': 2,
         'label_th': 'ผู้บริหาร (ผู้ดูแลกฎลำดับ 2)',
         'max_penalty': 4,
+        'rank_bonus': 100,
     },
     'committee': {
         'level': 3,
         'label_th': 'คณะกรรมการตัวแทนหัวหน้าสูงสุดของฝ่าย (ผู้ดูแลกฎลำดับ 3)',
         'max_penalty': 6,
+        'rank_bonus': 100,
     },
     'user_appointed': {
         'level': 4,
         'label_th': 'ผู้พิทักษ์ธรรมนูญที่ User แต่งตั้ง / สูงสุด (ลำดับ 4)',
         'max_penalty': 6,
+        'rank_bonus': 100,
     },
 }
+
+PRAISE_KEYWORDS = (
+    'เก่งมาก', 'เยี่ยมมาก', 'ดีมาก', 'สุดยอด', 'ขอบคุณมาก', 'ทำได้ดี', 'ชื่นชม', 'น่ารักมาก',
+    'ยอดเยี่ยม', 'เก่งจัง', 'ดีเยี่ยม', 'ชมเชย', 'ถูกใจ', 'perfect', 'great job', 'good job',
+    'well done', 'awesome', 'excellent', 'bravo', 'nice work', 'praise',
+)
+SCOLD_KEYWORDS = (
+    'ทำผิด', 'แย่มาก', 'ไม่ดี', 'ห่วย', 'ช้ามาก', 'ตำหนิ', 'ทำพลาด', 'ไม่ได้เรื่อง',
+    'ผิดพลาด', 'ใช้ไม่ได้', 'ไม่ผ่าน', 'โดนดุ', 'ดุเลย', 'bad job', 'terrible', 'wrong',
+    'scold', 'useless', 'poor job', 'awful',
+)
+
+
+def rank_bonus_for(rank: str) -> int:
+    return int(GOVERNANCE_RANKS.get(rank, GOVERNANCE_RANKS['member']).get('rank_bonus', 0))
+
+
+def detect_feedback_sentiment(text: str) -> str | None:
+    lowered = str(text or '').lower()
+    if any(kw in lowered for kw in SCOLD_KEYWORDS):
+        return 'scold'
+    if any(kw in lowered for kw in PRAISE_KEYWORDS):
+        return 'praise'
+    return None
 
 # Exact 6-tier penalty ladder from lowest (1) to highest (6)
 PENALTY_LADDER = (
@@ -295,7 +324,13 @@ class AgentOrganization:
                 'model': '',
                 'autonomous': True,
                 'status': 'active',
-                'score': 100,
+                'base_score': 0,
+                'rank_bonus': rank_bonus_for('member'),
+                'earned_score': 0,
+                'score': rank_bonus_for('member'),
+                'tasks_completed': 0,
+                'praises': 0,
+                'scolds': 0,
                 'strikes': 0,
                 'withhold_next_score': False,
                 'created_at': now,
@@ -317,7 +352,13 @@ class AgentOrganization:
                 'model': '',
                 'autonomous': True,
                 'status': 'active',
-                'score': 100,
+                'base_score': 0,
+                'rank_bonus': rank_bonus_for('executive'),
+                'earned_score': 0,
+                'score': rank_bonus_for('executive'),
+                'tasks_completed': 0,
+                'praises': 0,
+                'scolds': 0,
                 'strikes': 0,
                 'withhold_next_score': False,
                 'created_at': now,
@@ -336,7 +377,13 @@ class AgentOrganization:
                 'model': '',
                 'autonomous': True,
                 'status': 'active',
-                'score': 100,
+                'base_score': 0,
+                'rank_bonus': rank_bonus_for('team_lead'),
+                'earned_score': 0,
+                'score': rank_bonus_for('team_lead'),
+                'tasks_completed': 0,
+                'praises': 0,
+                'scolds': 0,
                 'strikes': 0,
                 'withhold_next_score': False,
                 'created_at': now,
@@ -355,7 +402,13 @@ class AgentOrganization:
                 'model': '',
                 'autonomous': True,
                 'status': 'active',
-                'score': 100,
+                'base_score': 0,
+                'rank_bonus': rank_bonus_for('member'),
+                'earned_score': 0,
+                'score': rank_bonus_for('member'),
+                'tasks_completed': 0,
+                'praises': 0,
+                'scolds': 0,
                 'strikes': 0,
                 'withhold_next_score': False,
                 'created_at': now,
@@ -374,7 +427,13 @@ class AgentOrganization:
                 'model': '',
                 'autonomous': True,
                 'status': 'active',
-                'score': 100,
+                'base_score': 0,
+                'rank_bonus': rank_bonus_for('user_appointed'),
+                'earned_score': 0,
+                'score': rank_bonus_for('user_appointed'),
+                'tasks_completed': 0,
+                'praises': 0,
+                'scolds': 0,
                 'strikes': 0,
                 'withhold_next_score': False,
                 'created_at': now,
@@ -433,6 +492,17 @@ class AgentOrganization:
                             bot['profile'] = normalize_bot_profile(bot['profile'], bot_name=bot.get('name', bid))
                         bot.setdefault('last_reply', '')
                         bot.setdefault('last_reply_at', 0)
+                        rb = rank_bonus_for(bot.get('governance_rank', 'member'))
+                        bot.setdefault('base_score', 0)
+                        bot['rank_bonus'] = rb
+                        if 'earned_score' not in bot:
+                            bot['earned_score'] = 0
+                            bot['score'] = rb
+                        else:
+                            bot['score'] = rb + int(bot.get('earned_score', 0))
+                        bot.setdefault('tasks_completed', 0)
+                        bot.setdefault('praises', 0)
+                        bot.setdefault('scolds', 0)
                 return data
         except (OSError, ValueError):
             pass
@@ -464,11 +534,33 @@ class AgentOrganization:
         all_skills = work_skills.list_skills(self.config_dir)
         bots_list = sorted(
             state['bots'].values(),
-            key=lambda b: (-GOVERNANCE_RANKS.get(b.get('governance_rank', 'member'), {'level': 0})['level'], b['name'].lower()),
+            key=lambda b: (-int(b.get('score', 0)), -GOVERNANCE_RANKS.get(b.get('governance_rank', 'member'), {'level': 0})['level'], b['name'].lower()),
         )
+        ranked_bots = []
+        for idx, bot in enumerate(bots_list, start=1):
+            item = dict(bot)
+            item['rank_position'] = idx
+            ranked_bots.append(item)
         teams_list = sorted(state['teams'].values(), key=lambda t: t['name'].lower())
         return {
-            'bots': bots_list,
+            'bots': ranked_bots,
+            'leaderboard': [
+                {
+                    'rank_position': b['rank_position'],
+                    'id': b['id'],
+                    'name': b['name'],
+                    'governance_rank': b.get('governance_rank', 'member'),
+                    'score': int(b.get('score', 0)),
+                    'base_score': 0,
+                    'rank_bonus': int(b.get('rank_bonus', 0)),
+                    'earned_score': int(b.get('earned_score', 0)),
+                    'tasks_completed': int(b.get('tasks_completed', 0)),
+                    'praises': int(b.get('praises', 0)),
+                    'scolds': int(b.get('scolds', 0)),
+                    'status': b.get('status', 'active'),
+                }
+                for b in ranked_bots
+            ],
             'teams': teams_list,
             'constitution': state['constitution'],
             'conversations': state['conversations'][-120:],
@@ -514,6 +606,8 @@ class AgentOrganization:
                 bot_name=name,
                 existing=existing.get('profile') if existing else None,
             )
+            rb = rank_bonus_for(rank)
+            earned = int(existing.get('earned_score', 0)) if existing else 0
             record = {
                 'id': bot_id,
                 'name': name,
@@ -528,7 +622,13 @@ class AgentOrganization:
                 'model': str(payload.get('model') or (existing['model'] if existing else '')).strip()[:120],
                 'autonomous': payload.get('autonomous', True) is not False,
                 'status': status,
-                'score': int(existing['score']) if existing else 100,
+                'base_score': 0,
+                'rank_bonus': rb,
+                'earned_score': earned,
+                'score': rb + earned,
+                'tasks_completed': int(existing.get('tasks_completed', 0)) if existing else 0,
+                'praises': int(existing.get('praises', 0)) if existing else 0,
+                'scolds': int(existing.get('scolds', 0)) if existing else 0,
                 'strikes': int(existing['strikes']) if existing else 0,
                 'withhold_next_score': bool(existing.get('withhold_next_score')) if existing else False,
                 'created_at': int(existing['created_at']) if existing else int(time.time()),
@@ -739,6 +839,13 @@ class AgentOrganization:
         )
         reported_to.append('user')
 
+        # Auto-detect praise (+1) or scold (-1) in user command + award +1 for task completion
+        sentiment = detect_feedback_sentiment(clean_cmd)
+        score_events = []
+        if sentiment in ('praise', 'scold'):
+            score_events.append(self.adjust_bot_score(clean_id, sentiment, reason=clean_cmd[:120]))
+        score_events.append(self.adjust_bot_score(clean_id, 'task_success', reason='ทำงานอิสระสำเร็จ'))
+
         now = int(time.time())
         with self._lock:
             state = self._load_unlocked()
@@ -746,6 +853,7 @@ class AgentOrganization:
                 state['bots'][clean_id]['last_reply'] = reply[:4000]
                 state['bots'][clean_id]['last_reply_at'] = now
                 self._save_unlocked(state)
+            updated_bot = dict(state['bots'].get(clean_id, bot))
 
         return {
             'bot_id': clean_id,
@@ -756,7 +864,63 @@ class AgentOrganization:
             'team_lead': {'id': lead['id'], 'name': lead['name']} if lead else None,
             'peer_exchanges': peer_exchanges,
             'isolated_reporting': True,
+            'score': int(updated_bot.get('score', 0)),
+            'score_events': score_events,
             'timestamp': now,
+        }
+
+    def adjust_bot_score(self, bot_id: str, action: str, *, reason: str = '', actor: str = 'user') -> dict:
+        """Apply +1 for task_success/praise or -1 for scold, updating rank-weighted total score."""
+        clean_id = normalize_id(bot_id, prefix='bot')
+        clean_action = str(action or '').strip().lower()
+        if clean_action not in ('task_success', 'praise', 'scold'):
+            raise ValueError('ประเภทคะแนนต้องเป็น task_success, praise หรือ scold')
+        delta = 1 if clean_action in ('task_success', 'praise') else -1
+        with self._lock:
+            state = self._load_unlocked()
+            bot = state['bots'].get(clean_id)
+            if not bot:
+                raise ValueError(f'ไม่พบ Bot รหัส {clean_id}')
+            withheld = False
+            if clean_action == 'task_success' and bot.get('withhold_next_score'):
+                bot['withhold_next_score'] = False
+                delta = 0
+                withheld = True
+            rb = rank_bonus_for(bot.get('governance_rank', 'member'))
+            before = int(bot.get('score', rb))
+            earned = int(bot.get('earned_score', 0)) + delta
+            bot['rank_bonus'] = rb
+            bot['earned_score'] = earned
+            bot['score'] = rb + earned
+            if clean_action == 'task_success':
+                bot['tasks_completed'] = int(bot.get('tasks_completed', 0)) + 1
+            elif clean_action == 'praise':
+                bot['praises'] = int(bot.get('praises', 0)) + 1
+            elif clean_action == 'scold':
+                bot['scolds'] = int(bot.get('scolds', 0)) + 1
+            after = bot['score']
+            self._save_unlocked(state)
+
+        labels = {'task_success': 'ทำงานสำเร็จ (+1)', 'praise': 'ได้รับคำชม (+1)', 'scold': 'โดนดุ (-1)'}
+        if not withheld:
+            self.log_message(
+                channel='governance',
+                from_id=actor,
+                from_name='ระบบคะแนน Bot',
+                to_id=clean_id,
+                to_name=bot['name'],
+                content=f'[{labels[clean_action]}] {bot["name"]}: {before} → {after} แต้ม' + (f' ({reason[:120]})' if reason else ''),
+            )
+        return {
+            'bot_id': clean_id,
+            'bot_name': bot['name'],
+            'action': clean_action,
+            'delta': delta,
+            'withheld': withheld,
+            'before': before,
+            'score': after,
+            'rank_bonus': rb,
+            'earned_score': earned,
         }
 
     def delete_bot(self, bot_id: str) -> bool:
@@ -928,16 +1092,19 @@ class AgentOrganization:
                 bot['withhold_next_score'] = True
                 outcome = 'งดให้คะแนนผลงานในรอบถัดไป'
             elif penalty_code == 'clawback_score':
-                before = int(bot.get('score', 100))
-                bot['score'] = max(0, before + penalty['score_delta'])
+                before = int(bot.get('score', 0))
+                bot['earned_score'] = int(bot.get('earned_score', 0)) + penalty['score_delta']
+                bot['score'] = int(bot.get('rank_bonus', 0)) + bot['earned_score']
                 outcome = f'ยึดคืนคะแนน {abs(penalty["score_delta"])} คะแนน ({before} → {bot["score"]})'
             elif penalty_code == 'suspend':
                 bot['status'] = 'suspended'
-                bot['score'] = max(0, int(bot.get('score', 100)) + penalty['score_delta'])
+                bot['earned_score'] = int(bot.get('earned_score', 0)) + penalty['score_delta']
+                bot['score'] = int(bot.get('rank_bonus', 0)) + bot['earned_score']
                 outcome = 'สั่งหยุดทำงานชั่วคราว (Suspended)'
             elif penalty_code == 'cancel_task':
                 self._cancel_events.setdefault(target_bot_id, threading.Event()).set()
-                bot['score'] = max(0, int(bot.get('score', 100)) + penalty['score_delta'])
+                bot['earned_score'] = int(bot.get('earned_score', 0)) + penalty['score_delta']
+                bot['score'] = int(bot.get('rank_bonus', 0)) + bot['earned_score']
                 outcome = 'ยกเลิกคำสั่งที่กำลังทำงานของ Bot นี้ทันที'
             elif penalty_code == 'terminate':
                 self._cancel_events.setdefault(target_bot_id, threading.Event()).set()
@@ -1080,17 +1247,8 @@ class AgentOrganization:
         parts.extend(['[คำสั่งงานที่ได้รับ]', task_prompt])
         return '\n'.join(parts)
 
-    def _award_completion_score(self, bot_id: str, delta: int = 10) -> None:
-        with self._lock:
-            state = self._load_unlocked()
-            bot = state['bots'].get(bot_id)
-            if not bot:
-                return
-            if bot.get('withhold_next_score'):
-                bot['withhold_next_score'] = False
-            else:
-                bot['score'] = int(bot.get('score', 100)) + delta
-            self._save_unlocked(state)
+    def _award_completion_score(self, bot_id: str, delta: int = 1) -> None:
+        self.adjust_bot_score(bot_id, 'task_success', reason='ภารกิจทีมสำเร็จ')
 
     def _run_single_bot(self, bot_id: str, prompt: str, runner, *, team_id: str = '', peer_context: str = '', from_id: str = 'user', from_name: str = 'User') -> dict:
         with self._lock:
@@ -1145,7 +1303,7 @@ class AgentOrganization:
             )
             return {'bot_id': bot_id, 'bot_name': bot['name'], 'status': 'violation', 'reply': f'[ถูกระงับโดยธรรมนูญ AI · {pen_code}] {reply[:300]}'}
 
-        self._award_completion_score(bot_id, delta=10)
+        self._award_completion_score(bot_id, delta=1)
         return {'bot_id': bot_id, 'bot_name': bot['name'], 'status': 'ok', 'reply': reply}
 
     def run_mission(self, *, goal: str, runner, team_id: str = '', bot_ids=None, mode: str = 'autonomous', on_progress=None) -> dict:

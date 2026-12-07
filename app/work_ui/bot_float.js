@@ -60,7 +60,9 @@ async function loadBotProfile() {
     const data = await res.json();
     botData = data;
     document.title = data.name + ' · PASADHI Bot';
-    $('bot-name').textContent = data.name;
+    const rankPos = data.rank_position ? `#${data.rank_position} · ` : '';
+    const scoreVal = Number.isFinite(Number(data.score)) ? Number(data.score) : 0;
+    $('bot-name').textContent = `${data.name} (${rankPos}${scoreVal} แต้ม)`;
     const prof = data.profile || {};
     speakReplies = prof.speak_replies !== false;
     $('tts-toggle').textContent = speakReplies ? '🔊' : '🔇';
@@ -148,6 +150,28 @@ $('tts-toggle').onclick = () => {
 };
 
 $('close-btn').onclick = () => window.close();
+if ($('praise-btn')) {
+  $('praise-btn').onclick = async () => {
+    try {
+      const res = await api('bot-score', {bot_id: botId, action: 'praise', reason: 'ชมจากหน้าต่างลอย'});
+      const data = await res.json();
+      $('speech-text').textContent = `เย้! ขอบคุณสำหรับคำชมครับ (+1 แต้ม · รวม ${data.event.score} แต้ม) 🐙✨`;
+      speakOut('ขอบคุณสำหรับคำชมครับ ได้รับเพิ่มหนึ่งแต้มครับ');
+      await loadBotProfile();
+    } catch (err) { $('speech-text').textContent = err.message; }
+  };
+}
+if ($('scold-btn')) {
+  $('scold-btn').onclick = async () => {
+    try {
+      const res = await api('bot-score', {bot_id: botId, action: 'scold', reason: 'ดุจากหน้าต่างลอย'});
+      const data = await res.json();
+      $('speech-text').textContent = `ขอโทษครับ จะรีบปรับปรุงให้ดีขึ้น (-1 แต้ม · เหลือ ${data.event.score} แต้ม)`;
+      speakOut('ขอโทษครับ โดนหักหนึ่งแต้ม จะรีบปรับปรุงครับ');
+      await loadBotProfile();
+    } catch (err) { $('speech-text').textContent = err.message; }
+  };
+}
 
 function extractWakeCommand(transcript) {
   const raw = String(transcript || '').trim();

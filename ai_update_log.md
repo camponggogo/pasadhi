@@ -4,6 +4,26 @@
 
 ---
 
+## 2026-12-07 12:42 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** อัปเกรดระบบ **คะแนนและการจัดอันดับ AI Bot (Leaderboard มากไปหาน้อย)**: ฐานเริ่มต้น `0` ทุกตัว + โบนัสตามลำดับชั้น (`+0`, `+10`, `+100`, `+100`), ทำงานสำเร็จ `+1`, ได้รับคำชม `+1`, โดนดุ `-1`
+- **วิธีแก้ไข:**
+  - `app/work_agents_org.py`:
+    - กำหนด `base_score = 0` ทุกตัว + `rank_bonus` ตามลำดับชั้น (`member: +0`, `team_lead: +10`, `executive: +100`, `committee: +100`, `user_appointed: +100`) และคำนวณคะแนนรวม `score = rank_bonus + earned_score`
+    - เพิ่ม `adjust_bot_score()` และ `detect_feedback_sentiment()`: มอบ `+1` ทุกครั้งที่ทำงานสำเร็จ (`task_success`) หรือได้รับคำชม (`praise`), หัก `-1` เมื่อโดนดุ (`scold`) พร้อมตรวจจับคำชม/คำดุอัตโนมัติในคำสั่งผู้ใช้
+    - ปรับ `snapshot()` เรียงอันดับ Bot และ `leaderboard` จากคะแนนมากไปหาน้อย (`rank_position` `#1, #2, #3...`)
+  - `app/work_gui.py`: เพิ่ม `POST /api/bot-score` พร้อมบันทึก Encrypted Activity Audit Log และส่ง `rank_position` ใน `GET /api/bot-profile/<id>`
+  - `app/work_ui/index.html`, `app/work_ui/work.js`, `app/work_ui/bot_float.html`, `app/work_ui/bot_float.js`: แสดงเหรียญอันดับ (`🥇 #1, 🥈 #2, 🥉 #3`), รายละเอียดคะแนน และปุ่ม `👍 ชม (+1)` / `👎 ดุ (-1)` ทั้งในโปรแกรมหลักและหน้าต่างแอปน้องหมึกลอยแยก
+  - `app/test_work.py`: เพิ่ม `test_bot_scoring_rank_tiers_praise_scold_and_leaderboard_order`
+- **วันเวลา:** 2026-12-07 12:42 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - **CVE / CISA KEV Audit:** สแกนด้วย `scan_kev.py` เทียบ `D:\Projects\#CVE\known_exploited_vulnerabilities 09-02-2026.csv` (1,810 records) → **0 matches**; ตรวจ allowlist action (`task_success`/`praise`/`scold`) และบันทึก Audit Log ครบ
+  - **Tests:** `pytest` ผ่าน **61/61**, `node --check` ผ่านทั้ง `work.js` และ `bot_float.js`
+  - Commit บน `main`, push ขึ้น `origin/main` และอัปเดต tag `v1.1.4` กระตุ้น GitHub Actions All-OS Release Build
+- **ค้าง/ต่อไป:**
+  - รอ GitHub Actions Release Build ของ tag `v1.1.4` อัปเดตไบนารีทุก OS ขึ้นหน้า Release
+
+---
+
 ## 2026-12-07 12:34 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** สร้างระบบ **Independent Floating Bot App & Profile** — ค่าเริ่มต้นเป็นตัวการ์ตูนปลาหมึกน่ารักตาโตหัวโตตัวกลมหนวด 8 เส้นเคลื่อนไหวอิสระหลากสี ปรับสีเอง/แทรก `.png` `.gif` `.obj` ได้, ลอยเป็นแอปแยกนอก App แม่, ทำงานอิสระรายงานผลเฉพาะหัวหน้าทีมและ User เท่านั้น (เว้นแต่ถูกสั่งให้ไปคุยกับ Bot อื่น), และรับคำสั่งเสียงด้วยการเรียกชื่อ (Wake-Word) หรือพิมพ์จาก Main Program
 - **วิธีแก้ไข:**

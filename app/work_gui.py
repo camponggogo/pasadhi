@@ -2368,7 +2368,8 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.wfile.write(body)
             elif path.startswith('/api/bot-profile/'):
                 bid = path.rsplit('/', 1)[-1]
-                bot = state.agent_org.get_bot(bid)
+                snap = state.agent_org.snapshot()
+                bot = next((b for b in snap['bots'] if b['id'] == bid), None) or state.agent_org.get_bot(bid)
                 lead = state.agent_org.resolve_team_lead(bot['id'])
                 self.respond(200, {**bot, 'team_lead_name': lead['name'] if lead else ''})
             elif path.startswith('/api/bot-avatar/'):
@@ -2585,6 +2586,17 @@ class WorkRequest(BaseHTTPRequestHandler):
             elif self.path == '/api/bot-command':
                 res = state.run_independent_bot_command(payload)
                 self.respond(200, res)
+            elif self.path == '/api/bot-score':
+                ev = state.agent_org.adjust_bot_score(
+                    str(payload.get('bot_id') or ''),
+                    str(payload.get('action') or 'praise'),
+                    reason=str(payload.get('reason') or ''),
+                    actor='user',
+                )
+                state.audit('agent_bot', f'score_{ev["action"]}', detail=f'bot={ev["bot_id"]} delta={ev["delta"]} score={ev["score"]}')
+                snap = state.agent_org.snapshot()
+                state.emit('agent-org', snap)
+                self.respond(200, {'event': ev, 'org': snap})
             elif self.path == '/api/storage-paths':
                 self.respond(200, state.update_storage_paths(payload))
             elif self.path == '/api/storage-manage':
