@@ -1311,3 +1311,131 @@ def test_multi_file_drag_drop_and_inline_url_continuous_chat(tmp_path, monkeypat
     assert len(summaries) == 6
 
 
+def test_terminal_compiler_permissions_and_guardrails(tmp_path, monkeypatch):
+    from pasadhi.app import work_gui, work_terminal
+
+    cfg_dir = tmp_path / 'cfg'
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    ws_dir = tmp_path / 'ws'
+    ws_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(work_gui.identity, 'config_dir', lambda: cfg_dir)
+    ws = work_gui.Workspace(tmp_path / 'storage')
+
+    # Disabled by default
+    assert ws.terminal_permissions()['enabled'] is False
+    with pytest.raises(PermissionError):
+        ws.run_terminal({'command': 'echo hi', 'workspace': str(ws_dir)})
+    with pytest.raises(PermissionError):
+        ws.run_compiler({'language': 'python', 'code': 'print(42)', 'workspace': str(ws_dir)})
+
+    # Enable terminal + compilers
+    st = ws.save_terminal_permissions({'enabled': True, 'allow_compilers': True, 'default_shell': 'auto'})
+    assert st['permissions']['enabled'] is True
+    assert any(tc['id'] == 'python' and tc['available'] for tc in st['toolchains'])
+
+    # Execute real shell command & Python compiler runner
+    cmd_res = ws.run_terminal({'command': 'echo PASADHI_TERM_OK', 'workspace': str(ws_dir)})
+    assert cmd_res['ok'] is True and 'PASADHI_TERM_OK' in cmd_res['stdout']
+
+    py_res = ws.run_compiler({'language': 'python', 'code': 'print(21 * 2)', 'workspace': str(ws_dir)})
+    assert py_res['ok'] is True and '42' in py_res['stdout']
+
+    # Destructive command guardrail always blocks even when enabled
+    with pytest.raises(ValueError):
+        work_terminal.run_terminal_command('rm -rf /', workspace=ws_dir, permissions={'enabled': True})
+    with pytest.raises(ValueError):
+        work_terminal.run_terminal_command('format c:', workspace=ws_dir, permissions={'enabled': True})
+
+
+def test_side_window_preview_docs_office_cad_3d_web(tmp_path, monkeypatch):
+    import zipfile
+    from pasadhi.app import work_gui
+
+    cfg_dir = tmp_path / 'cfg'
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    storage_dir = tmp_path / 'storage'
+    storage_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(work_gui.identity, 'config_dir', lambda: cfg_dir)
+    ws = work_gui.Workspace(storage_dir)
+
+    # 1. Excel .xlsx preview
+    xlsx = ws.file('.xlsx')
+    with zipfile.ZipFile(xlsx, 'w') as zf:
+        zf.writestr('xl/sharedStrings.xml', '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><si><t>Product</t></si><si><t>PASADHI</t></si></sst>')
+        zf.writestr('xl/worksheets/sheet1.xml', '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row><c t="s"><v>0</v></c><c t="s"><v>1</v></c></row></sheetData></worksheet>')
+    x_prev = ws.preview_file({'attachment': xlsx.name, 'name': 'budget.xlsx'})
+    assert x_prev['kind'] == 'spreadsheet'
+    assert x_prev['sheets'][0]['rows'][0] == ['Product', 'PASADHI']
+
+    # 2. PowerPoint .pptx preview
+    pptx = ws.file('.pptx')
+    with zipfile.ZipFile(pptx, 'w') as zf:
+        zf.writestr('ppt/slides/slide1.xml', '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>PASADHI Pitch Slide 1</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>')
+    p_prev = ws.preview_file({'attachment': pptx.name, 'name': 'deck.pptx'})
+    assert p_prev['kind'] == 'slides'
+    assert 'PASADHI Pitch Slide 1' in p_prev['slides'][0]['lines']
+
+    # 3. 3D STL & OBJ + CAD DXF preview
+    stl = ws.file('.stl')
+    stl.write_text('solid tri\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid tri\n', encoding='utf-8')
+    stl_prev = ws.preview_file({'attachment': stl.name, 'name': 'part.stl'})
+    assert stl_prev['kind'] == 'cad3d' and stl_prev['stats']['triangles'] == 1 and len(stl_prev['segments']) == 3
+
+    dxf = ws.file('.dxf')
+    dxf.write_text('0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0.0\n20\n0.0\n30\n0.0\n11\n10.0\n21\n5.0\n31\n0.0\n0\nENDSEC\n0\nEOF\n', encoding='utf-8')
+    dxf_prev = ws.preview_file({'attachment': dxf.name, 'name': 'floorplan.dxf'})
+    assert dxf_prev['kind'] == 'cad3d' and dxf_prev['stats']['cad_entities'] == 1 and len(dxf_prev['segments']) == 1
+
+
+def test_default_skills_admin_lock_and_encrypted_audit_chain(tmp_path, monkeypatch):
+    from pasadhi.app import work_audit, work_gui, work_skills
+
+    cfg_dir = tmp_path / 'cfg'
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(work_gui.identity, 'config_dir', lambda: cfg_dir)
+    ws = work_gui.Workspace(tmp_path / 'storage')
+
+    # All 19 default skills (including 4 mandatory governance skills) are seeded & enabled by default
+    skills = work_skills.list_skills(cfg_dir)
+    slugs = {s['slug'] for s in skills}
+    assert {'cve-security-standard', 'pdpa-privacy-standard', 'max-encryption-standard', 'legal-compliance-standard'} <= slugs
+    assert len(skills) >= 19
+
+    # Mandatory skills always recalled on every prompt
+    recalled = work_skills.recall_skills(cfg_dir, 'สวัสดี')
+    recalled_slugs = {s['slug'] for s in recalled['matched']}
+    assert {'cve-security-standard', 'pdpa-privacy-standard', 'max-encryption-standard', 'legal-compliance-standard'} <= recalled_slugs
+
+    # Non-admin cannot disable or delete a Default Skill
+    with pytest.raises(PermissionError):
+        ws.toggle_default_skill({'slug': 'cve-security-standard', 'enabled': False})
+    with pytest.raises(PermissionError):
+        ws.update_skills({'delete': 'pdpa-privacy-standard'})
+
+    # Admin configures PBKDF2 passphrase -> unlocks -> can disable/re-enable Default Skill
+    adm = ws.admin.set_passphrase('AdminPass#2026!')
+    assert adm['configured'] is True and adm['unlocked'] is True
+    off_res = ws.toggle_default_skill({'slug': 'image-studio', 'enabled': False})
+    assert off_res['enabled'] is False and 'image-studio' in off_res['disabled_defaults']
+    on_res = ws.toggle_default_skill({'slug': 'image-studio', 'enabled': True})
+    assert on_res['enabled'] is True
+
+    # Audit log file is encrypted on disk (zero plaintext secret/action leak) and hash chain verifies cleanly
+    ws.audit('security', 'sensitive_check', detail='SECRET_MARKER_9911')
+    logs = work_audit.read_audit_logs(cfg_dir)
+    assert logs['encrypted'] is True and logs['chain_verified'] is True
+    assert logs['total_entries'] >= 4
+    assert any('SECRET_MARKER_9911' in e['detail'] for e in logs['entries'])
+    raw_disk = (cfg_dir / 'audit-logs' / 'activity-audit.enc.jsonl').read_text(encoding='utf-8')
+    assert 'SECRET_MARKER_9911' not in raw_disk
+    assert 'AdminPass#2026!' not in raw_disk
+
+    # Tampering even 1 character breaks chain_verified immediately
+    log_path = cfg_dir / 'audit-logs' / 'activity-audit.enc.jsonl'
+    tampered = raw_disk.replace('"seq":1', '"seq":9', 1)
+    log_path.write_text(tampered, encoding='utf-8')
+    broken = work_audit.read_audit_logs(cfg_dir)
+    assert broken['chain_verified'] is False
+
+
+

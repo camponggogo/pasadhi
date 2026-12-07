@@ -41,7 +41,8 @@
     </aside>
     <main>
       <canvas id="neural" aria-hidden="true"></canvas>
-      <header class="top"><div class="location pywebview-drag-region">Workspace <span>/</span> <strong id="location">แชต</strong></div>
+      <header class="top" id="app-titlebar"><div class="location pywebview-drag-region" id="titlebar-drag" title="ดับเบิ้ลคลิกเพื่อขยายหน้าต่างเต็มจอ / ย่อกลับ">Workspace <span>/</span> <strong id="location">แชต</strong></div>
+        <button type="button" class="quiet side-toggle-btn" id="side-window-toggle" aria-expanded="false" title="เปิด/ปิดหน้าต่าง Side Window (ดูเอกสาร, รูป, วิดีโอ, เว็บ, CAD/3D, Terminal)">◨ Side Window</button>
         <label class="theme-quick-wrap" for="theme-quick" title="เลือกธีมสีหรือโหมดช่วยการมองเห็น">
           <span class="sr-only">ธีมสีและการเข้าถึง</span>
           <select id="theme-quick" class="theme-quick" aria-label="เลือกธีมสีหรือโหมดช่วยการมองเห็น">
@@ -72,6 +73,7 @@
         <button type="button" class="subtle" id="blind-voice-cmd" title="เริ่มพูดสั่งงานด้วยเสียง (Alt+M)">🎙 พูดสั่งงาน (Alt+M)</button>
         <button type="button" class="subtle" id="blind-shortcuts-help" title="ฟังคีย์ลัดทั้งหมด (Alt+H)">❓ คีย์ลัด (Alt+H)</button>
       </div>
+      <div class="main-split" id="main-split">
       <div class="workspace" id="workspace-main" tabindex="-1">
         <section class="view stacked" id="dashboard" hidden>
           <div class="dash-header">
@@ -262,7 +264,7 @@
               <label class="check chat-url-perm"><input type="checkbox" id="chat-allow-internet"> อนุญาตอ่านลิงก์เว็บภายนอก (Internet)</label>
             </div>
             <div class="actions">
-              <label class="button subtle" title="เลือกได้หลายไฟล์พร้อมกัน (เอกสาร, PDF, รูปภาพ, เสียง, วิดีโอ)">แนบไฟล์ / สื่อ <input id="image-file" class="sr-only" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.pdf,.md,.txt,.csv,.tsv,.json,.xml,.yaml,.yml,.toml,.ini,.log,.html,.htm,.css,.js,.ts,.tsx,.jsx,.py,.rs,.go,.cpp,.cc,.c,.h,.hpp,.java,.kt,.sh,.ps1,.sql,.docx,.xlsx,.pptx,.wav,.mp3,.m4a,.flac,.ogg,.aac,.opus,.mp4,.mov,.mkv,.webm,.avi,.m4v"></label>
+              <label class="button subtle" title="เลือกได้หลายไฟล์พร้อมกัน (เอกสาร, PDF, Word, Excel, PPT, รูปภาพ, เสียง, วิดีโอ, CAD/3D)">แนบไฟล์ / สื่อ <input id="image-file" class="sr-only" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.svg,.pdf,.md,.txt,.csv,.tsv,.json,.xml,.yaml,.yml,.toml,.ini,.log,.html,.htm,.css,.js,.ts,.tsx,.jsx,.py,.rs,.go,.cpp,.cc,.c,.h,.hpp,.java,.kt,.sh,.ps1,.sql,.docx,.xlsx,.pptx,.wav,.mp3,.m4a,.flac,.ogg,.aac,.opus,.mp4,.mov,.mkv,.webm,.avi,.m4v,.stl,.obj,.ply,.dxf,.gltf,.glb,.step,.stp,.iges,.igs,.fbx"></label>
               <button type="button" class="subtle" id="ocr-attachment" hidden>OCR → Markdown</button>
               <button type="button" class="subtle" id="camera">กล้อง</button>
               <button type="button" class="voice" id="mic" aria-pressed="false">
@@ -599,6 +601,70 @@
                 <p id="a11y-status" class="device-note" role="status">คีย์ลัดโหมดคนตาบอด: Alt+1 ถึง Alt+0 สลับหน้า · Alt+C ไปช่องแชต · Alt+M พูดสั่งงาน · Alt+R อ่านคำตอบล่าสุด · Alt+S หยุดเสียง · Alt+H ฟังคีย์ลัด</p>
               </div>
             </div>
+            <div class="plate form-stack wide" id="terminal-settings-card">
+              <h2>สิทธิ์ Terminal, PowerShell, Command &amp; Compiler ทุกภาษา</h2>
+              <p class="device-note">ปิดเป็นค่าเริ่มต้นเพื่อความปลอดภัย · เมื่อเปิดสิทธิ์ AI และหน้าต่าง Side Window จะสามารถรันคำสั่ง PowerShell/CMD/Bash และคอมไพล์ทุกภาษาที่ติดตั้งบนเครื่องภายใน Workspace พร้อมบันทึก Audit Log เข้ารหัสทุกคำสั่ง</p>
+              <label class="check"><input type="checkbox" id="term-perm-enabled"> เปิดสิทธิ์รัน Terminal / Command / PowerShell ภายใน Workspace</label>
+              <label class="check"><input type="checkbox" id="term-perm-compilers" checked> เปิดสิทธิ์รัน Compiler ทุกภาษา (Python, C/C++, Rust, Go, Java, JS/TS, C#, PHP, Ruby, Zig, Swift, PowerShell, Bash ฯลฯ)</label>
+              <div class="domain-form-grid">
+                <label>Shell เริ่มต้น
+                  <select id="term-default-shell">
+                    <option value="auto">อัตโนมัติตาม OS (Auto)</option>
+                    <option value="powershell">Windows PowerShell</option>
+                    <option value="pwsh">PowerShell 7+ (pwsh)</option>
+                    <option value="cmd">Command Prompt (CMD)</option>
+                    <option value="bash">Bash</option>
+                    <option value="sh">POSIX sh</option>
+                  </select>
+                </label>
+                <div class="actions domain-submit-wrap">
+                  <button type="button" class="subtle" id="open-side-terminal">💻 เปิด Terminal &amp; Compiler ใน Side Window</button>
+                </div>
+              </div>
+              <div id="term-toolchains-badges" class="rag-keywords"></div>
+              <p id="term-perm-status" class="device-note" role="status"></p>
+            </div>
+
+            <div class="plate form-stack wide" id="admin-governance-card">
+              <h2>Admin ระบบ &amp; Default Skills มาตรฐาน (CVE · PDPA · เข้ารหัสสูงสุด · กฎหมาย)</h2>
+              <p class="device-note">PASADHI เปิดใช้ Default Skills ทั้งหมดจากเครื่องนี้และมาตรฐานบังคับ 4 ด้าน (CVE/CWE, PDPA, การเข้ารหัสสูงสุด PQC/AES-256-GCM และกฎหมาย) เป็นหลักทุกครั้ง · เฉพาะ <strong>Admin ระบบ</strong> ที่ยืนยันรหัสผ่านเท่านั้นจึงจะสามารถปิด Default Skill ได้</p>
+              <div class="admin-auth-bar">
+                <span id="admin-badge" class="dash-pill paused">Admin: ล็อกอยู่</span>
+                <input type="password" id="admin-passphrase" placeholder="รหัสผ่าน Admin (อย่างน้อย 8 ตัวอักษร)…" autocomplete="off">
+                <button type="button" class="primary" id="admin-unlock-btn">ปลดล็อก Admin</button>
+                <button type="button" class="subtle" id="admin-set-btn">ตั้ง/เปลี่ยนรหัส Admin</button>
+                <button type="button" class="quiet" id="admin-lock-btn" hidden>ล็อก Admin</button>
+              </div>
+              <p id="admin-auth-status" class="device-note" role="status"></p>
+              <div id="default-skills-admin-list" class="default-skills-list" aria-live="polite"></div>
+            </div>
+
+            <div class="plate form-stack wide" id="audit-logs-card">
+              <div class="dash-panel-head">
+                <div>
+                  <h2>บันทึกกิจกรรมระบบแบบเข้ารหัสสูงสุด (Encrypted Activity Audit Logs)</h2>
+                  <p class="device-note" id="audit-suite-info">กำลังโหลดสถานะการเข้ารหัส…</p>
+                </div>
+                <span id="audit-chain-badge" class="dash-pill">✓ Chain Verified</span>
+              </div>
+              <div class="browser-bar">
+                <select id="audit-category-filter" style="width:auto;min-width:140px">
+                  <option value="">ทุกหมวดหมู่</option>
+                  <option value="chat">Chat</option>
+                  <option value="terminal">Terminal</option>
+                  <option value="compiler">Compiler</option>
+                  <option value="governance">Governance / Skills</option>
+                  <option value="admin">Admin Auth</option>
+                  <option value="side_window">Side Window</option>
+                  <option value="settings">Settings</option>
+                  <option value="security">Security</option>
+                </select>
+                <input id="audit-search" placeholder="ค้นหากิจกรรมใน Audit Log เข้ารหัส…">
+                <button type="button" class="subtle" id="audit-refresh">รีเฟรช Log</button>
+              </div>
+              <div id="audit-logs-list" class="audit-logs-list" aria-live="polite"></div>
+            </div>
+
             <div class="plate form-stack wide"><h2>กล้องและเสียง</h2>
               <label>กล้อง <select id="camera-device"><option value="">อัตโนมัติ · ค่าเริ่มต้นของเครื่อง</option></select></label>
               <label>ไมโครโฟน <select id="mic-device"><option value="">อัตโนมัติ · ค่าเริ่มต้นของเครื่อง</option></select></label>
@@ -851,6 +917,58 @@
           </div>
         </section>
         <footer id="status" role="status">พร้อมใช้งาน</footer>
+      </div>
+      <aside id="side-window" class="side-window" aria-label="หน้าต่างแสดงผลด้านข้าง (Side Window)" hidden>
+        <div class="side-head">
+          <div class="dash-seg" role="tablist" aria-label="แท็บ Side Window">
+            <button type="button" class="dash-seg-btn active" data-side-tab="viewer">👁 ตัวแสดงผล</button>
+            <button type="button" class="dash-seg-btn" data-side-tab="terminal">💻 Terminal &amp; Compiler</button>
+          </div>
+          <button type="button" class="quiet" id="side-window-close" aria-label="ปิด Side Window" title="ปิด Side Window">×</button>
+        </div>
+
+        <div id="side-tab-viewer" class="side-pane">
+          <div class="side-open-bar">
+            <label class="button subtle storage-mini-btn" title="เปิดไฟล์เพื่อแสดงผลใน Side Window">เปิดไฟล์ <input id="side-open-file" class="sr-only" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.svg,.pdf,.md,.txt,.csv,.tsv,.json,.xml,.yaml,.yml,.html,.css,.js,.ts,.py,.rs,.go,.cpp,.c,.h,.java,.sh,.ps1,.sql,.docx,.xlsx,.pptx,.wav,.mp3,.m4a,.flac,.ogg,.mp4,.mov,.mkv,.webm,.avi,.stl,.obj,.ply,.dxf,.gltf,.glb,.step,.stp,.iges,.igs,.fbx"></label>
+            <input id="side-open-url" placeholder="วาง URL หรือพาธไฟล์ใน Workspace แล้วกดเปิด…">
+            <button type="button" class="primary storage-mini-btn" id="side-open-go">เปิดดู</button>
+          </div>
+          <div id="side-viewer-header" class="side-viewer-header" hidden>
+            <strong id="side-viewer-title"></strong>
+            <small id="side-viewer-meta" class="hardware-detail"></small>
+          </div>
+          <div id="side-viewer-body" class="side-viewer-body">
+            <p class="device-note">คลิกไฟล์แนบ/ลิงก์เว็บในช่องแชต หรือเลือกไฟล์ด้านบนเพื่อแสดงผลที่นี่ — รองรับ รูปภาพ, เว็บ, วิดีโอ/เสียง, PDF, TXT, MD, Word (.docx), Excel (.xlsx/.csv), PowerPoint (.pptx), โค้ด และโมเดล CAD/3D (.stl, .obj, .ply, .dxf, .step, .gltf)</p>
+          </div>
+        </div>
+
+        <div id="side-tab-terminal" class="side-pane" hidden>
+          <div class="form-stack">
+            <div class="side-term-row">
+              <select id="side-term-shell" style="width:auto;min-width:115px">
+                <option value="auto">Auto Shell</option>
+                <option value="powershell">PowerShell</option>
+                <option value="pwsh">pwsh 7+</option>
+                <option value="cmd">CMD</option>
+                <option value="bash">Bash</option>
+                <option value="sh">sh</option>
+              </select>
+              <input id="side-term-cmd" placeholder="พิมพ์คำสั่ง Terminal / PowerShell / Command…">
+              <button type="button" class="primary storage-mini-btn" id="side-term-run">รัน</button>
+            </div>
+            <pre id="side-term-out" class="side-console">ผลลัพธ์ Terminal จะแสดงที่นี่…</pre>
+          </div>
+          <div class="form-stack" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
+            <div class="side-term-row">
+              <select id="side-comp-lang" style="flex:1"></select>
+              <button type="button" class="primary storage-mini-btn" id="side-comp-run">Compile &amp; Run</button>
+            </div>
+            <input id="side-comp-file" placeholder="พาธไฟล์ใน Workspace (ไม่บังคับ หากไม่ระบุจะรันโค้ดด้านล่าง)">
+            <textarea id="side-comp-code" rows="5" placeholder="วางซอร์สโค้ดภาษาใดก็ได้เพื่อคอมไพล์และรันทันที…"></textarea>
+            <pre id="side-comp-out" class="side-console">ผลลัพธ์ Compiler จะแสดงที่นี่…</pre>
+          </div>
+        </div>
+      </aside>
       </div>
     </main>
   </div>

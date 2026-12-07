@@ -178,7 +178,21 @@ BROWSER_TOOLS = [
          url='HTTP or HTTPS URL to open and read'),
 ]
 
-TOOLS = [*WORKSPACE_TOOLS, *SKILL_TOOLS, *MEDIA_TOOLS, *RAG_TOOLS, *BROWSER_TOOLS]
+TERMINAL_TOOLS = [
+    tool('run_terminal',
+         'Run a terminal / PowerShell / Command / Bash command inside the Workspace when Terminal permission is enabled in Settings.',
+         required=('command',),
+         command='Shell command to execute inside the workspace',
+         shell='Optional shell: auto, powershell, pwsh, cmd, bash, sh'),
+    tool('run_compiler',
+         'Compile and execute source code or a workspace file in any installed programming language (Python, JS/TS, C, C++20, Rust, Go, Java, C#, PHP, Ruby, Perl, Lua, Zig, Dart, Swift, Kotlin, R, Julia, PowerShell, Bash) when Terminal/Compiler permission is enabled.',
+         required=('language',),
+         language='Programming language name (e.g. python, cpp, rust, go, java, javascript, powershell, bash)',
+         code='Source code text to compile and run (omit if using file_path)',
+         file_path='Optional relative path to a source file in the workspace'),
+]
+
+TOOLS = [*WORKSPACE_TOOLS, *SKILL_TOOLS, *MEDIA_TOOLS, *RAG_TOOLS, *BROWSER_TOOLS, *TERMINAL_TOOLS]
 
 
 def dispatch(
@@ -193,6 +207,8 @@ def dispatch(
     on_rag_changed=None,
     media_generator=None,
     browser_fetcher=None,
+    terminal_runner=None,
+    compiler_runner=None,
 ):
     args = args if isinstance(args, dict) else {}
     if name in {'list_files', 'read_file', 'write_file', 'create_directory', 'ocr_pdf_to_markdown'}:
@@ -301,6 +317,20 @@ def dispatch(
             f'Status: {page.get("status", 200)}\n\n'
             f'{str(page.get("content", ""))[:18000]}'
         )
+    if name == 'run_terminal':
+        if terminal_runner is None:
+            raise ValueError('Terminal permission is disabled; enable Terminal / PowerShell / Compiler permission in Settings first')
+        res = terminal_runner(str(args.get('command') or ''), str(args.get('shell') or 'auto'))
+        return json.dumps(res, ensure_ascii=False, indent=2)[:20000]
+    if name == 'run_compiler':
+        if compiler_runner is None:
+            raise ValueError('Compiler permission is disabled; enable Terminal / PowerShell / Compiler permission in Settings first')
+        res = compiler_runner(
+            str(args.get('language') or ''),
+            str(args.get('code') or ''),
+            str(args.get('file_path') or ''),
+        )
+        return json.dumps(res, ensure_ascii=False, indent=2)[:20000]
     raise ValueError('Unknown tool')
 
 
@@ -323,6 +353,8 @@ def chat(
     on_rag_changed=None,
     media_generator=None,
     browser_fetcher=None,
+    terminal_runner=None,
+    compiler_runner=None,
 ):
     if request is None:
         request = lambda endpoint, payload, **kwargs: local_request(port, endpoint, payload, **kwargs)
@@ -349,6 +381,8 @@ def chat(
         active_tools.extend(MEDIA_TOOLS)
     if browser_fetcher is not None:
         active_tools.extend(BROWSER_TOOLS)
+    if terminal_runner is not None or compiler_runner is not None:
+        active_tools.extend(TERMINAL_TOOLS)
 
     use_tools = bool(active_tools) and private_context is None and not images and (capabilities is None or 'tools' in capabilities)
     system_prompt = (
@@ -427,8 +461,10 @@ def chat(
                     on_rag_changed=on_rag_changed,
                     media_generator=media_generator,
                     browser_fetcher=browser_fetcher,
+                    terminal_runner=terminal_runner,
+                    compiler_runner=compiler_runner,
                 )
-            except (OSError, ValueError, TypeError, KeyError, RuntimeError) as error:
+            except (OSError, ValueError, TypeError, KeyError, RuntimeError, PermissionError) as error:
                 result = f'Error: {error}'
             messages.append({'role': 'tool', 'tool_name': name, 'content': result})
     raise RuntimeError('The model reached the workspace tool limit')

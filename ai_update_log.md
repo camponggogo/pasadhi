@@ -4,6 +4,27 @@
 
 ---
 
+## 2026-12-07 11:51 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เพิ่ม **สิทธิ์รัน Terminal / PowerShell / Command & Compiler ทุกภาษา (22 ภาษา)**, **หน้าต่าง Side Window** (แสดงรูปภาพ, เว็บ, วิดีโอ/เสียง, PDF, TXT, MD, Word, Excel, PowerPoint, โค้ด, **CAD & 3D Models แบบหมุน/ซูม 3 มิติ** และ Terminal/Compiler), **Default Skills ครบ 19 ชุด (4 มาตรฐานบังคับ CVE / PDPA / การเข้ารหัสสูงสุด / กฎหมาย + 15 Default Skills จากเครื่องนี้) พร้อมล็อกสิทธิ์ Admin**, **Encrypted Activity Audit Log ระดับสูงสุด** และ **ดับเบิ้ลคลิกหัวโปรแกรมขยายหน้าต่างเต็มจอทันที**
+- **วิธีแก้ไข:**
+  - `app/work_terminal.py`: สร้างโมดูลควบคุมสิทธิ์ Terminal/PowerShell/CMD/Bash และ Polyglot Compiler 22 ภาษา (`python`, `javascript`, `typescript`, `c`, `cpp`, `rust`, `go`, `java`, `csharp`, `php`, `ruby`, `perl`, `lua`, `zig`, `dart`, `swift`, `kotlin`, `r`, `julia`, `powershell`, `bash`, `batch`) พร้อมตัวป้องกันคำสั่งทำลายระบบหลัก (destructive guardrail), workspace cwd containment, timeout สูงสุด 120 วินาที และการข้าม `WindowsApps\python3.exe` stub บน Windows
+  - `app/work_audit.py`: สร้างระบบ **Encrypted Activity Audit Log** (`activity-audit.enc.jsonl`) เข้ารหัสก่อนเขียนลงดิสก์ด้วย machine key (`0600`) + ML-KEM-768 fingerprint binding + HKDF-SHA-256 + AES-256-GCM/CTR-HMAC + SHA-256 Hash Chain ตรวจจับการแก้ไขย้อนหลัง และ `AdminGovernor` ใช้รหัสผ่าน Admin แบบ `PBKDF2-HMAC-SHA256` 200,000 รอบ + constant-time verify
+  - `app/work_skills.py`: เพิ่ม Default Skills ครบ 19 ชุด (4 มาตรฐานบังคับ `cve-security-standard`, `pdpa-privacy-standard`, `max-encryption-standard`, `legal-compliance-standard` + 15 Default Skills จากเครื่องนี้) พร้อมล็อกสิทธิ์ไม่ให้ลบหรือปิดได้หากไม่ได้ยืนยันสิทธิ์ Admin
+  - `app/work_agent.py`: เพิ่ม `TERMINAL_TOOLS` (`run_terminal`, `run_compiler`) ให้ AI ใช้งานเมื่อเปิดสิทธิ์ในตั้งค่า
+  - `app/work_gui.py`: เพิ่ม API `/api/terminal-status`, `/api/terminal-permissions`, `/api/terminal-run`, `/api/compiler-run`, `/api/admin-status`, `/api/admin-auth`, `/api/default-skill-toggle`, `/api/audit-logs`, `/api/preview-file` (รองรับ Word `.docx`, Excel `.xlsx`/`.csv`, PowerPoint `.pptx`, PDF+OCR, CAD/3D `.stl/.obj/.ply/.dxf/.step/.gltf`), เสิร์ฟ MIME type จริงบน `/api/file/...` และบันทึก Encrypted Audit Log ทุกกิจกรรมสำคัญ
+  - `app/work_ui/index.html`, `app/work_ui/work.css`, `app/work_ui/work.js`: เพิ่มปุ่ม `◨ Side Window` และ split-pane `<aside id="side-window">` พร้อมตัวแสดงผลครบทุกไฟล์ + Interactive HTML5 Canvas 3D/CAD Orbit Viewer + แท็บ Terminal/Compiler, เพิ่มแผงตั้งค่า Terminal/Admin/Default Skills/Encrypted Audit Logs และเพิ่ม `dblclick` บน `#app-titlebar` เพื่อขยายหน้าต่างเต็มจอ/ย่อกลับทันที
+  - `app/test_work.py`: เพิ่ม 3 test ใหม่ (`test_terminal_compiler_permissions_and_guardrails`, `test_side_window_preview_docs_office_cad_3d_web`, `test_default_skills_admin_lock_and_encrypted_audit_chain`)
+  - จับภาพหน้าจอจริง `web/assets/pasadhi-work-v1.1.4-windows.png` (`1024 × 780`) ใหม่ และอัปเดต `README.md`, `web/index.html`, `web/th/index.html`
+- **วันเวลา:** 2026-12-07 11:51 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - **CVE / CISA KEV Audit:** สแกนด้วย `scan_kev.py` เทียบ `D:\Projects\#CVE\known_exploited_vulnerabilities 09-02-2026.csv` (1,810 records) → **0 matches**; ตรวจ PBKDF2 200k, Encrypted Audit Log ไร้ plaintext บนดิสก์, Hash Chain Tamper Detection, Terminal destructive guardrails และ Admin override lock ผ่านครบ
+  - **Tests:** `pytest` ผ่าน **58/58**, `node --check app/work_ui/work.js` **OK**, `README.md` **0 Thai chars**
+  - Commit บน `main`, push ขึ้น `origin/main` และอัปเดต tag `v1.1.4` กระตุ้น GitHub Actions All-OS Release Build
+- **ค้าง/ต่อไป:**
+  - รอ GitHub Actions Release Build ของ tag `v1.1.4` คอมไพล์ไบนารีทุกแพลตฟอร์มอัปโหลดขึ้นหน้า Release (~7 นาที)
+
+---
+
 ## 2026-12-07 11:36 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เพิ่ม **Drag & Drop Multi-Files บนช่องแชต** (อ่านเอกสาร, โค้ด, Office `.docx/.xlsx/.pptx`, PDF/OCR, รูปภาพ, เสียง และวิดีโอ ได้พร้อมกันสูงสุด 12 ไฟล์) และ **อ่านเนื้อหาจาก URL/Link ที่วางในแชต** เพื่อรวมบริบทดำเนินการตาม Prompt ต่อเนื่องเป็นชุดเดียวกัน
 - **วิธีแก้ไข:**

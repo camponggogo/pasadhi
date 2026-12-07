@@ -708,6 +708,10 @@ function view(name) {
     void discoverGroups({silent: true, autoJoin: true});
   }
   if (name === 'updates') void checkUpdates();
+  if (name === 'settings') {
+    void loadTerminalStatus();
+    void loadAuditLogs();
+  }
 }
 for (const button of document.querySelectorAll('[data-view]')) button.onclick = () => view(button.dataset.view);
 $('media-link').onclick = () => view('media');
@@ -762,9 +766,10 @@ const CHAT_URL_RE = /https?:\/\/[^\s<>"'`)\]]+/gi;
 
 function fileIconFor(name) {
   const ext = (String(name || '').split('.').pop() || '').toLowerCase();
-  if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'tif', 'tiff'].includes(ext)) return '🖼';
+  if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'tif', 'tiff', 'svg'].includes(ext)) return '🖼';
   if (['wav', 'mp3', 'm4a', 'flac', 'ogg', 'aac', 'opus'].includes(ext)) return '🎵';
   if (['mp4', 'mov', 'mkv', 'webm', 'avi', 'm4v'].includes(ext)) return '🎬';
+  if (['stl', 'obj', 'ply', 'dxf', 'gltf', 'glb', 'step', 'stp', 'iges', 'igs', 'fbx'].includes(ext)) return '🧊';
   if (ext === 'pdf') return '📑';
   return '📄';
 }
@@ -792,8 +797,10 @@ function renderAttachmentsTray() {
       icon.setAttribute('aria-hidden', 'true');
       icon.textContent = fileIconFor(item.name);
       const label = document.createElement('span');
+      label.className = 'attachment-chip-preview';
       label.textContent = item.name;
-      label.title = item.name;
+      label.title = 'คลิกเพื่อเปิดดูใน Side Window: ' + item.name;
+      label.onclick = () => { void previewInSideWindow({attachment: item.file, name: item.name}); };
       chip.append(icon, label);
       if (item.size) {
         const sz = document.createElement('small');
@@ -898,7 +905,9 @@ function renderChatUrlBar() {
     } catch {
       pill.textContent = u;
     }
-    pill.title = u;
+    pill.title = 'คลิกเพื่อเปิดดูเว็บนี้ใน Side Window: ' + u;
+    pill.style.cursor = 'pointer';
+    pill.onclick = () => { void previewInSideWindow({url: u}); };
     pills.appendChild(pill);
   }
 }
@@ -1802,6 +1811,14 @@ fullscreenButton.onclick = handle(async () => {
   }
 });
 document.addEventListener('fullscreenchange', () => setFullscreen(Boolean(document.fullscreenElement)));
+// Double-click titlebar to instantly toggle fullscreen / restore window
+if ($('app-titlebar')) {
+  $('app-titlebar').addEventListener('dblclick', event => {
+    if (event.target instanceof Element && event.target.closest('button, select, input, label, a')) return;
+    event.preventDefault();
+    if (!fullscreenButton.disabled) fullscreenButton.click();
+  });
+}
 document.addEventListener('keydown', event => {
   if (!desktopWindow || event.repeat) return;
   if (event.key === 'F11' || (event.key === 'Escape' &&
@@ -2080,8 +2097,13 @@ if (token) {
       $('workspace-granted').checked = data.workspace_permissions.granted !== false;
     }
     if (data.browser_permissions) applyBrowserPermissions(data.browser_permissions);
+    if (data.terminal_permissions) applyTerminalPermissions(data.terminal_permissions);
+    if (data.admin) applyAdminStatus(data.admin);
     if (data.ui_preferences) applyUiPreferences(data.ui_preferences, {announce: false});
-    if (Array.isArray(data.skills)) renderSkills(data.skills);
+    if (Array.isArray(data.skills)) {
+      renderSkills(data.skills);
+      renderDefaultSkillsAdmin(data.skills);
+    }
     for (const preset of Object.keys(presets)) {
       $('media-preset').add(new Option(preset, preset));
     }
@@ -3476,3 +3498,538 @@ document.addEventListener('keydown', event => {
     speakText(BLIND_SHORTCUTS_GUIDE);
   }
 });
+
+// === Side Window Viewer (Image, Web, Video/Audio, PDF, Word, Excel, PPT, TXT/MD/Code, CAD/3D) & Terminal/Compiler ===
+let sideOpen = false;
+let sideTab = 'viewer';
+let cachedAdminStatus = {configured: false, unlocked: false, remaining_sec: 0};
+
+function setSideWindow(open, tab = null) {
+  sideOpen = Boolean(open);
+  if ($('side-window')) $('side-window').hidden = !sideOpen;
+  if ($('side-window-toggle')) $('side-window-toggle').setAttribute('aria-expanded', String(sideOpen));
+  if (tab) switchSideTab(tab);
+}
+
+function switchSideTab(tab) {
+  sideTab = tab === 'terminal' ? 'terminal' : 'viewer';
+  for (const btn of document.querySelectorAll('[data-side-tab]')) {
+    btn.classList.toggle('active', btn.dataset.sideTab === sideTab);
+  }
+  if ($('side-tab-viewer')) $('side-tab-viewer').hidden = sideTab !== 'viewer';
+  if ($('side-tab-terminal')) $('side-tab-terminal').hidden = sideTab !== 'terminal';
+  if (sideTab === 'terminal') void loadTerminalStatus();
+}
+
+if ($('side-window-toggle')) $('side-window-toggle').onclick = () => setSideWindow(!sideOpen);
+if ($('side-window-close')) $('side-window-close').onclick = () => setSideWindow(false);
+for (const btn of document.querySelectorAll('[data-side-tab]')) {
+  btn.onclick = () => switchSideTab(btn.dataset.sideTab);
+}
+
+function renderCad3dCanvas(container, data) {
+  const wrap = document.createElement('div');
+  wrap.className = 'cad-canvas-wrap';
+  const canvas = document.createElement('canvas');
+  canvas.className = 'cad-canvas';
+  canvas.width = 520;
+  canvas.height = 320;
+  const bar = document.createElement('div');
+  bar.className = 'actions';
+  const stats = document.createElement('small');
+  stats.className = 'hardware-detail';
+  const statPairs = Object.entries(data.stats || {}).map(([k, v]) => `${k}: ${v}`).join(' · ');
+  stats.textContent = `${data.format} · ${statPairs}` + (data.bounds ? ` · Bounds [${data.bounds.min.join(', ')}] → [${data.bounds.max.join(', ')}]` : '');
+
+  const segs = Array.isArray(data.segments) ? data.segments : [];
+  if (segs.length) {
+    let yaw = 0.6, pitch = 0.45, zoom = 1.0, dragging = false, lastX = 0, lastY = 0;
+    const bMin = data.bounds?.min || [-1, -1, -1];
+    const bMax = data.bounds?.max || [1, 1, 1];
+    const cx = (bMin[0] + bMax[0]) / 2, cy = (bMin[1] + bMax[1]) / 2, cz = (bMin[2] + bMax[2]) / 2;
+    const span = Math.max(bMax[0] - bMin[0], bMax[1] - bMin[1], bMax[2] - bMin[2], 0.001);
+
+    const draw = () => {
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.fillStyle = '#0f1322';
+      ctx.fillRect(0, 0, W, H);
+      // subtle axes grid
+      const scale = (Math.min(W, H) * 0.72 / span) * zoom;
+      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+      const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+      const project = (x, y, z) => {
+        const dx = x - cx, dy = y - cy, dz = z - cz;
+        const x1 = dx * cosY - dz * sinY;
+        const z1 = dx * sinY + dz * cosY;
+        const y2 = dy * cosP - z1 * sinP;
+        const z2 = dy * sinP + z1 * cosP;
+        const persp = 1 / (1 + Math.max(-0.6, z2 / (span * 3.5)));
+        return [W / 2 + x1 * scale * persp, H / 2 - y2 * scale * persp];
+      };
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      for (const s of segs) {
+        const [x1, y1] = project(s[0], s[1], s[2]);
+        const [x2, y2] = project(s[3], s[4], s[5]);
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+      }
+      ctx.stroke();
+    };
+    canvas.onpointerdown = e => { dragging = true; lastX = e.clientX; lastY = e.clientY; canvas.setPointerCapture(e.pointerId); };
+    canvas.onpointermove = e => {
+      if (!dragging) return;
+      yaw += (e.clientX - lastX) * 0.01;
+      pitch = Math.max(-1.45, Math.min(1.45, pitch + (e.clientY - lastY) * 0.01));
+      lastX = e.clientX; lastY = e.clientY;
+      draw();
+    };
+    canvas.onpointerup = () => { dragging = false; };
+    canvas.onwheel = e => {
+      e.preventDefault();
+      zoom = Math.max(0.25, Math.min(6, zoom * (e.deltaY < 0 ? 1.12 : 0.9)));
+      draw();
+    };
+    const zoomIn = document.createElement('button');
+    zoomIn.type = 'button'; zoomIn.className = 'subtle storage-mini-btn'; zoomIn.textContent = 'ซูมเข้า +';
+    zoomIn.onclick = () => { zoom = Math.min(6, zoom * 1.2); draw(); };
+    const zoomOut = document.createElement('button');
+    zoomOut.type = 'button'; zoomOut.className = 'subtle storage-mini-btn'; zoomOut.textContent = 'ซูมออก −';
+    zoomOut.onclick = () => { zoom = Math.max(0.25, zoom * 0.8); draw(); };
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button'; resetBtn.className = 'quiet storage-mini-btn'; resetBtn.textContent = 'รีเซ็ตมุมกล้อง';
+    resetBtn.onclick = () => { yaw = 0.6; pitch = 0.45; zoom = 1.0; draw(); };
+    bar.append(zoomIn, zoomOut, resetBtn);
+    wrap.append(canvas, bar, stats);
+    draw();
+  } else {
+    wrap.append(stats);
+  }
+  if (data.summary) {
+    const pre = document.createElement('pre');
+    pre.className = 'side-code-pre';
+    pre.textContent = data.summary;
+    wrap.appendChild(pre);
+  }
+  container.appendChild(wrap);
+}
+
+async function previewInSideWindow(payload) {
+  setSideWindow(true, 'viewer');
+  const body = $('side-viewer-body');
+  const hdr = $('side-viewer-header');
+  if (!body) return;
+  body.replaceChildren();
+  const loading = document.createElement('p');
+  loading.className = 'device-note';
+  loading.textContent = 'กำลังโหลดตัวแสดงผล…';
+  body.appendChild(loading);
+  try {
+    const data = await api('preview-file', payload);
+    body.replaceChildren();
+    if (hdr) {
+      hdr.hidden = false;
+      $('side-viewer-title').textContent = data.title || data.name || data.url || 'Preview';
+      $('side-viewer-meta').textContent = [data.kind?.toUpperCase(), data.format, data.duration, data.size_bytes ? formatBytesShort(data.size_bytes) : ''].filter(Boolean).join(' · ');
+    }
+
+    if (data.kind === 'image' || data.kind === 'video' || data.kind === 'audio' || data.kind === 'pdf') {
+      const raw = await api('file/' + encodeURIComponent(data.file));
+      const blobUrl = URL.createObjectURL(new Blob([raw], {type: data.mime || (data.kind === 'pdf' ? 'application/pdf' : 'application/octet-stream')}));
+      objectUrls.add(blobUrl);
+
+      if (data.kind === 'image') {
+        const img = document.createElement('img');
+        img.src = blobUrl;
+        img.alt = data.name || 'Image preview';
+        body.appendChild(img);
+      } else if (data.kind === 'video') {
+        const vid = document.createElement('video');
+        vid.src = blobUrl;
+        vid.controls = true;
+        body.appendChild(vid);
+      } else if (data.kind === 'audio') {
+        const aud = document.createElement('audio');
+        aud.src = blobUrl;
+        aud.controls = true;
+        body.appendChild(aud);
+      } else if (data.kind === 'pdf') {
+        const frame = document.createElement('iframe');
+        frame.className = 'side-pdf-frame';
+        frame.src = blobUrl;
+        frame.title = data.name || 'PDF preview';
+        body.appendChild(frame);
+        if (data.markdown) {
+          const det = document.createElement('details');
+          det.className = 'vps-catalog';
+          const sum = document.createElement('summary');
+          sum.textContent = `ดูข้อความที่อ่านจาก PDF / OCR (${data.pages || 1} หน้า)`;
+          const pre = document.createElement('pre');
+          pre.className = 'side-code-pre';
+          pre.textContent = data.markdown;
+          det.append(sum, pre);
+          body.appendChild(det);
+        }
+      }
+      return;
+    }
+
+    if (data.kind === 'web') {
+      const card = document.createElement('div');
+      card.className = 'side-doc-card';
+      const u = document.createElement('small');
+      u.className = 'hardware-detail';
+      u.textContent = `${data.url} (HTTP ${data.status})`;
+      const pre = document.createElement('pre');
+      pre.className = 'browser-content';
+      pre.textContent = data.content || '(ไม่พบข้อความบนหน้าเว็บ)';
+      card.append(u, pre);
+      body.appendChild(card);
+      if (Array.isArray(data.links) && data.links.length) {
+        const linksBox = document.createElement('div');
+        linksBox.className = 'browser-links';
+        for (const link of data.links.slice(0, 15)) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'subtle storage-mini-btn';
+          b.textContent = (link.text || link.href || '').slice(0, 42);
+          b.title = link.href || '';
+          b.onclick = () => { void previewInSideWindow({url: link.href}); };
+          linksBox.appendChild(b);
+        }
+        body.appendChild(linksBox);
+      }
+      return;
+    }
+
+    if (data.kind === 'word') {
+      const card = document.createElement('div');
+      card.className = 'side-doc-card';
+      for (const p of (data.paragraphs || [])) {
+        const para = document.createElement('p');
+        para.textContent = p;
+        para.style.margin = '0 0 8px';
+        card.appendChild(para);
+      }
+      if (!card.childElementCount) card.textContent = data.text || '(เอกสารว่าง)';
+      body.appendChild(card);
+      return;
+    }
+
+    if (data.kind === 'spreadsheet') {
+      for (const sheet of (data.sheets || [])) {
+        const h = document.createElement('strong');
+        h.textContent = sheet.name || 'Sheet';
+        const wrap = document.createElement('div');
+        wrap.className = 'side-table-wrap';
+        const tbl = document.createElement('table');
+        tbl.className = 'side-table';
+        for (const row of (sheet.rows || [])) {
+          const tr = document.createElement('tr');
+          for (const cell of row) {
+            const td = document.createElement('td');
+            td.textContent = String(cell ?? '');
+            tr.appendChild(td);
+          }
+          tbl.appendChild(tr);
+        }
+        wrap.appendChild(tbl);
+        body.append(h, wrap);
+      }
+      return;
+    }
+
+    if (data.kind === 'slides') {
+      for (const slide of (data.slides || [])) {
+        const card = document.createElement('div');
+        card.className = 'side-slide-card';
+        const h = document.createElement('h4');
+        h.textContent = `Slide ${slide.index}`;
+        card.appendChild(h);
+        for (const line of (slide.lines || [])) {
+          const p = document.createElement('p');
+          p.style.margin = '0 0 4px';
+          p.textContent = line;
+          card.appendChild(p);
+        }
+        body.appendChild(card);
+      }
+      return;
+    }
+
+    if (data.kind === 'cad3d') {
+      renderCad3dCanvas(body, data);
+      return;
+    }
+
+    const pre = document.createElement('pre');
+    pre.className = 'side-code-pre';
+    pre.textContent = data.text || '';
+    body.appendChild(pre);
+  } catch (error) {
+    body.replaceChildren();
+    const err = document.createElement('p');
+    err.className = 'device-note';
+    err.textContent = 'เปิดแสดงผลไม่สำเร็จ: ' + error.message;
+    body.appendChild(err);
+  }
+}
+
+if ($('side-open-file')) {
+  $('side-open-file').onchange = handle(async event => {
+    const f = event.target.files?.[0];
+    if (!f) return;
+    const uploaded = await upload(f);
+    await previewInSideWindow({attachment: uploaded, name: f.name});
+    event.target.value = '';
+  });
+}
+if ($('side-open-go')) {
+  $('side-open-go').onclick = handle(async () => {
+    const val = ($('side-open-url')?.value || '').trim();
+    if (!val) return;
+    if (/^https?:\/\//i.test(val)) {
+      await previewInSideWindow({url: val});
+    } else {
+      const ws = $('workspace')?.value?.trim() || '';
+      await previewInSideWindow({workspace: ws, path: val});
+    }
+  });
+}
+
+// === Terminal / PowerShell / Polyglot Compiler Permissions & Runner ===
+function applyTerminalPermissions(perms) {
+  if (!perms) return;
+  if ($('term-perm-enabled')) $('term-perm-enabled').checked = perms.enabled === true;
+  if ($('term-perm-compilers')) $('term-perm-compilers').checked = perms.allow_compilers !== false;
+  if ($('term-default-shell') && perms.default_shell) $('term-default-shell').value = perms.default_shell;
+  if ($('side-term-shell') && perms.default_shell) $('side-term-shell').value = perms.default_shell;
+}
+
+async function loadTerminalStatus() {
+  if (!token) return;
+  try {
+    const data = await api('terminal-status');
+    applyTerminalPermissions(data.permissions);
+    const badges = $('term-toolchains-badges');
+    if (badges && Array.isArray(data.toolchains)) {
+      badges.replaceChildren();
+      for (const tc of data.toolchains) {
+        const sp = document.createElement('span');
+        sp.className = 'skill-badge' + (tc.available ? ' ai' : '');
+        sp.textContent = (tc.available ? '✓ ' : '· ') + tc.label;
+        sp.title = tc.binary || 'ยังไม่พบใน PATH';
+        badges.appendChild(sp);
+      }
+    }
+    const sel = $('side-comp-lang');
+    if (sel && Array.isArray(data.toolchains)) {
+      const prev = sel.value;
+      sel.replaceChildren();
+      for (const tc of data.toolchains) {
+        sel.add(new Option((tc.available ? '✓ ' : '✗ ') + tc.label, tc.id));
+      }
+      if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+    }
+  } catch { /* ignore */ }
+}
+
+async function saveTerminalPermissions() {
+  const saved = await api('terminal-permissions', {
+    enabled: Boolean($('term-perm-enabled')?.checked),
+    allow_compilers: Boolean($('term-perm-compilers')?.checked),
+    default_shell: $('term-default-shell')?.value || 'auto',
+  });
+  applyTerminalPermissions(saved.permissions);
+  if ($('term-perm-status')) {
+    $('term-perm-status').textContent = saved.permissions.enabled
+      ? 'เปิดสิทธิ์รัน Terminal / PowerShell / Compiler แล้ว (บันทึก Audit Log เข้ารหัสทุกคำสั่ง)'
+      : 'ปิดสิทธิ์รัน Terminal และ Compiler แล้ว';
+  }
+  status($('term-perm-status')?.textContent || 'บันทึกสิทธิ์ Terminal แล้ว');
+}
+if ($('term-perm-enabled')) $('term-perm-enabled').onchange = handle(saveTerminalPermissions);
+if ($('term-perm-compilers')) $('term-perm-compilers').onchange = handle(saveTerminalPermissions);
+if ($('term-default-shell')) $('term-default-shell').onchange = handle(saveTerminalPermissions);
+if ($('open-side-terminal')) $('open-side-terminal').onclick = () => setSideWindow(true, 'terminal');
+
+if ($('side-term-run')) {
+  $('side-term-run').onclick = handle(async () => {
+    const command = ($('side-term-cmd')?.value || '').trim();
+    if (!command) return;
+    $('side-term-out').textContent = 'กำลังรันคำสั่ง…';
+    const res = await api('terminal-run', {
+      command,
+      shell: $('side-term-shell')?.value || 'auto',
+      workspace: $('workspace')?.value?.trim() || '',
+    });
+    $('side-term-out').textContent = `[${res.shell} · exit ${res.exit_code} · ${res.duration_ms} ms]\n${res.stdout || ''}${res.stderr ? '\n--- STDERR ---\n' + res.stderr : ''}`;
+    status(`รันคำสั่งเสร็จแล้ว (exit ${res.exit_code})`);
+  });
+}
+if ($('side-comp-run')) {
+  $('side-comp-run').onclick = handle(async () => {
+    const language = $('side-comp-lang')?.value || 'python';
+    const code = $('side-comp-code')?.value || '';
+    const file_path = ($('side-comp-file')?.value || '').trim();
+    $('side-comp-out').textContent = `กำลังคอมไพล์และรัน (${language})…`;
+    const res = await api('compiler-run', {
+      language,
+      code,
+      file_path,
+      workspace: $('workspace')?.value?.trim() || '',
+    });
+    $('side-comp-out').textContent = `[${res.language} · ${res.stage || 'run'} · exit ${res.exit_code} · ${res.duration_ms} ms]\n${res.stdout || ''}${res.stderr ? '\n--- STDERR ---\n' + res.stderr : ''}`;
+    status(`คอมไพล์/รัน ${res.language} เสร็จแล้ว (exit ${res.exit_code})`);
+  });
+}
+
+// === Admin Governance & Default Skills Override + Encrypted Activity Audit Log ===
+function applyAdminStatus(adm) {
+  if (!adm) return;
+  cachedAdminStatus = adm;
+  const badge = $('admin-badge');
+  if (badge) {
+    badge.className = 'dash-pill' + (adm.unlocked ? '' : ' paused');
+    badge.textContent = adm.unlocked
+      ? `Admin: ปลดล็อกแล้ว (${Math.ceil((adm.remaining_sec || 0) / 60)} นาที)`
+      : (adm.configured ? 'Admin: ล็อกอยู่' : 'Admin: ยังไม่ได้ตั้งรหัสผ่าน');
+  }
+  if ($('admin-lock-btn')) $('admin-lock-btn').hidden = !adm.unlocked;
+  renderDefaultSkillsAdmin(cachedSkills);
+}
+
+function renderDefaultSkillsAdmin(items = []) {
+  const box = $('default-skills-admin-list');
+  if (!box) return;
+  box.replaceChildren();
+  const defaults = (items || []).filter(s => s.is_default);
+  for (const sk of defaults) {
+    const row = document.createElement('div');
+    row.className = 'default-skill-row';
+    const info = document.createElement('div');
+    info.className = 'skill-info';
+    const head = document.createElement('div');
+    head.className = 'skill-head';
+    const title = document.createElement('strong');
+    title.textContent = sk.name;
+    const badge = document.createElement('span');
+    badge.className = 'skill-badge' + (sk.mandatory ? ' ai' : '');
+    badge.textContent = sk.mandatory ? 'บังคับ (CVE/PDPA/Encryption/Law)' : 'Default (Host)';
+    head.append(title, badge);
+    const desc = document.createElement('small');
+    desc.className = 'hardware-detail';
+    desc.textContent = sk.description || sk.slug;
+    info.append(head, desc);
+
+    const toggleWrap = document.createElement('label');
+    toggleWrap.className = 'check';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = sk.enabled !== false;
+    cb.disabled = !cachedAdminStatus.unlocked && cb.checked;
+    cb.title = cachedAdminStatus.unlocked ? 'Admin สามารถเปิด/ปิด Default Skill นี้ได้' : 'ปลดล็อกสิทธิ์ Admin ด้านบนเพื่อปิด Default Skill';
+    cb.onchange = handle(async () => {
+      try {
+        const res = await api('default-skill-toggle', {slug: sk.slug, enabled: cb.checked});
+        if (res.admin) applyAdminStatus(res.admin);
+        if (Array.isArray(res.skills)) {
+          renderSkills(res.skills);
+          renderDefaultSkillsAdmin(res.skills);
+        }
+        status(`${cb.checked ? 'เปิด' : 'ปิด'} Default Skill "${sk.name}" แล้ว`);
+        void loadAuditLogs();
+      } catch (error) {
+        cb.checked = !cb.checked;
+        throw error;
+      }
+    });
+    const lbl = document.createElement('span');
+    lbl.textContent = cb.checked ? 'เปิด' : 'ปิด';
+    toggleWrap.append(cb, lbl);
+    row.append(info, toggleWrap);
+    box.appendChild(row);
+  }
+}
+
+if ($('admin-unlock-btn')) {
+  $('admin-unlock-btn').onclick = handle(async () => {
+    const pass = $('admin-passphrase')?.value || '';
+    const adm = await api('admin-auth', {action: 'unlock', passphrase: pass});
+    $('admin-passphrase').value = '';
+    applyAdminStatus(adm);
+    $('admin-auth-status').textContent = 'ปลดล็อกสิทธิ์ Admin สำเร็จ (15 นาที) — สามารถเปิด/ปิด Default Skill ด้านล่างได้แล้ว';
+    void loadAuditLogs();
+  });
+}
+if ($('admin-set-btn')) {
+  $('admin-set-btn').onclick = handle(async () => {
+    const pass = $('admin-passphrase')?.value || '';
+    const current = cachedAdminStatus.configured ? (window.prompt('กรอกรหัสผ่าน Admin เดิมเพื่อยืนยันการเปลี่ยนรหัส:') || '') : '';
+    const adm = await api('admin-auth', {action: 'set', passphrase: pass, current_passphrase: current});
+    $('admin-passphrase').value = '';
+    applyAdminStatus(adm);
+    $('admin-auth-status').textContent = 'ตั้งรหัสผ่าน Admin (PBKDF2-HMAC-SHA256) และปลดล็อกสิทธิ์แล้ว';
+    void loadAuditLogs();
+  });
+}
+if ($('admin-lock-btn')) {
+  $('admin-lock-btn').onclick = handle(async () => {
+    const adm = await api('admin-auth', {action: 'lock'});
+    applyAdminStatus(adm);
+    $('admin-auth-status').textContent = 'ล็อกสิทธิ์ Admin แล้ว (Default Skills ทั้งหมดถูกป้องกัน)';
+    void loadAuditLogs();
+  });
+}
+
+async function loadAuditLogs() {
+  if (!token || !$('audit-logs-list')) return;
+  try {
+    const cat = encodeURIComponent($('audit-category-filter')?.value || '');
+    const q = encodeURIComponent(($('audit-search')?.value || '').trim());
+    const data = await api(`audit-logs?limit=120&category=${cat}&q=${q}`);
+    if ($('audit-suite-info')) {
+      $('audit-suite-info').textContent = `การเข้ารหัส: ${data.suite} · รวม ${data.total_entries} รายการ` + (data.pqc_fp ? ` · PQC: ${data.pqc_fp}` : '');
+    }
+    if ($('audit-chain-badge')) {
+      $('audit-chain-badge').className = 'dash-pill' + (data.chain_verified ? '' : ' paused');
+      $('audit-chain-badge').textContent = data.chain_verified ? '✓ Chain Verified' : '⚠ ตรวจพบการแก้ไขไฟล์ Log!';
+    }
+    const box = $('audit-logs-list');
+    box.replaceChildren();
+    if (!data.entries?.length) {
+      const p = document.createElement('p');
+      p.className = 'device-note';
+      p.textContent = 'ยังไม่มีบันทึกกิจกรรมที่ตรงเงื่อนไข';
+      box.appendChild(p);
+      return;
+    }
+    for (const item of data.entries) {
+      const row = document.createElement('div');
+      row.className = 'audit-row';
+      const head = document.createElement('div');
+      head.className = 'audit-row-head';
+      const left = document.createElement('strong');
+      const dt = new Date((item.ts || 0) * 1000).toLocaleString('th-TH');
+      left.textContent = `#${item.seq} · [${item.category}] ${item.action} (${item.status})`;
+      const right = document.createElement('code');
+      right.textContent = `${dt} · actor=${item.actor} · #${item.entry_hash}`;
+      head.append(left, right);
+      row.appendChild(head);
+      if (item.detail) {
+        const det = document.createElement('small');
+        det.className = 'hardware-detail';
+        det.textContent = item.detail;
+        row.appendChild(det);
+      }
+      box.appendChild(row);
+    }
+  } catch (error) {
+    if ($('audit-suite-info')) $('audit-suite-info').textContent = error.message;
+  }
+}
+if ($('audit-refresh')) $('audit-refresh').onclick = handle(loadAuditLogs);
+if ($('audit-category-filter')) $('audit-category-filter').onchange = handle(loadAuditLogs);
+if ($('audit-search')) $('audit-search').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); void loadAuditLogs(); } };

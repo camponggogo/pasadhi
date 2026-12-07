@@ -2,26 +2,30 @@
 import argparse
 import base64
 from collections import deque
+import csv
 from hashlib import sha256
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import io
 import json
+import math
 import os
 from pathlib import Path
 import re
 import secrets
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import time
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 import wave
 import webbrowser
 import xml.etree.ElementTree as ET
 import zipfile
 
-from pasadhi.app import DESKTOP_VERSION, budget, core_runtime, identity, probe, shared_ai, work_agent, work_agents_org, work_browser, work_domains, work_fleet, work_groups, work_media, work_memory, work_ocr, work_pqc_payment, work_presets, work_rag, work_skills, work_storage, work_update, work_vps
+from pasadhi.app import DESKTOP_VERSION, budget, core_runtime, identity, probe, shared_ai, work_agent, work_agents_org, work_audit, work_browser, work_domains, work_fleet, work_groups, work_media, work_memory, work_ocr, work_pqc_payment, work_presets, work_rag, work_skills, work_storage, work_terminal, work_update, work_vps
 
 
 ASSETS = Path(__file__).with_name('work_ui')
@@ -42,16 +46,27 @@ if not ICON_PNG_512.is_file():
 ICON_ICO = ASSETS / 'pasadhi.ico'
 if not ICON_ICO.is_file():
     ICON_ICO = ASSETS.parents[1] / 'brand' / 'pasadhi.ico'
-IMAGE_UPLOADS = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.tif', '.tiff'}
+IMAGE_UPLOADS = {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.tif', '.tiff', '.svg'}
 AUDIO_UPLOADS = {'.wav', '.mp3', '.m4a', '.flac', '.ogg', '.aac', '.opus'}
 VIDEO_UPLOADS = {'.mp4', '.mov', '.mkv', '.webm', '.avi', '.m4v'}
 OFFICE_UPLOADS = {'.docx', '.xlsx', '.pptx'}
+CAD3D_UPLOADS = {'.stl', '.obj', '.ply', '.dxf', '.gltf', '.glb', '.step', '.stp', '.iges', '.igs', '.fbx'}
 TEXT_UPLOADS = {
     '.md', '.txt', '.csv', '.tsv', '.json', '.xml', '.yaml', '.yml', '.toml', '.ini', '.log',
     '.html', '.htm', '.css', '.js', '.ts', '.tsx', '.jsx', '.py', '.rs', '.go', '.cpp', '.cc',
-    '.c', '.h', '.hpp', '.java', '.kt', '.sh', '.ps1', '.sql',
+    '.c', '.h', '.hpp', '.java', '.kt', '.sh', '.ps1', '.sql', '.rb', '.php', '.lua', '.zig',
+    '.dart', '.swift', '.r', '.jl', '.cs',
 }
-UPLOADS = IMAGE_UPLOADS | AUDIO_UPLOADS | VIDEO_UPLOADS | OFFICE_UPLOADS | TEXT_UPLOADS | {'.pdf'}
+UPLOADS = IMAGE_UPLOADS | AUDIO_UPLOADS | VIDEO_UPLOADS | OFFICE_UPLOADS | CAD3D_UPLOADS | TEXT_UPLOADS | {'.pdf'}
+FILE_MIMES = {
+    '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
+    '.gif': 'image/gif', '.bmp': 'image/bmp', '.tif': 'image/tiff', '.tiff': 'image/tiff',
+    '.svg': 'image/svg+xml', '.pdf': 'application/pdf',
+    '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime',
+    '.mkv': 'video/x-matroska', '.avi': 'video/x-msvideo',
+    '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg',
+    '.flac': 'audio/flac', '.aac': 'audio/aac', '.opus': 'audio/opus',
+}
 MAX_BODY = 64 * 1024 * 1024
 MAX_CHAT_ATTACHMENTS = 12
 MAX_CHAT_URLS = 5
@@ -73,6 +88,312 @@ def extract_urls_from_text(text, limit=MAX_CHAT_URLS):
             if len(found) >= limit:
                 break
     return found
+
+
+def extract_office_structured(path: Path) -> dict:
+    """Extract structured paragraphs (Word), sheet rows (Excel), or slide cards (PowerPoint) safely."""
+    suffix = path.suffix.lower()
+    total_read = 0
+    with zipfile.ZipFile(path, 'r') as zf:
+        names = zf.namelist()
+        if suffix == '.docx':
+            paragraphs = []
+            for target in ('word/document.xml', 'word/header1.xml', 'word/footer1.xml'):
+                if target not in names:
+                    continue
+                info = zf.getinfo(target)
+                if info.file_size > MAX_OFFICE_XML_BYTES:
+                    continue
+                raw = zf.read(target)
+                try:
+                    root = ET.fromstring(raw)
+                except ET.ParseError:
+                    continue
+                for elem in root.iter():
+                    if elem.tag.endswith('}p'):
+                        line = ''.join(t for t in elem.itertext() if t).strip()
+                        if line:
+                            paragraphs.append(line)
+                            if len(paragraphs) >= 400:
+                                break
+            return {'kind': 'word', 'paragraphs': paragraphs, 'text': '\n\n'.join(paragraphs)[:MAX_FILE_TEXT_CHARS]}
+
+        if suffix == '.xlsx':
+            shared = []
+            if 'xl/sharedStrings.xml' in names and zf.getinfo('xl/sharedStrings.xml').file_size <= MAX_OFFICE_XML_BYTES:
+                try:
+                    sroot = ET.fromstring(zf.read('xl/sharedStrings.xml'))
+                    for si in sroot.iter():
+                        if si.tag.endswith('}si'):
+                            shared.append(''.join(t for t in si.itertext() if t))
+                except ET.ParseError:
+                    pass
+            sheets = []
+            sheet_names = sorted(n for n in names if re.fullmatch(r'xl/worksheets/sheet\d+\.xml', n))
+            for idx, sname in enumerate(sheet_names[:8], start=1):
+                info = zf.getinfo(sname)
+                if info.file_size > MAX_OFFICE_XML_BYTES or total_read + info.file_size > MAX_OFFICE_XML_BYTES * 2:
+                    continue
+                total_read += info.file_size
+                rows = []
+                try:
+                    root = ET.fromstring(zf.read(sname))
+                except ET.ParseError:
+                    continue
+                for row_el in root.iter():
+                    if not row_el.tag.endswith('}row'):
+                        continue
+                    row_vals = []
+                    for cell in row_el:
+                        if not cell.tag.endswith('}c'):
+                            continue
+                        ctype = cell.attrib.get('t', '')
+                        val = ''
+                        for child in cell:
+                            if child.tag.endswith('}v') and child.text is not None:
+                                if ctype == 's' and child.text.isdigit():
+                                    pos = int(child.text)
+                                    val = shared[pos] if 0 <= pos < len(shared) else child.text
+                                else:
+                                    val = child.text
+                            elif child.tag.endswith('}is'):
+                                val = ''.join(t for t in child.itertext() if t)
+                        row_vals.append(val[:200])
+                        if len(row_vals) >= 30:
+                            break
+                    if any(v != '' for v in row_vals):
+                        rows.append(row_vals)
+                    if len(rows) >= 120:
+                        break
+                sheets.append({'name': f'Sheet {idx}', 'rows': rows})
+            return {'kind': 'spreadsheet', 'sheets': sheets}
+
+        # PowerPoint (.pptx)
+        slides = []
+        slide_files = sorted(
+            (n for n in names if re.fullmatch(r'ppt/slides/slide\d+\.xml', n)),
+            key=lambda s: int(re.search(r'(\d+)', Path(s).stem).group(1)),
+        )
+        for idx, sname in enumerate(slide_files[:60], start=1):
+            info = zf.getinfo(sname)
+            if info.file_size > MAX_OFFICE_XML_BYTES or total_read + info.file_size > MAX_OFFICE_XML_BYTES * 2:
+                continue
+            total_read += info.file_size
+            lines = []
+            try:
+                root = ET.fromstring(zf.read(sname))
+            except ET.ParseError:
+                continue
+            for p_el in root.iter():
+                if p_el.tag.endswith('}p'):
+                    txt = ''.join(t for t in p_el.itertext() if t).strip()
+                    if txt:
+                        lines.append(txt)
+            slides.append({'index': idx, 'lines': lines})
+        return {'kind': 'slides', 'slides': slides}
+
+
+def parse_cad3d_preview(path: Path) -> dict:
+    """Parse STL, OBJ, PLY, DXF, and CAD/3D headers into 3D wireframe segments & stats for the Side Window."""
+    suffix = path.suffix.lower()
+    raw_bytes = path.read_bytes()
+    max_segs = 3200
+    segments = []
+    stats = {'format': suffix.lstrip('.').upper(), 'bytes': len(raw_bytes)}
+    summary = ''
+
+    def _add_seg(a, b):
+        if len(segments) < max_segs:
+            segments.append([round(float(a[0]), 4), round(float(a[1]), 4), round(float(a[2]), 4),
+                             round(float(b[0]), 4), round(float(b[1]), 4), round(float(b[2]), 4)])
+
+    if suffix == '.stl':
+        is_binary = len(raw_bytes) >= 84 and (84 + struct.unpack('<I', raw_bytes[80:84])[0] * 50 == len(raw_bytes))
+        if is_binary:
+            tri_count = struct.unpack('<I', raw_bytes[80:84])[0]
+            stats['triangles'] = tri_count
+            stats['encoding'] = 'binary'
+            step = max(1, tri_count // (max_segs // 3))
+            for i in range(0, tri_count, step):
+                off = 84 + i * 50 + 12
+                v1 = struct.unpack('<fff', raw_bytes[off:off + 12])
+                v2 = struct.unpack('<fff', raw_bytes[off + 12:off + 24])
+                v3 = struct.unpack('<fff', raw_bytes[off + 24:off + 36])
+                _add_seg(v1, v2)
+                _add_seg(v2, v3)
+                _add_seg(v3, v1)
+        else:
+            text = raw_bytes.decode('utf-8', errors='replace')
+            verts = []
+            tri_count = 0
+            for line in text.splitlines():
+                parts = line.strip().split()
+                if len(parts) == 4 and parts[0].lower() == 'vertex':
+                    try:
+                        verts.append((float(parts[1]), float(parts[2]), float(parts[3])))
+                    except ValueError:
+                        continue
+                    if len(verts) == 3:
+                        tri_count += 1
+                        _add_seg(verts[0], verts[1])
+                        _add_seg(verts[1], verts[2])
+                        _add_seg(verts[2], verts[0])
+                        verts.clear()
+            stats['triangles'] = tri_count
+            stats['encoding'] = 'ascii'
+
+    elif suffix == '.obj':
+        text = raw_bytes.decode('utf-8', errors='replace')
+        verts = []
+        faces = 0
+        for line in text.splitlines():
+            line = line.strip()
+            if line.startswith('v '):
+                parts = line.split()
+                if len(parts) >= 4:
+                    try:
+                        verts.append((float(parts[1]), float(parts[2]), float(parts[3])))
+                    except ValueError:
+                        pass
+            elif line.startswith('f '):
+                idxs = []
+                for tok in line.split()[1:]:
+                    idx_s = tok.split('/')[0]
+                    if idx_s.lstrip('-').isdigit():
+                        iv = int(idx_s)
+                        iv = iv - 1 if iv > 0 else len(verts) + iv
+                        if 0 <= iv < len(verts):
+                            idxs.append(iv)
+                if len(idxs) >= 2:
+                    faces += 1
+                    for j in range(len(idxs)):
+                        _add_seg(verts[idxs[j]], verts[idxs[(j + 1) % len(idxs)]])
+        stats['vertices'] = len(verts)
+        stats['faces'] = faces
+
+    elif suffix == '.ply':
+        text = raw_bytes[:512 * 1024].decode('utf-8', errors='replace')
+        lines = text.splitlines()
+        v_count = f_count = 0
+        end_hdr = -1
+        for i, line in enumerate(lines):
+            parts = line.strip().split()
+            if len(parts) == 3 and parts[0] == 'element' and parts[1] == 'vertex':
+                v_count = int(parts[2])
+            elif len(parts) == 3 and parts[0] == 'element' and parts[1] == 'face':
+                f_count = int(parts[2])
+            elif line.strip() == 'end_header':
+                end_hdr = i + 1
+                break
+        stats['vertices'] = v_count
+        stats['faces'] = f_count
+        if end_hdr > 0 and 'ascii' in '\n'.join(lines[:end_hdr]).lower():
+            verts = []
+            for line in lines[end_hdr:end_hdr + min(v_count, 5000)]:
+                parts = line.split()
+                if len(parts) >= 3:
+                    try:
+                        verts.append((float(parts[0]), float(parts[1]), float(parts[2])))
+                    except ValueError:
+                        pass
+            for line in lines[end_hdr + v_count:end_hdr + v_count + min(f_count, 5000)]:
+                parts = line.split()
+                if len(parts) >= 4 and parts[0].isdigit():
+                    n = int(parts[0])
+                    idxs = [int(x) for x in parts[1:1 + n] if x.isdigit() and int(x) < len(verts)]
+                    for j in range(len(idxs)):
+                        _add_seg(verts[idxs[j]], verts[idxs[(j + 1) % len(idxs)]])
+
+    elif suffix == '.dxf':
+        lines = raw_bytes.decode('utf-8', errors='replace').splitlines()
+        entities = 0
+        i = 0
+        n = len(lines)
+        while i + 1 < n:
+            code = lines[i].strip()
+            val = lines[i + 1].strip()
+            if code == '0' and val in ('LINE', 'CIRCLE', 'LWPOLYLINE', '3DFACE'):
+                etype = val
+                entities += 1
+                props = {}
+                poly_pts = []
+                cur_x = None
+                i += 2
+                while i + 1 < n and lines[i].strip() != '0':
+                    c = lines[i].strip()
+                    v = lines[i + 1].strip()
+                    try:
+                        fv = float(v)
+                        if etype == 'LWPOLYLINE' and c == '10':
+                            cur_x = fv
+                        elif etype == 'LWPOLYLINE' and c == '20' and cur_x is not None:
+                            poly_pts.append((cur_x, fv, 0.0))
+                            cur_x = None
+                        else:
+                            props[c] = fv
+                    except ValueError:
+                        pass
+                    i += 2
+                if etype == 'LINE' and '10' in props and '11' in props:
+                    _add_seg((props.get('10', 0), props.get('20', 0), props.get('30', 0)),
+                             (props.get('11', 0), props.get('21', 0), props.get('31', 0)))
+                elif etype == 'CIRCLE' and '40' in props:
+                    cx, cy, cz, r = props.get('10', 0), props.get('20', 0), props.get('30', 0), props['40']
+                    steps = 24
+                    for k in range(steps):
+                        a1 = 2 * math.pi * k / steps
+                        a2 = 2 * math.pi * ((k + 1) % steps) / steps
+                        _add_seg((cx + r * math.cos(a1), cy + r * math.sin(a1), cz),
+                                 (cx + r * math.cos(a2), cy + r * math.sin(a2), cz))
+                elif etype == 'LWPOLYLINE' and len(poly_pts) >= 2:
+                    for k in range(len(poly_pts) - 1):
+                        _add_seg(poly_pts[k], poly_pts[k + 1])
+                elif etype == '3DFACE' and '10' in props and '11' in props and '12' in props:
+                    p1 = (props.get('10', 0), props.get('20', 0), props.get('30', 0))
+                    p2 = (props.get('11', 0), props.get('21', 0), props.get('31', 0))
+                    p3 = (props.get('12', 0), props.get('22', 0), props.get('32', 0))
+                    _add_seg(p1, p2)
+                    _add_seg(p2, p3)
+                    _add_seg(p3, p1)
+                continue
+            i += 2
+        stats['cad_entities'] = entities
+
+    else:
+        # STEP / IGES / GLTF / GLB / FBX metadata inspection
+        if suffix == '.gltf':
+            try:
+                g = json.loads(raw_bytes.decode('utf-8', errors='replace'))
+                stats['meshes'] = len(g.get('meshes', []))
+                stats['nodes'] = len(g.get('nodes', []))
+                stats['materials'] = len(g.get('materials', []))
+                summary = json.dumps({k: g.get(k) for k in ('asset', 'scenes', 'nodes', 'meshes') if k in g}, ensure_ascii=False, indent=2)[:4000]
+            except Exception:
+                summary = 'glTF 3D asset'
+        elif suffix in ('.step', '.stp', '.iges', '.igs'):
+            txt = raw_bytes[:128 * 1024].decode('utf-8', errors='replace')
+            stats['cad_lines'] = txt.count('\n')
+            summary = '\n'.join(txt.splitlines()[:45])[:4000]
+        else:
+            summary = f'Binary 3D/CAD model ({suffix.lstrip(".").upper()}, {len(raw_bytes):,} bytes)'
+
+    bounds = None
+    if segments:
+        xs = [p for s in segments for p in (s[0], s[3])]
+        ys = [p for s in segments for p in (s[1], s[4])]
+        zs = [p for s in segments for p in (s[2], s[5])]
+        bounds = {
+            'min': [round(min(xs), 4), round(min(ys), 4), round(min(zs), 4)],
+            'max': [round(max(xs), 4), round(max(ys), 4), round(max(zs), 4)],
+        }
+    return {
+        'kind': 'cad3d',
+        'format': suffix.lstrip('.').upper(),
+        'stats': stats,
+        'segments': segments,
+        'bounds': bounds,
+        'summary': summary,
+    }
 
 
 def extract_office_text(path: Path) -> str:
@@ -220,6 +541,7 @@ class Workspace:
         self.lan_heartbeat = work_groups.LanHeartbeatRunner(resource_provider=self.worker_resources)
         self.domain_gateway = work_domains.LocalDomainGateway()
         self.agent_org = work_agents_org.AgentOrganization(self.config.parent)
+        self.admin = work_audit.AdminGovernor(self.config.parent)
         self.events = deque()
         self.review = None
         self.thread = None
@@ -355,10 +677,186 @@ class Workspace:
     def skills_view(self, workspace=None):
         return {'skills': work_skills.list_skills(self.config.parent, workspace=workspace)}
 
+    def audit(self, category, action, *, actor='user', status='ok', detail='', meta=None):
+        try:
+            work_audit.record_activity(
+                self.config.parent,
+                category,
+                action,
+                actor=actor,
+                status=status,
+                detail=detail,
+                meta=meta,
+            )
+        except Exception:
+            pass
+
+    def terminal_permissions(self):
+        config, _ = self.read_settings()
+        raw = config.get('terminal_permissions')
+        if not isinstance(raw, dict):
+            return {'enabled': False, 'allow_compilers': True, 'default_shell': 'auto'}
+        shell = str(raw.get('default_shell') or 'auto').strip().lower()
+        if shell not in work_terminal.ALLOWED_SHELLS:
+            shell = 'auto'
+        return {
+            'enabled': raw.get('enabled') is True,
+            'allow_compilers': raw.get('allow_compilers', True) is True,
+            'default_shell': shell,
+        }
+
+    def save_terminal_permissions(self, payload):
+        current = self.terminal_permissions()
+        enabled = payload.get('enabled', current['enabled']) is True
+        allow_compilers = payload.get('allow_compilers', current['allow_compilers']) is True
+        shell = str(payload.get('default_shell', current['default_shell']) or 'auto').strip().lower()
+        if shell not in work_terminal.ALLOWED_SHELLS:
+            raise ValueError(f'ไม่รองรับ Shell: {shell}')
+        with self.config_lock:
+            config, _ = self.read_settings()
+            config['terminal_permissions'] = {
+                'enabled': enabled,
+                'allow_compilers': allow_compilers,
+                'default_shell': shell,
+            }
+            self.write_config(config)
+        self.audit('security', 'update_terminal_permissions', detail=f'enabled={enabled}, compilers={allow_compilers}, shell={shell}')
+        return self.terminal_status()
+
+    def terminal_status(self):
+        return {
+            'permissions': self.terminal_permissions(),
+            'shells': list(work_terminal.ALLOWED_SHELLS),
+            'toolchains': work_terminal.detect_toolchains(),
+        }
+
+    def run_terminal(self, payload):
+        perms = self.terminal_permissions()
+        ws = str(payload.get('workspace') or '').strip() or None
+        cmd = str(payload.get('command') or '')
+        shell = str(payload.get('shell') or perms['default_shell'] or 'auto')
+        timeout = int(payload.get('timeout') or 30)
+        try:
+            res = work_terminal.run_terminal_command(
+                cmd, shell=shell, cwd=payload.get('cwd') or None, workspace=ws, timeout=timeout, permissions=perms
+            )
+            self.audit('terminal', 'run_command', status='ok' if res['ok'] else 'error',
+                       detail=f'[{res["shell"]}] exit={res["exit_code"]} :: {cmd[:240]}')
+            return res
+        except Exception as exc:
+            self.audit('terminal', 'run_command', status='denied', detail=f'{exc} :: {cmd[:240]}')
+            raise
+
+    def run_compiler(self, payload):
+        perms = self.terminal_permissions()
+        ws = str(payload.get('workspace') or '').strip() or None
+        lang = str(payload.get('language') or '')
+        code = str(payload.get('code') or '')
+        fpath = str(payload.get('file_path') or '').strip() or None
+        timeout = int(payload.get('timeout') or 30)
+        try:
+            res = work_terminal.compile_and_run(
+                language=lang, code=code, file_path=fpath, workspace=ws, timeout=timeout, permissions=perms
+            )
+            self.audit('compiler', f'compile_{lang}', status='ok' if res['ok'] else 'error',
+                       detail=f'lang={res["language"]} stage={res.get("stage")} exit={res["exit_code"]}')
+            return res
+        except Exception as exc:
+            self.audit('compiler', f'compile_{lang}', status='denied', detail=str(exc))
+            raise
+
+    def toggle_default_skill(self, payload):
+        slug = str(payload.get('slug') or '')
+        enabled = payload.get('enabled') is True
+        admin_ok = self.admin.is_unlocked()
+        try:
+            res = work_skills.set_default_skill_enabled(self.config.parent, slug, enabled, admin_authorized=admin_ok)
+            self.audit('governance', 'toggle_default_skill', actor='admin' if admin_ok else 'user',
+                       status='ok', detail=f'slug={slug}, enabled={enabled}')
+            return {**res, 'skills': work_skills.list_skills(self.config.parent), 'admin': self.admin.status()}
+        except Exception as exc:
+            self.audit('governance', 'toggle_default_skill', actor='user', status='denied', detail=f'slug={slug}: {exc}')
+            raise
+
+    def preview_file(self, payload):
+        """Return structured preview payload for the Side Window (image, video, audio, pdf, word, excel, ppt, text, cad/3d, web)."""
+        if payload.get('url'):
+            url = str(payload['url']).strip()
+            page = self.browse_url(url)
+            self.audit('side_window', 'preview_url', detail=url[:240])
+            return {
+                'kind': 'web',
+                'url': page.get('url', url),
+                'title': page.get('title', url),
+                'status': page.get('status', 200),
+                'content': str(page.get('content', ''))[:32000],
+                'links': page.get('links', [])[:40],
+            }
+
+        if payload.get('attachment'):
+            fpath = self.lookup(str(payload['attachment']))
+            display_name = Path(str(payload.get('name') or fpath.name)).name
+            server_file = fpath.name
+        elif payload.get('workspace') and payload.get('path'):
+            if not self.workspace_permissions()['granted']:
+                raise ValueError('เปิดสิทธิ์ Workspace ก่อนเปิดดูไฟล์จาก Workspace')
+            ws_root = Path(str(payload['workspace'])).expanduser().resolve(strict=True)
+            fpath = work_agent.workspace_file(ws_root, str(payload['path']))
+            display_name = fpath.name
+            # Stage a safe copy in session storage for binary media/PDF serving
+            staged = self.file(fpath.suffix.lower() or '.txt')
+            shutil.copy2(fpath, staged)
+            server_file = staged.name
+        else:
+            raise ValueError('ระบุไฟล์แนบ พาธใน Workspace หรือ URL ที่ต้องการเปิดใน Side Window')
+
+        suffix = fpath.suffix.lower()
+        size_bytes = fpath.stat().st_size
+        self.audit('side_window', 'preview_file', detail=f'{display_name} ({suffix}, {size_bytes} B)')
+
+        if suffix in IMAGE_UPLOADS:
+            return {'kind': 'image', 'file': server_file, 'name': display_name,
+                    'mime': FILE_MIMES.get(suffix, 'image/png'), 'size_bytes': size_bytes}
+        if suffix in VIDEO_UPLOADS:
+            return {'kind': 'video', 'file': server_file, 'name': display_name,
+                    'mime': FILE_MIMES.get(suffix, 'video/mp4'), 'duration': probe_media_duration(fpath), 'size_bytes': size_bytes}
+        if suffix in AUDIO_UPLOADS:
+            return {'kind': 'audio', 'file': server_file, 'name': display_name,
+                    'mime': FILE_MIMES.get(suffix, 'audio/wav'), 'duration': probe_media_duration(fpath), 'size_bytes': size_bytes}
+        if suffix == '.pdf':
+            md, pages = '', 1
+            try:
+                ocr_res = work_ocr.document_to_markdown(fpath)
+                md = str(ocr_res.get('markdown') or '')[:32000]
+                pages = int(ocr_res.get('pages') or 1)
+            except Exception as exc:
+                md = f'ไม่สามารถแปลงข้อความ OCR ได้: {exc}'
+            return {'kind': 'pdf', 'file': server_file, 'name': display_name, 'pages': pages, 'markdown': md, 'size_bytes': size_bytes}
+        if suffix in OFFICE_UPLOADS:
+            data = extract_office_structured(fpath)
+            return {**data, 'name': display_name, 'size_bytes': size_bytes}
+        if suffix in ('.csv', '.tsv'):
+            delim = '\t' if suffix == '.tsv' else ','
+            text = fpath.read_text(encoding='utf-8', errors='replace')[:200_000]
+            rows = []
+            for row in csv.reader(io.StringIO(text), delimiter=delim):
+                rows.append([cell[:200] for cell in row[:30]])
+                if len(rows) >= 150:
+                    break
+            return {'kind': 'spreadsheet', 'name': display_name, 'sheets': [{'name': display_name, 'rows': rows}], 'size_bytes': size_bytes}
+        if suffix in CAD3D_UPLOADS:
+            cad = parse_cad3d_preview(fpath)
+            return {**cad, 'name': display_name, 'size_bytes': size_bytes}
+        raw_text = fpath.read_text(encoding='utf-8', errors='replace')[:64000]
+        kind = 'markdown' if suffix == '.md' else 'code'
+        return {'kind': kind, 'name': display_name, 'language': suffix.lstrip('.'), 'text': raw_text, 'size_bytes': size_bytes}
+
     def update_skills(self, payload):
         workspace = payload.get('workspace') or None
         if 'delete' in payload and payload['delete'] is not None:
-            work_skills.delete_skill(self.config.parent, str(payload['delete']))
+            slug = str(payload['delete'])
+            work_skills.delete_skill(self.config.parent, slug, admin_authorized=self.admin.is_unlocked())
+            self.audit('skills', 'delete_skill', actor='admin' if self.admin.is_unlocked() else 'user', detail=slug)
             return self.skills_view(workspace)
         saved = work_skills.save_skill(
             self.config.parent,
@@ -372,6 +870,7 @@ class Workspace:
             created_by='user',
             slug=payload.get('slug') or None,
         )
+        self.audit('skills', 'save_skill', detail=f'{saved["slug"]}: {saved["name"]}')
         return {'saved': saved, **self.skills_view(workspace)}
 
     def ocr_to_markdown(self, payload):
@@ -1333,6 +1832,21 @@ class Workspace:
                     sections.append(f'### Attached Document #{idx}: {safe_label} ({size_kb} KiB)\n[Document read error: {exc}]')
                 summaries.append(f'Doc:{safe_label}')
 
+            elif suffix in CAD3D_UPLOADS:
+                status(f'กำลังอ่านไฟล์ CAD / 3D Model ({idx}/{len(raw_items)}): {safe_label}…')
+                try:
+                    cad = parse_cad3d_preview(fpath)
+                    stats_str = json.dumps(cad.get('stats', {}), ensure_ascii=False)
+                    bounds_str = json.dumps(cad.get('bounds'), ensure_ascii=False) if cad.get('bounds') else 'n/a'
+                    extra = f'\nHeader/Summary:\n{cad["summary"][:4000]}' if cad.get('summary') else ''
+                    sections.append(
+                        f'### Attached CAD / 3D Model #{idx}: {safe_label} ({size_kb} KiB)\n'
+                        f'Format: {cad["format"]}, Stats: {stats_str}, Bounds: {bounds_str}{extra}'
+                    )
+                except Exception as exc:
+                    sections.append(f'### Attached CAD / 3D Model #{idx}: {safe_label} ({size_kb} KiB)\n[CAD/3D parse error: {exc}]')
+                summaries.append(f'CAD3D:{safe_label}')
+
             elif suffix in TEXT_UPLOADS:
                 status(f'กำลังอ่านไฟล์ข้อความ/โค้ด ({idx}/{len(raw_items)}): {safe_label}…')
                 raw_text = fpath.read_text(encoding='utf-8', errors='replace')
@@ -1435,6 +1949,14 @@ class Workspace:
                 enriched_prompt, images_arg, _fetched_urls, _summaries = self.prepare_chat_inputs(data, status=status)
                 ws_granted = self.workspace_permissions()['granted']
                 ws_path = Path(data['workspace']).expanduser()
+                term_perms = self.terminal_permissions()
+                self.audit('chat', 'run_chat', detail=f'model={data.get("model")} files={len(_summaries)} prompt={str(data.get("prompt", ""))[:180]}')
+
+                def _term_tool(cmd, sh='auto'):
+                    return self.run_terminal({'command': cmd, 'shell': sh, 'workspace': str(ws_path)})
+
+                def _comp_tool(lang, code='', fpath=''):
+                    return self.run_compiler({'language': lang, 'code': code, 'file_path': fpath, 'workspace': str(ws_path)})
 
                 def chat(**runtime):
                     return work_agent.chat(
@@ -1453,6 +1975,8 @@ class Workspace:
                         on_rag_changed=lambda: self.emit('rag', self.rag_status()),
                         media_generator=self._chat_media_generator(status),
                         browser_fetcher=self.browse_url,
+                        terminal_runner=_term_tool if term_perms['enabled'] else None,
+                        compiler_runner=_comp_tool if (term_perms['enabled'] and term_perms['allow_compilers']) else None,
                         **runtime,
                     )
                 if data.get('runtime') == 'vps':
@@ -1702,10 +2226,22 @@ class WorkRequest(BaseHTTPRequestHandler):
                                    'presets': work_presets.EXTENSIONS, 'credits': state.credits_status(),
                                    'workspace_permissions': state.workspace_permissions(),
                                    'browser_permissions': state.browser_permissions(),
+                                   'terminal_permissions': state.terminal_permissions(),
+                                   'admin': state.admin.status(),
                                    'ui_preferences': state.ui_preferences(),
                                    'skills': state.skills_view()['skills']})
             elif path == '/api/ui-preferences':
                 self.respond(200, state.ui_preferences())
+            elif path == '/api/terminal-status':
+                self.respond(200, state.terminal_status())
+            elif path == '/api/admin-status':
+                self.respond(200, state.admin.status())
+            elif path == '/api/audit-logs':
+                qs = parse_qs(urlsplit(self.path).query)
+                limit = int((qs.get('limit') or ['120'])[0])
+                category = (qs.get('category') or [''])[0]
+                search = (qs.get('q') or [''])[0]
+                self.respond(200, work_audit.read_audit_logs(state.config.parent, limit=limit, category=category, search=search))
             elif path == '/api/skills':
                 self.respond(200, state.skills_view())
             elif path == '/api/browser-permissions':
@@ -1751,8 +2287,9 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.respond(200, events)
             elif path.startswith('/api/file/'):
                 file = state.lookup(path.rsplit('/', 1)[-1])
+                mime = FILE_MIMES.get(file.suffix.lower(), 'application/octet-stream')
                 with file.open('rb') as stream:
-                    self.headers_for(200, 'application/octet-stream', file.stat().st_size)
+                    self.headers_for(200, mime, file.stat().st_size)
                     shutil.copyfileobj(stream, self.wfile)
             else:
                 self.respond(404, {'error': 'Not found'})
@@ -1783,9 +2320,34 @@ class WorkRequest(BaseHTTPRequestHandler):
                 file.write_bytes(base64.b64decode(payload['data'], validate=True))
                 self.respond(200, {'file': file.name})
             elif self.path == '/api/settings':
-                self.respond(200, state.save_settings(payload))
+                res = state.save_settings(payload)
+                state.audit('settings', 'save_share', detail=f'cpu={res.get("cpu_pct")}% ram={res.get("ram_pct")}% gpu={res.get("gpu_pct")}% disk={res.get("disk_pct")}% paused={res.get("paused")}')
+                self.respond(200, res)
             elif self.path == '/api/ui-preferences':
-                self.respond(200, state.save_ui_preferences(payload))
+                res = state.save_ui_preferences(payload)
+                state.audit('ui', 'save_theme', detail=f'theme={res.get("theme")} tts={res.get("tts_enabled")}')
+                self.respond(200, res)
+            elif self.path == '/api/terminal-permissions':
+                self.respond(200, state.save_terminal_permissions(payload))
+            elif self.path == '/api/terminal-run':
+                self.respond(200, state.run_terminal(payload))
+            elif self.path == '/api/compiler-run':
+                self.respond(200, state.run_compiler(payload))
+            elif self.path == '/api/admin-auth':
+                action = str(payload.get('action') or 'unlock')
+                if action == 'set':
+                    self.respond(200, state.admin.set_passphrase(
+                        str(payload.get('passphrase') or ''),
+                        str(payload.get('current_passphrase') or ''),
+                    ))
+                elif action == 'lock':
+                    self.respond(200, state.admin.lock())
+                else:
+                    self.respond(200, state.admin.unlock(str(payload.get('passphrase') or '')))
+            elif self.path == '/api/default-skill-toggle':
+                self.respond(200, state.toggle_default_skill(payload))
+            elif self.path == '/api/preview-file':
+                self.respond(200, state.preview_file(payload))
             elif self.path == '/api/workspace-permissions':
                 self.respond(200, state.save_workspace_permissions(payload))
             elif self.path == '/api/skills':
@@ -1906,6 +2468,8 @@ class WorkRequest(BaseHTTPRequestHandler):
                 threading.Thread(target=callback, daemon=True).start()
             else:
                 self.respond(404, {'error': 'Not found'})
+        except PermissionError as error:
+            self.respond(403, {'error': str(error)})
         except (ValueError, TypeError, OSError, KeyError) as error:
             self.respond(400, {'error': str(error)})
 
