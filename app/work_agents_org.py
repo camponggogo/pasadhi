@@ -24,10 +24,152 @@ import time
 from . import work_skills
 
 SLUG_RE = re.compile(r'^[a-z0-9][a-z0-9_-]{0,47}$')
+HEX_COLOR_RE = re.compile(r'^#[0-9a-fA-F]{6}$')
+AVATAR_TYPES = ('octopus', 'png', 'gif', 'obj')
+AVATAR_EXTENSIONS = {'.png', '.gif', '.obj'}
+MAX_AVATAR_BYTES = 16 * 1024 * 1024
 MAX_BOTS = 64
 MAX_TEAMS = 32
 MAX_MESSAGES = 400
 MAX_CASES = 300
+
+OCTOPUS_PALETTES = {
+    'rainbow': {
+        'label': 'สายรุ้งสดใส (Rainbow)',
+        'head_color': '#ff77b7',
+        'body_color': '#a855f7',
+        'cheek_color': '#ffb3c6',
+        'tentacle_colors': ['#ff6b9d', '#ff9f43', '#feca57', '#48dbfb', '#1dd1a1', '#5f27cd', '#ff6b6b', '#00d2d3'],
+    },
+    'pastel': {
+        'label': 'พาสเทลน่ารัก (Pastel)',
+        'head_color': '#c4b5fd',
+        'body_color': '#93c5fd',
+        'cheek_color': '#fbcfe8',
+        'tentacle_colors': ['#f9a8d4', '#fbcfe8', '#fde68a', '#a7f3d0', '#a5f3fc', '#c4b5fd', '#ddd6fe', '#fed7aa'],
+    },
+    'ocean': {
+        'label': 'ท้องทะเล (Ocean)',
+        'head_color': '#38bdf8',
+        'body_color': '#0284c7',
+        'cheek_color': '#7dd3fc',
+        'tentacle_colors': ['#0ea5e9', '#06b6d4', '#14b8a6', '#38bdf8', '#22d3ee', '#2dd4bf', '#60a5fa', '#818cf8'],
+    },
+    'sakura': {
+        'label': 'ซากุระชมพู (Sakura)',
+        'head_color': '#f9a8d4',
+        'body_color': '#f472b6',
+        'cheek_color': '#fecdd3',
+        'tentacle_colors': ['#fbcfe8', '#f9a8d4', '#f472b6', '#fda4af', '#fecdd3', '#e879f9', '#f0abfc', '#fb7185'],
+    },
+    'sunset': {
+        'label': 'ตะวันตกดิน (Sunset)',
+        'head_color': '#fb923c',
+        'body_color': '#f43f5e',
+        'cheek_color': '#fde047',
+        'tentacle_colors': ['#f97316', '#fb7185', '#f43f5e', '#f59e0b', '#ec4899', '#eab308', '#ef4444', '#a855f7'],
+    },
+    'neon': {
+        'label': 'นีออนไซเบอร์ (Neon)',
+        'head_color': '#00f5d4',
+        'body_color': '#9b5de5',
+        'cheek_color': '#f15bb5',
+        'tentacle_colors': ['#00f5d4', '#00bbf9', '#fee440', '#f15bb5', '#9b5de5', '#38ef7d', '#ff5e7e', '#00d2ff'],
+    },
+}
+
+
+def _clean_hex(value, fallback: str) -> str:
+    text = str(value or '').strip()
+    return text.lower() if HEX_COLOR_RE.fullmatch(text) else fallback
+
+
+def default_bot_profile(bot_name: str = 'น้องหมึก', palette: str = 'rainbow') -> dict:
+    pal_key = palette if palette in OCTOPUS_PALETTES else 'rainbow'
+    pal = OCTOPUS_PALETTES[pal_key]
+    clean_name = str(bot_name or 'น้องหมึก').strip()[:60] or 'น้องหมึก'
+    wake = list(dict.fromkeys([clean_name, 'น้องหมึก', 'ปลาหมึก']))[:8]
+    return {
+        'avatar_type': 'octopus',
+        'avatar_file': '',
+        'palette': pal_key,
+        'head_color': pal['head_color'],
+        'body_color': pal['body_color'],
+        'cheek_color': pal['cheek_color'],
+        'tentacle_colors': list(pal['tentacle_colors']),
+        'wake_words': wake,
+        'voice_enabled': True,
+        'speak_replies': True,
+        'floating_size': 320,
+        'report_only_to_lead_and_user': True,
+        'independent_app': True,
+    }
+
+
+def normalize_bot_profile(raw_profile, *, bot_name: str = 'น้องหมึก', existing: dict | None = None) -> dict:
+    base = dict(existing) if isinstance(existing, dict) else default_bot_profile(bot_name)
+    src = raw_profile if isinstance(raw_profile, dict) else {}
+    pal_key = str(src.get('palette') or base.get('palette') or 'rainbow').strip().lower()
+    if pal_key not in OCTOPUS_PALETTES and pal_key != 'custom':
+        pal_key = 'rainbow'
+    pal_ref = OCTOPUS_PALETTES.get(pal_key, OCTOPUS_PALETTES['rainbow'])
+
+    avatar_type = str(src.get('avatar_type') or base.get('avatar_type') or 'octopus').strip().lower()
+    if avatar_type not in AVATAR_TYPES:
+        avatar_type = 'octopus'
+    avatar_file = str(src.get('avatar_file') if 'avatar_file' in src else base.get('avatar_file', '')).strip()[:120]
+    if avatar_file and (Path(avatar_file).name != avatar_file or Path(avatar_file).suffix.lower() not in AVATAR_EXTENSIONS):
+        avatar_file = ''
+    if avatar_type != 'octopus' and not avatar_file:
+        avatar_type = 'octopus'
+
+    head_color = _clean_hex(src.get('head_color'), _clean_hex(base.get('head_color'), pal_ref['head_color']))
+    body_color = _clean_hex(src.get('body_color'), _clean_hex(base.get('body_color'), pal_ref['body_color']))
+    cheek_color = _clean_hex(src.get('cheek_color'), _clean_hex(base.get('cheek_color'), pal_ref['cheek_color']))
+
+    raw_tents = src.get('tentacle_colors') if 'tentacle_colors' in src else base.get('tentacle_colors')
+    if isinstance(raw_tents, str):
+        raw_tents = [c.strip() for c in raw_tents.split(',') if c.strip()]
+    tents = []
+    if isinstance(raw_tents, list):
+        for idx, val in enumerate(raw_tents[:8]):
+            fallback = pal_ref['tentacle_colors'][idx % len(pal_ref['tentacle_colors'])]
+            tents.append(_clean_hex(val, fallback))
+    while len(tents) < 8:
+        tents.append(pal_ref['tentacle_colors'][len(tents) % len(pal_ref['tentacle_colors'])])
+
+    raw_wake = src.get('wake_words') if 'wake_words' in src else base.get('wake_words')
+    if isinstance(raw_wake, str):
+        wake_list = [w.strip()[:40] for w in raw_wake.split(',') if w.strip()]
+    elif isinstance(raw_wake, list):
+        wake_list = [str(w).strip()[:40] for w in raw_wake if str(w).strip()]
+    else:
+        wake_list = []
+    if not wake_list:
+        wake_list = [bot_name[:40] or 'น้องหมึก', 'น้องหมึก', 'ปลาหมึก']
+    wake_list = list(dict.fromkeys(wake_list))[:12]
+
+    try:
+        fsize = int(src.get('floating_size', base.get('floating_size', 320)))
+    except (TypeError, ValueError):
+        fsize = 320
+    fsize = max(240, min(520, fsize))
+
+    return {
+        'avatar_type': avatar_type,
+        'avatar_file': avatar_file,
+        'palette': pal_key,
+        'head_color': head_color,
+        'body_color': body_color,
+        'cheek_color': cheek_color,
+        'tentacle_colors': tents,
+        'wake_words': wake_list,
+        'voice_enabled': src.get('voice_enabled', base.get('voice_enabled', True)) is not False,
+        'speak_replies': src.get('speak_replies', base.get('speak_replies', True)) is not False,
+        'floating_size': fsize,
+        'report_only_to_lead_and_user': src.get('report_only_to_lead_and_user', base.get('report_only_to_lead_and_user', True)) is not False,
+        'independent_app': src.get('independent_app', base.get('independent_app', True)) is not False,
+    }
 
 # Ascending authority hierarchy: lowest (0/1) -> highest (4)
 GOVERNANCE_RANKS = {
@@ -139,6 +281,28 @@ class AgentOrganization:
     def _default_state(self) -> dict:
         now = int(time.time())
         bots = {
+            'bot-octo': {
+                'id': 'bot-octo',
+                'name': 'น้องหมึก (Octo)',
+                'department': 'ผู้ช่วยอิสระส่วนตัว',
+                'primary_role': 'ผู้ช่วย AI อิสระลอยบนหน้าจอ รับคำสั่งเสียงด้วยการเรียกชื่อหรือพิมพ์สั่งจากแอปหลัก และรายงานผลเฉพาะหัวหน้าทีมกับ User เท่านั้น',
+                'specialty': 'Voice Wake-Word Assistant, Quick Tasks, Personal Research, Floating Companion',
+                'personality': 'ร่าเริง น่ารัก คล่องแคล่ว ทำงานอิสระ รักษาความลับและรายงานตรงต่อหัวหน้าทีมกับ User',
+                'governance_rank': 'member',
+                'reports_to': 'bot-coder',
+                'use_shared_skills': True,
+                'bot_skills': ['coding-architect'],
+                'model': '',
+                'autonomous': True,
+                'status': 'active',
+                'score': 100,
+                'strikes': 0,
+                'withhold_next_score': False,
+                'created_at': now,
+                'profile': default_bot_profile('น้องหมึก', 'rainbow'),
+                'last_reply': '',
+                'last_reply_at': 0,
+            },
             'bot-chief': {
                 'id': 'bot-chief',
                 'name': 'Chief Strategist',
@@ -259,6 +423,16 @@ class AgentOrganization:
                 data.setdefault('conversations', [])
                 data.setdefault('governance_cases', [])
                 data.setdefault('missions', [])
+                # Backfill independent octopus profile on any existing bots without one
+                palette_cycle = list(OCTOPUS_PALETTES.keys())
+                for idx, (bid, bot) in enumerate(data['bots'].items()):
+                    if isinstance(bot, dict):
+                        if not isinstance(bot.get('profile'), dict):
+                            bot['profile'] = default_bot_profile(bot.get('name', bid), palette_cycle[idx % len(palette_cycle)])
+                        else:
+                            bot['profile'] = normalize_bot_profile(bot['profile'], bot_name=bot.get('name', bid))
+                        bot.setdefault('last_reply', '')
+                        bot.setdefault('last_reply_at', 0)
                 return data
         except (OSError, ValueError):
             pass
@@ -302,6 +476,7 @@ class AgentOrganization:
             'missions': state['missions'][-30:],
             'ranks': GOVERNANCE_RANKS,
             'penalties': list(PENALTY_LADDER),
+            'palettes': OCTOPUS_PALETTES,
             'available_skills': [
                 {'slug': s['slug'], 'name': s['name'], 'description': s['description']}
                 for s in all_skills
@@ -334,13 +509,18 @@ class AgentOrganization:
             status = existing['status'] if existing else 'active'
             if payload.get('status') in ('active', 'suspended'):
                 status = payload['status']
+            profile = normalize_bot_profile(
+                payload.get('profile'),
+                bot_name=name,
+                existing=existing.get('profile') if existing else None,
+            )
             record = {
                 'id': bot_id,
                 'name': name,
                 'department': str(payload.get('department') or (existing['department'] if existing else 'ทั่วไป')).strip()[:80],
-                'primary_role': str(payload.get('primary_role') or (existing['primary_role'] if existing else 'ผู้ช่วยปฏิบัติงานทั่วไป')).strip()[:300],
+                'primary_role': str(payload.get('primary_role') or (existing['primary_role'] if existing else 'ผู้ช่วยปฏิบัติงานอิสระ')).strip()[:300],
                 'specialty': str(payload.get('specialty') or (existing['specialty'] if existing else 'General AI Assistant')).strip()[:240],
-                'personality': str(payload.get('personality') or (existing['personality'] if existing else 'สุภาพ ชัดเจน มืออาชีพ')).strip()[:240],
+                'personality': str(payload.get('personality') or (existing['personality'] if existing else 'ร่าเริง น่ารัก สุภาพ ชัดเจน มืออาชีพ')).strip()[:240],
                 'governance_rank': rank,
                 'reports_to': str(payload.get('reports_to') or (existing['reports_to'] if existing else 'user')).strip()[:48] or 'user',
                 'use_shared_skills': payload.get('use_shared_skills', True) is not False,
@@ -352,10 +532,232 @@ class AgentOrganization:
                 'strikes': int(existing['strikes']) if existing else 0,
                 'withhold_next_score': bool(existing.get('withhold_next_score')) if existing else False,
                 'created_at': int(existing['created_at']) if existing else int(time.time()),
+                'profile': profile,
+                'last_reply': str(existing.get('last_reply') or '') if existing else '',
+                'last_reply_at': int(existing.get('last_reply_at') or 0) if existing else 0,
             }
             state['bots'][bot_id] = record
             self._save_unlocked(state)
         return record
+
+    def _avatars_dir(self) -> Path:
+        folder = self._ensure_dir() / 'avatars'
+        if folder.is_symlink():
+            raise ValueError('โฟลเดอร์ avatars ต้องไม่เป็น Symlink')
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
+
+    def get_bot(self, bot_id: str) -> dict:
+        clean_id = normalize_id(bot_id, prefix='bot')
+        with self._lock:
+            state = self._load_unlocked()
+            bot = state['bots'].get(clean_id)
+            if not bot:
+                raise ValueError(f'ไม่พบ Bot รหัส {clean_id}')
+            return dict(bot)
+
+    def save_bot_avatar(self, bot_id: str, filename: str, raw_bytes: bytes) -> dict:
+        clean_id = normalize_id(bot_id, prefix='bot')
+        suffix = Path(str(filename or '')).suffix.lower()
+        if suffix not in AVATAR_EXTENSIONS:
+            raise ValueError('รองรับเฉพาะไฟล์รูปภาพ .png, .gif และโมเดล 3 มิติ .obj เท่านั้น')
+        if not raw_bytes or len(raw_bytes) > MAX_AVATAR_BYTES:
+            raise ValueError('ขนาดไฟล์ Avatar ต้องไม่เกิน 16 MB')
+        avatar_type = suffix.lstrip('.')
+        avatars_dir = self._avatars_dir()
+        safe_name = f'{clean_id}{suffix}'
+        target = avatars_dir / safe_name
+        if target.is_symlink():
+            raise ValueError('ไฟล์ Avatar ต้องไม่เป็น Symlink')
+        # Clean previous avatar files with other extensions for this bot
+        for old_ext in AVATAR_EXTENSIONS:
+            old = avatars_dir / f'{clean_id}{old_ext}'
+            if old != target and old.is_file() and not old.is_symlink():
+                old.unlink(missing_ok=True)
+        with tempfile.NamedTemporaryFile(dir=avatars_dir, delete=False) as tf:
+            tmp = Path(tf.name)
+            tf.write(raw_bytes)
+        try:
+            os.replace(tmp, target)
+        finally:
+            tmp.unlink(missing_ok=True)
+        with self._lock:
+            state = self._load_unlocked()
+            bot = state['bots'].get(clean_id)
+            if not bot:
+                raise ValueError(f'ไม่พบ Bot รหัส {clean_id}')
+            prof = normalize_bot_profile(
+                {**bot.get('profile', {}), 'avatar_type': avatar_type, 'avatar_file': safe_name},
+                bot_name=bot['name'],
+            )
+            bot['profile'] = prof
+            self._save_unlocked(state)
+            return dict(bot)
+
+    def avatar_path(self, bot_id: str) -> Path:
+        bot = self.get_bot(bot_id)
+        fname = str((bot.get('profile') or {}).get('avatar_file') or '')
+        if not fname or Path(fname).name != fname or Path(fname).suffix.lower() not in AVATAR_EXTENSIONS:
+            raise ValueError('Bot นี้ไม่ได้ใช้ไฟล์ Avatar แบบอัปโหลด')
+        path = (self._avatars_dir() / fname).resolve()
+        if not path.is_relative_to(self._avatars_dir().resolve()) or not path.is_file() or path.is_symlink():
+            raise ValueError('ไม่พบไฟล์ Avatar ของ Bot')
+        return path
+
+    def resolve_team_lead(self, bot_id: str, state: dict | None = None) -> dict | None:
+        own_state = state if state is not None else self._load_unlocked()
+        bot = own_state['bots'].get(bot_id)
+        if not bot:
+            return None
+        reports_to = str(bot.get('reports_to') or 'user').strip()
+        if reports_to and reports_to != 'user' and reports_to in own_state['bots']:
+            return own_state['bots'][reports_to]
+        for team in own_state['teams'].values():
+            if bot_id in team.get('member_ids', []):
+                lead_id = str(team.get('lead_bot_id') or '')
+                if lead_id and lead_id != bot_id and lead_id in own_state['bots']:
+                    return own_state['bots'][lead_id]
+        return None
+
+    def run_independent_command(
+        self,
+        *,
+        bot_id: str,
+        command: str,
+        runner,
+        source: str = 'main',
+        talk_to_bot_ids: list[str] | None = None,
+    ) -> dict:
+        """Execute an independent bot command (voice wake-word or main program).
+
+        By default, strictly reports ONLY to the bot's Team Lead and the User.
+        Peer Bot-to-Bot communication is allowed ONLY when explicitly ordered via
+        talk_to_bot_ids or an explicit peer-talk directive in the command.
+        """
+        clean_id = normalize_id(bot_id, prefix='bot')
+        clean_cmd = str(command or '').strip()
+        if not clean_cmd:
+            raise ValueError('กรุณาระบุคำสั่งสำหรับ Bot')
+
+        with self._lock:
+            state = self._load_unlocked()
+            bot = state['bots'].get(clean_id)
+            if not bot:
+                raise ValueError(f'ไม่พบ Bot รหัส {clean_id}')
+            if bot.get('status') != 'active':
+                raise ValueError(f'Bot "{bot["name"]}" ถูกพักการทำงานอยู่')
+            lead = self.resolve_team_lead(clean_id, state)
+            all_bots = dict(state['bots'])
+
+        # Determine explicitly authorized peer bots (ONLY if explicitly ordered!)
+        explicit_peers: list[dict] = []
+        requested_ids = list(talk_to_bot_ids or [])
+        lowered_cmd = clean_cmd.lower()
+        explicit_trigger = any(kw in lowered_cmd for kw in ('คุยกับ', 'ปรึกษา', 'ถามบอท', 'ส่งต่อให้', 'talk to', 'ask bot', 'consult'))
+        if explicit_trigger:
+            for pid, pbot in all_bots.items():
+                if pid == clean_id or pbot.get('status') != 'active':
+                    continue
+                if pbot['name'].lower() in lowered_cmd or pid.lower() in lowered_cmd:
+                    requested_ids.append(pid)
+        for pid in dict.fromkeys(requested_ids):
+            if pid != clean_id and pid in all_bots and all_bots[pid].get('status') == 'active':
+                explicit_peers.append(all_bots[pid])
+
+        cancel_ev = self._cancel_flag(clean_id)
+        cancel_ev.clear()
+
+        # Log incoming command from User (voice or main app)
+        self.log_message(
+            channel='user-to-bot',
+            from_id='user',
+            from_name='User (เสียงเรียกชื่อ)' if source == 'voice' else 'User (Main App)',
+            to_id=clean_id,
+            to_name=bot['name'],
+            content=clean_cmd,
+        )
+
+        peer_notes = []
+        peer_exchanges = []
+        for peer in explicit_peers:
+            self.log_message(
+                channel='bot-to-bot',
+                from_id=clean_id,
+                from_name=bot['name'],
+                to_id=peer['id'],
+                to_name=peer['name'],
+                content=f'[ได้รับคำสั่งให้ประสานงานกับ {peer["name"]}] {clean_cmd}',
+            )
+            peer_prompt = self.build_bot_prompt(
+                peer,
+                f'Bot "{bot["name"]}" ได้รับคำสั่งจาก User ให้มาปรึกษาคุณในเรื่องต่อไปนี้:\n{clean_cmd}',
+                peer_context=f'ตอบกลับอย่างกระชับเพื่อให้ {bot["name"]} นำไปรายงานหัวหน้าทีมและ User',
+            )
+            peer_reply = str(runner(peer, peer_prompt, self._cancel_flag(peer['id'])) or '').strip()
+            self.log_message(
+                channel='bot-to-bot',
+                from_id=peer['id'],
+                from_name=peer['name'],
+                to_id=clean_id,
+                to_name=bot['name'],
+                content=peer_reply,
+            )
+            peer_notes.append(f'ความเห็นจาก {peer["name"]}: {peer_reply}')
+            peer_exchanges.append({'peer_id': peer['id'], 'peer_name': peer['name'], 'reply': peer_reply})
+
+        isolation_note = (
+            'นโยบายการรายงานผลอิสระ: คุณทำงานอย่างอิสระและต้องรายงานผลลัพธ์เฉพาะหัวหน้าทีม '
+            f'({lead["name"] if lead else "ไม่มี — รายงานตรง User"}) และ User เท่านั้น '
+            'ห้ามกระจายหรือสื่อสารข้อมูลนี้ไปยัง Bot ตัวอื่นโดยไม่ได้รับคำสั่งชัดเจน'
+        )
+        if peer_notes:
+            isolation_note += '\n\nข้อมูลที่ได้จากการประสานงานกับ Bot ที่ได้รับคำสั่งให้คุยด้วย:\n' + '\n'.join(peer_notes)
+
+        full_prompt = self.build_bot_prompt(bot, clean_cmd, peer_context=isolation_note)
+        reply = str(runner(bot, full_prompt, cancel_ev) or '').strip()
+
+        # Report ONLY to Team Lead (if present) and User!
+        reported_to = []
+        if lead:
+            self.log_message(
+                channel='bot-to-lead',
+                from_id=clean_id,
+                from_name=bot['name'],
+                to_id=lead['id'],
+                to_name=lead['name'],
+                content=f'[รายงานผลอิสระถึงหัวหน้าทีม] {reply}',
+            )
+            reported_to.append(lead['id'])
+
+        self.log_message(
+            channel='bot-to-user',
+            from_id=clean_id,
+            from_name=bot['name'],
+            to_id='user',
+            to_name='User',
+            content=reply,
+        )
+        reported_to.append('user')
+
+        now = int(time.time())
+        with self._lock:
+            state = self._load_unlocked()
+            if clean_id in state['bots']:
+                state['bots'][clean_id]['last_reply'] = reply[:4000]
+                state['bots'][clean_id]['last_reply_at'] = now
+                self._save_unlocked(state)
+
+        return {
+            'bot_id': clean_id,
+            'bot_name': bot['name'],
+            'source': source,
+            'reply': reply,
+            'reported_to': reported_to,
+            'team_lead': {'id': lead['id'], 'name': lead['name']} if lead else None,
+            'peer_exchanges': peer_exchanges,
+            'isolated_reporting': True,
+            'timestamp': now,
+        }
 
     def delete_bot(self, bot_id: str) -> bool:
         clean_id = normalize_id(bot_id, prefix='bot')

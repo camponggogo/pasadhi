@@ -4,6 +4,28 @@
 
 ---
 
+## 2026-12-07 12:34 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** สร้างระบบ **Independent Floating Bot App & Profile** — ค่าเริ่มต้นเป็นตัวการ์ตูนปลาหมึกน่ารักตาโตหัวโตตัวกลมหนวด 8 เส้นเคลื่อนไหวอิสระหลากสี ปรับสีเอง/แทรก `.png` `.gif` `.obj` ได้, ลอยเป็นแอปแยกนอก App แม่, ทำงานอิสระรายงานผลเฉพาะหัวหน้าทีมและ User เท่านั้น (เว้นแต่ถูกสั่งให้ไปคุยกับ Bot อื่น), และรับคำสั่งเสียงด้วยการเรียกชื่อ (Wake-Word) หรือพิมพ์จาก Main Program
+- **วิธีแก้ไข:**
+  - `app/work_agents_org.py`:
+    - เพิ่ม Profile อิสระประจำ Bot ทุกตัว (`OCTOPUS_PALETTES` 6 ชุดสี + กำหนดสีหัว/ตัว/แก้ม/หนวดทั้ง 8 เส้นเอง + `wake_words` + `avatar_type` `octopus|png|gif|obj` + `report_only_to_lead_and_user=True`) และ Starter Bot `bot-octo` (`น้องหมึก (Octo)`)
+    - เพิ่ม `save_bot_avatar()` / `avatar_path()` รองรับอัปโหลด `.png`, `.gif`, `.obj` (allowlist + max 16 MB + ป้องกัน symlink/traversal)
+    - เพิ่ม `run_independent_command()` บังคับนโยบายรายงานผลอิสระเฉพาะหัวหน้าทีม (`resolve_team_lead`) และ `User` เท่านั้น (ไม่สื่อสารกับ Bot อื่นโดยพลการ) ยกเว้นเมื่อถูกสั่งให้คุยกับ Bot อื่นอย่างชัดเจนผ่าน `talk_to_bot_ids` หรือคำสั่งระบุชื่อ Bot
+  - `app/work_bot_window.py`: สร้างตัวเปิดแอปหน้าต่างลอยแยกอิสระนอก App แม่ (`frameless`, `on_top`, `transparent`, `easy_drag` ผ่าน `pywebview` พร้อม fallback เป็น Chrome/Edge `--app` floating window)
+  - `app/work_ui/bot_float.html`: สร้างหน้าต่าง Bot ลอยแยกพร้อม Canvas แอนิเมชัน 60fps ตัวการ์ตูนปลาหมึกตาโตกะพริบตาและมองตามเมาส์ + หนวด 8 เส้นขยับอิสระหลากสี, รองรับแสดงผล `.png`/`.gif` และโมเดล 3D `.obj` หมุนได้, ระบบ Wake-Word Voice Recognition ฟังเสียงเรียกชื่อไทย/อังกฤษ + TTS ตอบกลับ + ซิงก์คำสั่งจาก Main Program แบบสด ๆ
+  - `app/work_gui.py`: เพิ่มเส้นทาง `GET /bot/<id>`, `GET /api/bot-profile/<id>`, `GET/POST /api/bot-avatar`, `POST /api/bot-launch`, `POST /api/bot-command` พร้อมบันทึก Encrypted Audit Log
+  - `app/work_ui/index.html`, `app/work_ui/work.css`, `app/work_ui/work.js`: เพิ่มตัวแต่งสีปลาหมึกพร้อมพรีวิวขยับหนวดสด ๆ, อัปโหลด `.png`/`.gif`/`.obj`, ปุ่ม `🐙 ลอยนอก App` และแผงสั่งงาน Bot อิสระจากโปรแกรมหลัก
+  - `app/test_work.py`: เพิ่ม `test_independent_octopus_bot_profile_avatars_and_strict_lead_user_reporting`
+- **วันเวลา:** 2026-12-07 12:34 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - **CVE / CISA KEV Audit:** สแกนด้วย `scan_kev.py` เทียบ `D:\Projects\#CVE\known_exploited_vulnerabilities 09-02-2026.csv` (1,810 records) → **0 matches**; ตรวจ allowlist avatar `.png/.gif/.obj`, strict hex color regex, loopback-only floating URL และ reporting isolation ผ่านครบ
+  - **Tests:** `pytest` ผ่าน **60/60**, `node --check app/work_ui/work.js` **OK**, ตรวจภาพหน้าต่างแอป Bot ปลาหมึกลอยแยกจริงแล้ว
+  - Commit บน `main`, push ขึ้น `origin/main` และอัปเดต tag `v1.1.4` กระตุ้น GitHub Actions All-OS Release Build
+- **ค้าง/ต่อไป:**
+  - รอ GitHub Actions Release Build ของ tag `v1.1.4` อัปเดตไบนารีทุก OS ขึ้นหน้า Release (~6 นาที)
+
+---
+
 ## 2026-12-07 12:19 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** แก้บั๊ก **Workspace และโมเดล AI ไม่จำค่าเมื่อปิดเปิดโปรแกรมใหม่** — บันทึกถาวรลง `config.json` (`work_profile`) และแก้ race condition ตอนโหลดรายการโมเดล
 - **วิธีแก้ไข:**

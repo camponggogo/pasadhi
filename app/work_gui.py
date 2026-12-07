@@ -677,6 +677,117 @@ class Workspace:
     def skills_view(self, workspace=None):
         return {'skills': work_skills.list_skills(self.config.parent, workspace=workspace)}
 
+    def launch_floating_bot(self, bot_id: str, origin: str, token: str) -> dict:
+        bot = self.agent_org.get_bot(bot_id)
+        prof = bot.get('profile') or {}
+        size = int(prof.get('floating_size') or 320)
+        url = f'{origin}/bot/{bot["id"]}#{token}'
+        cmd = [
+            sys.executable, '-m', 'pasadhi.app.work_bot_window',
+            '--url', url,
+            '--title', f'{bot["name"]} · PASADHI Bot',
+            '--width', str(size),
+            '--height', str(int(size * 1.32)),
+        ]
+        env = dict(os.environ)
+        repo_parent = str(Path(__file__).resolve().parents[2])
+        env['PYTHONPATH'] = repo_parent + (os.pathsep + env['PYTHONPATH'] if env.get('PYTHONPATH') else '')
+        proc = subprocess.Popen(
+            cmd,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+        )
+        self.audit('agent_bot', 'launch_floating_app', detail=f'bot={bot["id"]} pid={proc.pid}')
+        return {'ok': True, 'bot_id': bot['id'], 'bot_name': bot['name'], 'pid': proc.pid, 'url': url}
+
+    def run_independent_bot_command(self, payload: dict) -> dict:
+        bot_id = str(payload.get('bot_id') or '').strip()
+        command = str(payload.get('command') or '').strip()
+        source = str(payload.get('source') or 'main').strip()[:24]
+        talk_to = payload.get('talk_to_bot_ids')
+        if isinstance(talk_to, str):
+            talk_to = [x.strip() for x in talk_to.split(',') if x.strip()]
+        elif not isinstance(talk_to, list):
+            talk_to = []
+
+        wp = self.work_profile()
+        ws_raw = str(payload.get('workspace') or wp.get('workspace') or '').strip()
+        ws_path = Path(ws_raw).expanduser() if ws_raw else self.config.parent
+        if not ws_path.is_dir():
+            ws_path = self.config.parent
+        ws_granted = self.workspace_permissions()['granted'] and bool(ws_raw)
+        default_model = str(payload.get('model') or wp.get('model') or '').strip()
+        vps_state = self.vps_models()
+        if not default_model and vps_state.get('active'):
+            default_model = '@vps/' + vps_state['active']
+        term_perms = self.terminal_permissions()
+
+        def _runner(bot, full_prompt, cancel_ev):
+            if cancel_ev.is_set():
+                return ''
+            chosen = (bot.get('model') or default_model or '').strip()
+            if not chosen:
+                raise ValueError('กรุณาเลือกโมเดล AI ในหน้าตั้งค่าหรือหน้าแชตก่อนสั่งงาน Bot')
+            use_vps = chosen.startswith('@vps/')
+            model_name = chosen[5:] if use_vps else chosen
+
+            def _term_tool(cmd, sh='auto'):
+                return self.run_terminal({'command': cmd, 'shell': sh, 'workspace': str(ws_path)})
+
+            def _comp_tool(lang, code='', fpath=''):
+                return self.run_compiler({'language': lang, 'code': code, 'file_path': fpath, 'workspace': str(ws_path)})
+
+            def _call(**rt_kw):
+                return work_agent.chat(
+                    full_prompt,
+                    model_name,
+                    ws_path,
+                    self.approve,
+                    (),
+                    [],
+                    status=lambda msg: self.emit('status', f'[{bot["name"]}] {msg}'),
+                    config_dir=self.config.parent,
+                    workspace_granted=ws_granted,
+                    on_skills_changed=lambda: self.emit('skills', self.skills_view(ws_path)),
+                    on_rag_changed=lambda: self.emit('rag', self.rag_status()),
+                    media_generator=self._chat_media_generator(lambda _m: None),
+                    browser_fetcher=self.browse_url,
+                    terminal_runner=_term_tool if term_perms['enabled'] else None,
+                    compiler_runner=_comp_tool if (term_perms['enabled'] and term_perms['allow_compilers']) else None,
+                    **rt_kw,
+                )
+
+            if use_vps:
+                tag = work_vps.published_model(model_name)
+                cur_vps = self.vps_models()
+                if not any(row['id'] == tag and row['installed'] for row in cur_vps['models']):
+                    raise ValueError(f'ติดตั้งโมเดล {tag} ในหน้าตั้งค่าก่อนสั่งงาน Bot')
+                with work_vps.runtime(self.config.parent, lambda _m: None) as request:
+                    if cur_vps['active'] != tag:
+                        work_vps.verify_local(request, tag)
+                        self.save_vps_model(tag, activate=True)
+                    return _call(request=request)
+            return shared_ai.run('ollama', lambda port: _call(port=port), lambda _m: None)
+
+        result = self.agent_org.run_independent_command(
+            bot_id=bot_id,
+            command=command,
+            runner=_runner,
+            source=source,
+            talk_to_bot_ids=talk_to,
+        )
+        self.audit(
+            'agent_bot',
+            f'independent_cmd_{source}',
+            actor=result['bot_id'],
+            detail=f'reported_to={result["reported_to"]} peers={len(result["peer_exchanges"])} cmd={command[:160]}',
+        )
+        self.emit('agent-org', self.agent_org.snapshot())
+        return result
+
     def audit(self, category, action, *, actor='user', status='ok', detail='', meta=None):
         try:
             work_audit.record_activity(
@@ -2226,6 +2337,8 @@ class WorkRequest(BaseHTTPRequestHandler):
         assets = {'/': (ASSETS / 'index.html', 'text/html; charset=utf-8'),
                   '/work.css': (ASSETS / 'work.css', 'text/css; charset=utf-8'),
                   '/work.js': (ASSETS / 'work.js', 'text/javascript; charset=utf-8'),
+                  '/bot_float.css': (ASSETS / 'bot_float.css', 'text/css; charset=utf-8'),
+                  '/bot_float.js': (ASSETS / 'bot_float.js', 'text/javascript; charset=utf-8'),
                   '/pasadhi-logo.png': (LOGO, 'image/png'),
                   '/pasadhi-icon.png': (ICON_PNG, 'image/png'),
                   '/pasadhi-icon-512.png': (ICON_PNG_512, 'image/png'),
@@ -2248,6 +2361,27 @@ class WorkRequest(BaseHTTPRequestHandler):
                 body = json.dumps(manifest, ensure_ascii=False).encode('utf-8')
                 self.headers_for(200, 'application/manifest+json; charset=utf-8', len(body))
                 self.wfile.write(body)
+            elif path.startswith('/bot/'):
+                bot_html = ASSETS / 'bot_float.html'
+                body = bot_html.read_bytes()
+                self.headers_for(200, 'text/html; charset=utf-8', len(body))
+                self.wfile.write(body)
+            elif path.startswith('/api/bot-profile/'):
+                bid = path.rsplit('/', 1)[-1]
+                bot = state.agent_org.get_bot(bid)
+                lead = state.agent_org.resolve_team_lead(bot['id'])
+                self.respond(200, {**bot, 'team_lead_name': lead['name'] if lead else ''})
+            elif path.startswith('/api/bot-avatar/'):
+                bid = path.rsplit('/', 1)[-1]
+                apath = state.agent_org.avatar_path(bid)
+                qs = parse_qs(urlsplit(self.path).query)
+                if apath.suffix.lower() == '.obj' or (qs.get('format') or [''])[0] == 'json':
+                    self.respond(200, parse_cad3d_preview(apath))
+                else:
+                    mime = FILE_MIMES.get(apath.suffix.lower(), 'application/octet-stream')
+                    with apath.open('rb') as stream:
+                        self.headers_for(200, mime, apath.stat().st_size)
+                        shutil.copyfileobj(stream, self.wfile)
             elif path in assets:
                 filename, mime = assets[path]
                 body = (state.patched_css() if path == '/work.css' else None) or filename.read_bytes()
@@ -2437,6 +2571,20 @@ class WorkRequest(BaseHTTPRequestHandler):
             elif self.path == '/api/agent-clear-log':
                 state.agent_org.clear_conversations()
                 self.respond(200, state.agent_org.snapshot())
+            elif self.path == '/api/bot-avatar':
+                bot_id = str(payload.get('bot_id') or '')
+                fname = str(payload.get('name') or '')
+                raw_bytes = base64.b64decode(str(payload.get('data') or ''), validate=True)
+                updated_bot = state.agent_org.save_bot_avatar(bot_id, fname, raw_bytes)
+                state.audit('agent_bot', 'upload_avatar', detail=f'bot={updated_bot["id"]} file={fname}')
+                self.respond(200, {'bot': updated_bot, 'org': state.agent_org.snapshot()})
+            elif self.path == '/api/bot-launch':
+                bot_id = str(payload.get('bot_id') or '')
+                res = state.launch_floating_bot(bot_id, self.server.origin, self.server.token)
+                self.respond(200, res)
+            elif self.path == '/api/bot-command':
+                res = state.run_independent_bot_command(payload)
+                self.respond(200, res)
             elif self.path == '/api/storage-paths':
                 self.respond(200, state.update_storage_paths(payload))
             elif self.path == '/api/storage-manage':

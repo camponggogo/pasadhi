@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PASADHI Floating Bot</title>
+  <link rel="icon" type="image/png" href="/pasadhi-icon.png">
+  <link rel="stylesheet" href="/bot_float.css">
+  <script src="/bot_float.js" defer></script>
+</head>
+<body>
+  <div class="float-shell">
+    <div class="float-top pywebview-drag-region" id="drag-bar">
+      <div class="bot-title">
+        <i class="state-dot" id="state-dot"></i>
+        <span id="bot-name">น้องหมึก (Octo)</span>
+      </div>
+      <div class="top-btns">
+        <button type="button" class="icon-btn" id="voice-toggle" title="เปิด/ปิดการรับคำสั่งเสียงด้วยการเรียกชื่อ">🎙 ฟังชื่อ</button>
+        <button type="button" class="icon-btn" id="tts-toggle" title="เปิด/ปิดเสียงตอบกลับ">🔊</button>
+        <button type="button" class="icon-btn" id="close-btn" title="ปิดหน้าต่างลอย">×</button>
+      </div>
+    </div>
+
+    <div class="stage-wrap pywebview-drag-region" id="stage-wrap">
+      <canvas id="mascot-canvas" width="280" height="220"></canvas>
+      <img id="mascot-img" alt="Bot Avatar" hidden>
+    </div>
+
+    <div class="speech-bubble" id="speech-bubble">
+      <span class="speech-meta" id="speech-meta">รายงานผลเฉพาะหัวหน้าทีม &amp; User</span>
+      <span id="speech-text">สวัสดีครับ! เรียกชื่อผมด้วยเสียง หรือพิมพ์คำสั่งด้านล่าง / จากโปรแกรมหลักได้เลยครับ 🐙</span>
+    </div>
+
+    <form class="cmd-row" id="cmd-form">
+      <input id="cmd-input" placeholder="พิมพ์คำสั่งให้ Bot ตัวนี้…" autocomplete="off">
+      <button type="submit" id="cmd-send">ส่ง</button>
+    </form>
+    <div class="wake-hint" id="wake-hint">คำเรียกชื่อ: น้องหมึก · ปลาหมึก</div>
+  </div>
+</body>
+</html>

@@ -3100,6 +3100,24 @@ function renderAgentOrg(data) {
       scoreBadge.textContent = `คะแนน ${bot.score} · เตือน ${bot.strikes} · ${bot.status === 'active' ? 'พร้อมทำงาน' : 'หยุดชั่วคราว'}`;
       badges.append(rankBadge, scoreBadge);
 
+      const launchBtn = document.createElement('button');
+      launchBtn.type = 'button';
+      launchBtn.className = 'primary storage-mini-btn';
+      launchBtn.textContent = '🐙 ลอยนอก App';
+      launchBtn.title = 'เปิด Bot นี้เป็นแอปหน้าต่างลอยแยกอิสระนอกโปรแกรมหลัก';
+      launchBtn.onclick = handle(async () => {
+        const res = await api('bot-launch', {bot_id: bot.id});
+        status(`เปิดแอป Bot ลอยแยก "${res.bot_name}" แล้ว (PID ${res.pid})`);
+      });
+      badges.appendChild(launchBtn);
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'subtle storage-mini-btn';
+      editBtn.textContent = '🎨 Profile/สี';
+      editBtn.onclick = () => populateBotForm(bot);
+      badges.appendChild(editBtn);
+
       if (bot.status !== 'active') {
         const restoreBtn = document.createElement('button');
         restoreBtn.type = 'button';
@@ -3126,14 +3144,18 @@ function renderAgentOrg(data) {
       const meta = document.createElement('small');
       meta.className = 'hardware-detail';
       const ownSkills = (bot.bot_skills || []).length ? bot.bot_skills.join(', ') : 'ไม่มี';
+      const prof = bot.profile || {};
+      const avatarTag = prof.avatar_type === 'octopus' ? `ปลาหมึก (${prof.palette || 'rainbow'})` : `${(prof.avatar_type || 'png').toUpperCase()} (${prof.avatar_file || ''})`;
+      const wakes = Array.isArray(prof.wake_words) ? prof.wake_words.join(', ') : bot.name;
       meta.textContent =
-        `หน้าที่: ${bot.primary_role} · เชี่ยวชาญ: ${bot.specialty} · นิสัย: ${bot.personality} · ` +
-        `Skill เฉพาะ: [${ownSkills}] · Skill กลาง: ${bot.use_shared_skills ? 'เปิด' : 'ปิด'} · รายงานต่อ: ${bot.reports_to}`;
+        `Avatar: ${avatarTag} · คำเรียกเสียง: [${wakes}] · รายงานเฉพาะ: หัวหน้าทีม (${bot.reports_to}) & User · ` +
+        `หน้าที่: ${bot.primary_role} · เชี่ยวชาญ: ${bot.specialty} · นิสัย: ${bot.personality} · Skill เฉพาะ: [${ownSkills}]`;
 
       card.append(head, meta);
       botsBox.appendChild(card);
     }
   }
+  syncDirectBotPickers(bots);
 
   // Teams List
   const teamsBox = $('agent-teams-list');
@@ -3268,10 +3290,202 @@ if ($('agent-clear-log')) {
     status('ล้างบันทึกการสนทนาทีม Bot แล้ว');
   });
 }
+let pendingBotAvatarFile = null;
+let botAvatarTypeOverride = 'octopus';
+
+function currentTentacleColors() {
+  return Array.from(document.querySelectorAll('.bot-tent-color')).map(inp => inp.value || '#ff6b9d');
+}
+
+function applyPaletteToForm(palKey) {
+  const pals = cachedAgentOrg?.palettes || {};
+  const pal = pals[palKey];
+  if (!pal) return;
+  if ($('bot-head-color')) $('bot-head-color').value = pal.head_color;
+  if ($('bot-body-color')) $('bot-body-color').value = pal.body_color;
+  if ($('bot-cheek-color')) $('bot-cheek-color').value = pal.cheek_color;
+  const inputs = Array.from(document.querySelectorAll('.bot-tent-color'));
+  inputs.forEach((inp, idx) => {
+    if (pal.tentacle_colors && pal.tentacle_colors[idx]) inp.value = pal.tentacle_colors[idx];
+  });
+}
+
+function populateBotForm(bot) {
+  if (!bot) return;
+  if ($('bot-edit-id')) $('bot-edit-id').value = bot.id || '';
+  $('bot-name').value = bot.name || '';
+  $('bot-dept').value = bot.department || '';
+  $('bot-rank').value = bot.governance_rank || 'member';
+  $('bot-role').value = bot.primary_role || '';
+  $('bot-specialty').value = bot.specialty || '';
+  $('bot-personality').value = bot.personality || '';
+  if ($('bot-reports-to')) $('bot-reports-to').value = bot.reports_to || 'user';
+  $('bot-skills').value = (bot.bot_skills || []).join(', ');
+  $('bot-model').value = bot.model || '';
+  $('bot-shared-skills').checked = bot.use_shared_skills !== false;
+  $('bot-autonomous').checked = bot.autonomous !== false;
+  const prof = bot.profile || {};
+  if ($('bot-wake-words')) $('bot-wake-words').value = (prof.wake_words || [bot.name]).join(', ');
+  if ($('bot-palette')) $('bot-palette').value = prof.palette || 'rainbow';
+  if ($('bot-head-color') && prof.head_color) $('bot-head-color').value = prof.head_color;
+  if ($('bot-body-color') && prof.body_color) $('bot-body-color').value = prof.body_color;
+  if ($('bot-cheek-color') && prof.cheek_color) $('bot-cheek-color').value = prof.cheek_color;
+  if (Array.isArray(prof.tentacle_colors)) {
+    document.querySelectorAll('.bot-tent-color').forEach((inp, idx) => {
+      if (prof.tentacle_colors[idx]) inp.value = prof.tentacle_colors[idx];
+    });
+  }
+  if ($('bot-report-isolated')) $('bot-report-isolated').checked = prof.report_only_to_lead_and_user !== false;
+  botAvatarTypeOverride = prof.avatar_type || 'octopus';
+  pendingBotAvatarFile = null;
+  if ($('bot-avatar-note')) {
+    $('bot-avatar-note').textContent = prof.avatar_type === 'octopus'
+      ? 'ตัวการ์ตูนปลาหมึกเคลื่อนไหวหนวดอิสระ'
+      : `กำลังใช้ไฟล์ ${prof.avatar_file} (${prof.avatar_type.toUpperCase()})`;
+  }
+  $('bot-name').focus();
+  status(`กำลังแก้ไข Profile ของ "${bot.name}"`);
+}
+
+function syncDirectBotPickers(bots = []) {
+  const sel = $('direct-bot-select');
+  const peer = $('direct-bot-peer');
+  if (!sel || !peer) return;
+  const prev = sel.value;
+  const prevPeer = peer.value;
+  sel.replaceChildren();
+  peer.replaceChildren(new Option('ไม่คุยกับ Bot อื่น (รายงานเฉพาะหัวหน้าทีม & User)', ''));
+  for (const b of bots) {
+    if (b.status !== 'active') continue;
+    sel.add(new Option(`${b.name} (${b.id})`, b.id));
+    peer.add(new Option(`อนุญาตให้คุยกับ ${b.name}`, b.id));
+  }
+  if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+  else if (Array.from(sel.options).some(o => o.value === 'bot-octo')) sel.value = 'bot-octo';
+  if (prevPeer && Array.from(peer.options).some(o => o.value === prevPeer)) peer.value = prevPeer;
+}
+
+if ($('bot-palette')) {
+  $('bot-palette').onchange = () => {
+    if ($('bot-palette').value !== 'custom') applyPaletteToForm($('bot-palette').value);
+  };
+}
+for (const cid of ['bot-head-color', 'bot-body-color', 'bot-cheek-color']) {
+  if ($(cid)) $(cid).oninput = () => { if ($('bot-palette')) $('bot-palette').value = 'custom'; };
+}
+for (const inp of document.querySelectorAll('.bot-tent-color')) {
+  inp.oninput = () => { if ($('bot-palette')) $('bot-palette').value = 'custom'; };
+}
+if ($('bot-avatar-file')) {
+  $('bot-avatar-file').onchange = () => {
+    const f = $('bot-avatar-file').files?.[0];
+    if (!f) return;
+    pendingBotAvatarFile = f;
+    botAvatarTypeOverride = (f.name.split('.').pop() || 'png').toLowerCase();
+    if ($('bot-avatar-note')) $('bot-avatar-note').textContent = `เลือกไฟล์พร้อมอัปโหลด: ${f.name}`;
+  };
+}
+if ($('bot-avatar-reset')) {
+  $('bot-avatar-reset').onclick = () => {
+    pendingBotAvatarFile = null;
+    botAvatarTypeOverride = 'octopus';
+    if ($('bot-avatar-file')) $('bot-avatar-file').value = '';
+    if ($('bot-avatar-note')) $('bot-avatar-note').textContent = 'กลับไปใช้ตัวการ์ตูนปลาหมึกเคลื่อนไหวหนวดอิสระ';
+  };
+}
+
+// Live mini animated octopus preview right inside the Profile editor!
+(() => {
+  const canvas = $('bot-octo-preview');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  function frame(now) {
+    if (!$('agent-tab-bots')?.hidden && !$('agents')?.hidden) {
+      const t = now * 0.001, W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      const cx = W / 2, cy = H * 0.44 + Math.sin(t * 2.5) * 4;
+      const headColor = $('bot-head-color')?.value || '#ff77b7';
+      const bodyColor = $('bot-body-color')?.value || '#a855f7';
+      const cheekColor = $('bot-cheek-color')?.value || '#ffb3c6';
+      const tents = currentTentacleColors();
+      for (let i = 0; i < 8; i++) {
+        const norm = (i - 3.5) / 3.5;
+        const ph = i * 0.9, fq = 2.2 + (i % 3) * 0.5;
+        const w1 = Math.sin(t * fq + ph) * 8, w2 = Math.cos(t * fq * 1.3 + ph) * 10;
+        const sx = cx + norm * 28, sy = cy + 22;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = tents[i % tents.length];
+        ctx.lineWidth = 9.5;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.bezierCurveTo(sx + norm * 16 + w1, sy + 16, sx + norm * 30 + w2, sy + 28, sx + norm * 40 + w2, sy + 36);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const g = ctx.createRadialGradient(cx - 14, cy - 16, 6, cx, cy, 46);
+      g.addColorStop(0, headColor); g.addColorStop(1, bodyColor);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(cx, cy - 3, 40, 34, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = cheekColor; ctx.globalAlpha = 0.7;
+      ctx.beginPath(); ctx.ellipse(cx - 21, cy + 8, 6.5, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 21, cy + 8, 6.5, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+      for (const s of [-1, 1]) {
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx + s * 14, cy - 3, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1b1433'; ctx.beginPath(); ctx.arc(cx + s * 14, cy - 3, 6.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(cx + s * 14 - 2.6, cy - 5.6, 2.7, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = '#311a4d'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(cx, cy + 7, 5.5, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+
+if ($('direct-bot-launch')) {
+  $('direct-bot-launch').onclick = handle(async () => {
+    const bid = $('direct-bot-select')?.value;
+    if (!bid) return;
+    const res = await api('bot-launch', {bot_id: bid});
+    status(`เปิดแอป Bot ลอยแยก "${res.bot_name}" นอกหน้าต่างหลักแล้ว (PID ${res.pid})`);
+  });
+}
+if ($('direct-bot-form')) {
+  $('direct-bot-form').onsubmit = handle(async event => {
+    event.preventDefault();
+    const bot_id = $('direct-bot-select')?.value;
+    const command = ($('direct-bot-cmd')?.value || '').trim();
+    const peer = $('direct-bot-peer')?.value || '';
+    if (!bot_id || !command) return;
+    $('direct-bot-run').disabled = true;
+    $('direct-bot-status').textContent = 'กำลังส่งคำสั่งให้ Bot ทำงานอิสระ…';
+    try {
+      const res = await api('bot-command', {
+        bot_id,
+        command,
+        source: 'main',
+        talk_to_bot_ids: peer ? [peer] : [],
+        workspace: $('workspace')?.value?.trim() || '',
+      });
+      $('direct-bot-cmd').value = '';
+      const leadNote = res.team_lead ? `หัวหน้าทีม (${res.team_lead.name}) และ User` : 'User';
+      $('direct-bot-status').textContent = `[${res.bot_name} รายงานถึง ${leadNote}]: ${res.reply}`;
+      await loadAgentOrg();
+      status(`Bot "${res.bot_name}" ทำงานเสร็จและรายงานถึง ${leadNote} แล้ว`);
+    } finally {
+      $('direct-bot-run').disabled = false;
+    }
+  });
+}
+
 if ($('agent-bot-form')) {
   $('agent-bot-form').onsubmit = handle(async event => {
     event.preventDefault();
-    const updated = await api('agent-bot', {
+    const editId = ($('bot-edit-id')?.value || '').trim();
+    const savedOrg = await api('agent-bot', {
+      id: editId || undefined,
       name: $('bot-name').value.trim(),
       department: $('bot-dept').value.trim(),
       governance_rank: $('bot-rank').value,
@@ -3283,15 +3497,45 @@ if ($('agent-bot-form')) {
       model: $('bot-model').value.trim(),
       use_shared_skills: $('bot-shared-skills').checked,
       autonomous: $('bot-autonomous').checked,
+      profile: {
+        avatar_type: botAvatarTypeOverride,
+        palette: $('bot-palette')?.value || 'rainbow',
+        head_color: $('bot-head-color')?.value || '#ff77b7',
+        body_color: $('bot-body-color')?.value || '#a855f7',
+        cheek_color: $('bot-cheek-color')?.value || '#ffb3c6',
+        tentacle_colors: currentTentacleColors(),
+        wake_words: $('bot-wake-words')?.value?.trim() || '',
+        report_only_to_lead_and_user: $('bot-report-isolated')?.checked !== false,
+      },
     });
+    let finalOrg = savedOrg;
+    if (pendingBotAvatarFile) {
+      const targetName = $('bot-name').value.trim();
+      const matchedBot = (savedOrg.bots || []).find(b => b.id === editId || b.name === targetName);
+      if (matchedBot) {
+        const b64 = await new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(String(r.result).split(',')[1] || '');
+          r.onerror = () => reject(new Error('อ่านไฟล์ Avatar ไม่สำเร็จ'));
+          r.readAsDataURL(pendingBotAvatarFile);
+        });
+        const upRes = await api('bot-avatar', {bot_id: matchedBot.id, name: pendingBotAvatarFile.name, data: b64});
+        finalOrg = upRes.org || savedOrg;
+      }
+      pendingBotAvatarFile = null;
+    }
+    if ($('bot-edit-id')) $('bot-edit-id').value = '';
     $('bot-name').value = '';
+    if ($('bot-wake-words')) $('bot-wake-words').value = '';
     $('bot-role').value = '';
     $('bot-specialty').value = '';
     $('bot-personality').value = '';
     $('bot-skills').value = '';
     $('bot-model').value = '';
-    renderAgentOrg(updated);
-    status('บันทึก AI Bot เรียบร้อยแล้ว');
+    botAvatarTypeOverride = 'octopus';
+    if ($('bot-avatar-file')) $('bot-avatar-file').value = '';
+    renderAgentOrg(finalOrg);
+    status('บันทึก AI Bot & Profile อิสระเรียบร้อยแล้ว');
   });
 }
 if ($('agent-team-form')) {

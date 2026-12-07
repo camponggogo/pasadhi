@@ -1019,7 +1019,7 @@ def test_multi_agent_org_parallel_collaborative_skills_and_constitution_tribunal
 
     org = work_agents_org.AgentOrganization(tmp_path)
     snap = org.snapshot()
-    assert len(snap['bots']) == 4
+    assert len(snap['bots']) == 5
     assert len(snap['constitution']) == 5
     assert [p['code'] for p in snap['penalties']] == [
         'warn', 'withhold_score', 'clawback_score', 'suspend', 'cancel_task', 'terminate'
@@ -1469,6 +1469,92 @@ def test_workspace_and_model_settings_persist_across_restarts(tmp_path, monkeypa
     # Rejects null-byte injection
     with pytest.raises(ValueError):
         ws2.save_work_profile({'workspace': 'bad\x00path'})
+
+
+def test_independent_octopus_bot_profile_avatars_and_strict_lead_user_reporting(tmp_path, monkeypatch):
+    from pasadhi.app import work_agents_org, work_gui
+
+    cfg_dir = tmp_path / 'cfg'
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(work_gui.identity, 'config_dir', lambda: cfg_dir)
+    ws = work_gui.Workspace(tmp_path / 'storage')
+    org = ws.agent_org
+
+    # 1. Starter cute Octopus Bot ("น้องหมึก") seeded with 8 multicolor tentacles & wake words
+    octo = org.get_bot('bot-octo')
+    assert octo['profile']['avatar_type'] == 'octopus'
+    assert len(octo['profile']['tentacle_colors']) == 8
+    assert octo['profile']['report_only_to_lead_and_user'] is True
+    assert 'น้องหมึก' in octo['profile']['wake_words']
+
+    # 2. Custom bot with custom colors + wake words
+    custom = org.save_bot({
+        'name': 'Mimi Octo',
+        'primary_role': 'ผู้ช่วยสรุปข่าว',
+        'specialty': 'Research',
+        'personality': 'ร่าเริง',
+        'reports_to': 'bot-coder',
+        'profile': {
+            'palette': 'custom',
+            'head_color': '#11aabb',
+            'body_color': '#2233cc',
+            'cheek_color': '#ff88aa',
+            'tentacle_colors': ['#111111', '#222222', '#333333', '#444444', '#555555', '#666666', '#777777', '#888888'],
+            'wake_words': ['มีมี่', 'mimi'],
+        },
+    })
+    assert custom['profile']['head_color'] == '#11aabb'
+    assert custom['profile']['tentacle_colors'][7] == '#888888'
+    assert custom['profile']['wake_words'] == ['มีมี่', 'mimi']
+
+    # 3. Upload PNG, GIF, and 3D OBJ avatars (and reject unsupported extensions)
+    png_bytes = b'\x89PNG\r\n\x1a\n' + b'\x00' * 32
+    updated_png = org.save_bot_avatar(custom['id'], 'cute.png', png_bytes)
+    assert updated_png['profile']['avatar_type'] == 'png'
+    assert org.avatar_path(custom['id']).read_bytes() == png_bytes
+
+    gif_bytes = b'GIF89a' + b'\x00' * 24
+    updated_gif = org.save_bot_avatar(custom['id'], 'dance.gif', gif_bytes)
+    assert updated_gif['profile']['avatar_type'] == 'gif'
+
+    obj_bytes = b'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n'
+    updated_obj = org.save_bot_avatar(custom['id'], 'squid.obj', obj_bytes)
+    assert updated_obj['profile']['avatar_type'] == 'obj'
+    parsed_obj = work_gui.parse_cad3d_preview(org.avatar_path(custom['id']))
+    assert parsed_obj['kind'] == 'cad3d' and len(parsed_obj['segments']) == 3
+
+    with pytest.raises(ValueError):
+        org.save_bot_avatar(custom['id'], 'bad.exe', b'MZ')
+
+    # 4. Independent command reports ONLY to Team Lead (bot-coder) and User (ZERO peer bots contacted!)
+    calls = []
+
+    def fake_runner(bot, prompt, _cancel):
+        calls.append(bot['id'])
+        return f'ตอบจาก {bot["name"]}: เรียบร้อย'
+
+    res_iso = org.run_independent_command(
+        bot_id='bot-octo',
+        command='สรุปสถานะงานวันนี้',
+        runner=fake_runner,
+        source='voice',
+    )
+    assert calls == ['bot-octo']
+    assert res_iso['reported_to'] == ['bot-coder', 'user']
+    assert res_iso['peer_exchanges'] == []
+
+    # 5. Only when explicitly ordered to talk to another bot does Bot-to-Bot occur, then still reports to Lead & User
+    calls.clear()
+    res_peer = org.run_independent_command(
+        bot_id='bot-octo',
+        command='คุยกับ Media Studio Specialist เรื่องออกแบบโลโก้แล้วมารายงาน',
+        runner=fake_runner,
+        source='main',
+    )
+    assert 'bot-creative' in calls and 'bot-octo' in calls
+    assert len(res_peer['peer_exchanges']) == 1 and res_peer['peer_exchanges'][0]['peer_id'] == 'bot-creative'
+    assert res_peer['reported_to'] == ['bot-coder', 'user']
+
 
 
 

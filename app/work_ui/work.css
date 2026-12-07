@@ -877,3 +877,22 @@ html[data-theme="bw"] .audit-row,
 html[data-theme="blind"] .audit-row {
   background: #000000 !important; color: #ffffff !important; border: 2px solid #ffffff !important;
 }
+
+/* === Independent Floating Octopus Bot Profile Builder === */
+.bot-profile-builder { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.octo-preview-card {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 8px; border-radius: 16px; border: 1px solid var(--line);
+  background: radial-gradient(ellipse at 50% 30%, #ffffff, #f0e8fb);
+}
+.octo-color-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.color-chip {
+  display: inline-flex !important; align-items: center; gap: 4px;
+  padding: 3px 7px; border-radius: 999px; border: 1px solid var(--line);
+  background: #faf8fe; font-size: .72rem !important; color: var(--ink) !important;
+}
+.color-chip input[type="color"] {
+  width: 22px; height: 20px; padding: 0; border: 0; background: transparent; cursor: pointer;
+}
+html[data-theme="dark"] .octo-preview-card { background: #1e1836; border-color: #3a4168; }
+html[data-theme="dark"] .color-chip { background: #232842; border-color: #3a4168; color: var(--ink) !important; }

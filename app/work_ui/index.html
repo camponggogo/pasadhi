@@ -299,6 +299,26 @@
           </div>
 
           <div id="agent-tab-mission" class="agent-tab-pane">
+            <form id="direct-bot-form" class="plate form-stack">
+              <h2>🐙 สั่งงาน Bot อิสระจากโปรแกรมหลัก (รายงานเฉพาะหัวหน้าทีม &amp; User)</h2>
+              <div class="domain-form-grid">
+                <label>เลือก Bot อิสระ
+                  <select id="direct-bot-select"></select>
+                </label>
+                <label>อนุญาตให้ไปคุยกับ Bot อื่น (เว้นว่าง = ห้ามคุยกับ Bot อื่น)
+                  <select id="direct-bot-peer"><option value="">ไม่คุยกับ Bot อื่น (รายงานเฉพาะหัวหน้าทีม &amp; User)</option></select>
+                </label>
+                <div class="actions domain-submit-wrap">
+                  <button type="button" class="subtle" id="direct-bot-launch">🐙 เปิดลอยนอกแอป</button>
+                  <button type="submit" class="primary" id="direct-bot-run">สั่งงาน Bot</button>
+                </div>
+              </div>
+              <label>คำสั่งถึง Bot ตัวนี้
+                <input id="direct-bot-cmd" placeholder="เช่น น้องหมึก ช่วยสรุปงานค้างและรายงานหัวหน้าทีม (หรือสั่ง 'คุยกับ Lead Code Engineer เรื่อง...')" required>
+              </label>
+              <p id="direct-bot-status" class="device-note" role="status"></p>
+            </form>
+
             <form id="agent-mission-form" class="plate form-stack">
               <h2>สั่งเดินงานทีม AI Bot (Parallel / ทำงานร่วมกัน &amp; เดินงานเอง)</h2>
               <div class="domain-form-grid">
@@ -340,9 +360,50 @@
 
           <div id="agent-tab-bots" class="agent-tab-pane" hidden>
             <form id="agent-bot-form" class="plate form-stack">
-              <h2>สร้าง / แก้ไข AI Bot Assistant</h2>
+              <h2>สร้าง / แก้ไข AI Bot &amp; Profile อิสระ (ค่าเริ่มต้น: ปลาหมึกน่ารักตาโตหนวดอิสระ)</h2>
+              <input type="hidden" id="bot-edit-id" value="">
+              <div class="bot-profile-builder">
+                <div class="octo-preview-card">
+                  <canvas id="bot-octo-preview" width="180" height="150" aria-label="ตัวอย่างตัวการ์ตูนปลาหมึก"></canvas>
+                  <small class="hardware-detail">พรีวิวปลาหมึกขยับหนวดอิสระสด ๆ</small>
+                </div>
+                <div class="form-stack" style="flex:1">
+                  <div class="domain-form-grid">
+                    <label>ชื่อ Bot <input id="bot-name" placeholder="เช่น น้องหมึก หรือ Data Analyst Bot" required></label>
+                    <label>คำเรียกชื่อด้วยเสียง (คั่นด้วยจุลภาค) <input id="bot-wake-words" placeholder="เช่น น้องหมึก, ปลาหมึก, Octo"></label>
+                    <label>ชุดสีปลาหมึก (Palette)
+                      <select id="bot-palette">
+                        <option value="rainbow">🌈 สายรุ้งสดใส (Rainbow)</option>
+                        <option value="pastel">🍬 พาสเทลน่ารัก (Pastel)</option>
+                        <option value="ocean">🌊 ท้องทะเล (Ocean)</option>
+                        <option value="sakura">🌸 ซากุระชมพู (Sakura)</option>
+                        <option value="sunset">🌅 ตะวันตกดิน (Sunset)</option>
+                        <option value="neon">⚡ นีออนไซเบอร์ (Neon)</option>
+                        <option value="custom">🎨 กำหนดสีเอง (Custom)</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div class="octo-color-row">
+                    <label class="color-chip">หัว <input type="color" id="bot-head-color" value="#ff77b7"></label>
+                    <label class="color-chip">ตัว <input type="color" id="bot-body-color" value="#a855f7"></label>
+                    <label class="color-chip">แก้ม <input type="color" id="bot-cheek-color" value="#ffb3c6"></label>
+                    <label class="color-chip">หนวด 1 <input type="color" class="bot-tent-color" data-tent="0" value="#ff6b9d"></label>
+                    <label class="color-chip">หนวด 2 <input type="color" class="bot-tent-color" data-tent="1" value="#ff9f43"></label>
+                    <label class="color-chip">หนวด 3 <input type="color" class="bot-tent-color" data-tent="2" value="#feca57"></label>
+                    <label class="color-chip">หนวด 4 <input type="color" class="bot-tent-color" data-tent="3" value="#48dbfb"></label>
+                    <label class="color-chip">หนวด 5 <input type="color" class="bot-tent-color" data-tent="4" value="#1dd1a1"></label>
+                    <label class="color-chip">หนวด 6 <input type="color" class="bot-tent-color" data-tent="5" value="#5f27cd"></label>
+                    <label class="color-chip">หนวด 7 <input type="color" class="bot-tent-color" data-tent="6" value="#ff6b6b"></label>
+                    <label class="color-chip">หนวด 8 <input type="color" class="bot-tent-color" data-tent="7" value="#00d2d3"></label>
+                  </div>
+                  <div class="actions">
+                    <label class="button subtle storage-mini-btn">แทรกรูป PNG / GIF หรือ 3D .OBJ <input id="bot-avatar-file" class="sr-only" type="file" accept=".png,.gif,.obj"></label>
+                    <button type="button" class="quiet storage-mini-btn" id="bot-avatar-reset">ใช้ปลาหมึกค่าเริ่มต้น</button>
+                    <small id="bot-avatar-note" class="hardware-detail">ค่าเริ่มต้น: ตัวการ์ตูนปลาหมึกเคลื่อนไหวหนวดอิสระ</small>
+                  </div>
+                </div>
+              </div>
               <div class="domain-form-grid">
-                <label>ชื่อ Bot <input id="bot-name" placeholder="เช่น Data Analyst Bot" required></label>
                 <label>ฝ่าย / แผนก <input id="bot-dept" placeholder="เช่น ฝ่ายวิเคราะห์ข้อมูล"></label>
                 <label>ตำแหน่งและอำนาจผู้ดูแลกฎ (น้อย → สูงสุด)
                   <select id="bot-rank">
@@ -353,17 +414,18 @@
                     <option value="user_appointed">ผู้พิทักษ์ธรรมนูญที่ User แต่งตั้ง (ลำดับ 4 · สูงสุด)</option>
                   </select>
                 </label>
+                <label>รายงานผลต่อ (หัวหน้าทีม) <select id="bot-reports-to"><option value="user">User (ผู้ใช้งานโดยตรง)</option></select></label>
                 <label>หน้าที่การทำงานหลัก <input id="bot-role" placeholder="เช่น วิเคราะห์เอกสารและสรุปข้อมูล" required></label>
                 <label>ความเชี่ยวชาญเฉพาะ <input id="bot-specialty" placeholder="เช่น SQL, RAG Analytics, Financial PDF" required></label>
-                <label>รูปแบบนิสัย <input id="bot-personality" placeholder="เช่น ละเอียด รอบคอบ ตรงไปตรงมา" required></label>
-                <label>รายงานผลต่อ <select id="bot-reports-to"><option value="user">User (ผู้ใช้งานโดยตรง)</option></select></label>
+                <label>รูปแบบนิสัย <input id="bot-personality" placeholder="เช่น ร่าเริง ละเอียด รอบคอบ" required></label>
                 <label>Skill เฉพาะของ Bot นี้ (คั่นด้วยจุลภาค) <input id="bot-skills" placeholder="เช่น coding-architect หรือ image-studio"></label>
                 <label>โมเดล AI เฉพาะ (เว้นว่าง = ใช้โมเดลหลักในแชต) <input id="bot-model" placeholder="เช่น @vps/scb10x/typhoon2.1-gemma3-4b:latest"></label>
               </div>
               <div class="actions">
                 <label class="check"><input type="checkbox" id="bot-shared-skills" checked> ใช้ Skill กลางร่วมกันได้</label>
-                <label class="check"><input type="checkbox" id="bot-autonomous" checked> เดินงานและประสานงานด้วยตัวเองได้</label>
-                <button type="submit" class="primary" id="save-bot-btn">+ บันทึก Bot</button>
+                <label class="check"><input type="checkbox" id="bot-autonomous" checked> ทำงานอิสระ</label>
+                <label class="check"><input type="checkbox" id="bot-report-isolated" checked> รายงานเฉพาะหัวหน้าทีม &amp; User (เว้นแต่สั่งให้คุยกับ Bot อื่น)</label>
+                <button type="submit" class="primary" id="save-bot-btn">+ บันทึก Bot &amp; Profile</button>
               </div>
             </form>
             <div class="plate form-stack">
