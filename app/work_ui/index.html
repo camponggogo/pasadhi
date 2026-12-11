@@ -257,7 +257,7 @@
               <small>รองรับเอกสาร · PDF · โค้ด · รูปภาพ · เสียง · วิดีโอ (สูงสุด 12 ไฟล์พร้อมกัน)</small>
             </div>
             <label for="prompt" class="sr-only">ข้อความ</label>
-            <textarea id="prompt" placeholder="พิมพ์ข้อความ วางลิงก์ URL หรือลากวางไฟล์หลายไฟล์ที่นี่… (บรรทัดเดียวกด Enter ส่งได้ทันที)" rows="3" maxlength="24000" required></textarea>
+            <textarea id="prompt" placeholder="พิมพ์ข้อความ, วาง Clipboard (Ctrl+V ข้อความ / รูปภาพ / URL) หรือลากวางไฟล์… (บรรทัดเดียวกด Enter ส่งได้ทันที)" rows="3" maxlength="24000" required></textarea>
             <div id="attachments-tray" class="attachments-tray" aria-live="polite" hidden></div>
             <div id="chat-url-bar" class="chat-url-bar" aria-live="polite" hidden>
               <div id="chat-url-pills" class="chat-url-pills"></div>
@@ -265,6 +265,7 @@
             </div>
             <div class="actions">
               <label class="button subtle" title="เลือกได้หลายไฟล์พร้อมกัน (เอกสาร, PDF, Word, Excel, PPT, รูปภาพ, เสียง, วิดีโอ, CAD/3D)">แนบไฟล์ / สื่อ <input id="image-file" class="sr-only" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.svg,.pdf,.md,.txt,.csv,.tsv,.json,.xml,.yaml,.yml,.toml,.ini,.log,.html,.htm,.css,.js,.ts,.tsx,.jsx,.py,.rs,.go,.cpp,.cc,.c,.h,.hpp,.java,.kt,.sh,.ps1,.sql,.docx,.xlsx,.pptx,.wav,.mp3,.m4a,.flac,.ogg,.aac,.opus,.mp4,.mov,.mkv,.webm,.avi,.m4v,.stl,.obj,.ply,.dxf,.gltf,.glb,.step,.stp,.iges,.igs,.fbx"></label>
+              <button type="button" class="subtle" id="paste-clipboard" title="วางข้อความ, รูปภาพ หรือ URL จาก Clipboard">📋 วาง Clipboard</button>
               <button type="button" class="subtle" id="ocr-attachment" hidden>OCR → Markdown</button>
               <button type="button" class="subtle" id="camera">กล้อง</button>
               <button type="button" class="voice" id="mic" aria-pressed="false">
@@ -879,6 +880,8 @@
               <button type="button" class="subtle" id="browser-back" disabled>←</button>
               <input id="browser-url" placeholder="พิมพ์ URL เช่น http://crm.pasadhi.local:8088/ หรือ http://127.0.0.1:8000 หรือ https://campong.co.th/projects/pasadhi/">
               <button type="submit" class="primary" id="browser-go">เปิดเว็บ</button>
+              <select id="main-os-browser-select" class="os-browser-select" title="เลือก Browser ของระบบ"></select>
+              <button type="button" class="subtle" id="main-browser-open-os" title="เปิด URL นี้ใน Browser จริงของ OS ทันที">🌐 เปิดใน Browser ของ OS</button>
               <button type="button" class="subtle" id="browser-save-rag" disabled>บันทึกเข้า RAG</button>
             </form>
             <p id="browser-meta" class="device-note" role="status">โหมดออฟไลน์ · เปิด <code>*.pasadhi.local</code> และ LAN IP ได้ทันที (ติ๊ก “อนุญาตออกอินเทอร์เน็ต” เพื่อเข้าเว็บภายนอก)</p>
@@ -1009,9 +1012,13 @@
         <div class="side-head">
           <div class="dash-seg" role="tablist" aria-label="แท็บ Side Window">
             <button type="button" class="dash-seg-btn active" data-side-tab="viewer">👁 ตัวแสดงผล</button>
-            <button type="button" class="dash-seg-btn" data-side-tab="terminal">💻 Terminal &amp; Compiler</button>
+            <button type="button" class="dash-seg-btn" data-side-tab="terminal">💻 Terminal</button>
+            <button type="button" class="dash-seg-btn" data-side-tab="browser">🌐 Browser</button>
           </div>
-          <button type="button" class="quiet" id="side-window-close" aria-label="ปิด Side Window" title="ปิด Side Window">×</button>
+          <div class="side-head-actions">
+            <button type="button" class="primary storage-mini-btn" id="side-capture-chat" title="จับภาพหน้าต่าง Side Window ส่งเข้าช่องแชตทันที">📸 Capture to Chat</button>
+            <button type="button" class="quiet" id="side-window-close" aria-label="ปิด Side Window" title="ปิด Side Window">×</button>
+          </div>
         </div>
 
         <div id="side-tab-viewer" class="side-pane">
@@ -1019,6 +1026,11 @@
             <label class="button subtle storage-mini-btn" title="เปิดไฟล์เพื่อแสดงผลใน Side Window">เปิดไฟล์ <input id="side-open-file" class="sr-only" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.bmp,.tif,.tiff,.svg,.pdf,.md,.txt,.csv,.tsv,.json,.xml,.yaml,.yml,.html,.css,.js,.ts,.py,.rs,.go,.cpp,.c,.h,.java,.sh,.ps1,.sql,.docx,.xlsx,.pptx,.wav,.mp3,.m4a,.flac,.ogg,.mp4,.mov,.mkv,.webm,.avi,.stl,.obj,.ply,.dxf,.gltf,.glb,.step,.stp,.iges,.igs,.fbx"></label>
             <input id="side-open-url" placeholder="วาง URL หรือพาธไฟล์ใน Workspace แล้วกดเปิด…">
             <button type="button" class="primary storage-mini-btn" id="side-open-go">เปิดดู</button>
+          </div>
+          <div class="side-viewer-toolbar">
+            <button type="button" class="subtle storage-mini-btn" id="side-open-vscode" title="เปิดไฟล์ที่แสดงอยู่นี้ใน VS Code ทันที" disabled>📝 เปิดไฟล์นี้ใน VS Code</button>
+            <button type="button" class="subtle storage-mini-btn" id="side-open-ws-vscode" title="เปิดโฟลเดอร์ Workspace ทั้งหมดใน VS Code">📁 เปิด Workspace ใน VS Code</button>
+            <small id="side-vscode-badge" class="hardware-detail">VS Code: กำลังตรวจสอบ…</small>
           </div>
           <div id="side-viewer-header" class="side-viewer-header" hidden>
             <strong id="side-viewer-title"></strong>
@@ -1030,29 +1042,52 @@
         </div>
 
         <div id="side-tab-terminal" class="side-pane" hidden>
-          <div class="form-stack">
-            <div class="side-term-row">
-              <select id="side-term-shell" style="width:auto;min-width:115px">
-                <option value="auto">Auto Shell</option>
-                <option value="powershell">PowerShell</option>
-                <option value="pwsh">pwsh 7+</option>
-                <option value="cmd">CMD</option>
-                <option value="bash">Bash</option>
-                <option value="sh">sh</option>
-              </select>
-              <input id="side-term-cmd" placeholder="พิมพ์คำสั่ง Terminal / PowerShell / Command…">
-              <button type="button" class="primary storage-mini-btn" id="side-term-run">รัน</button>
-            </div>
-            <pre id="side-term-out" class="side-console">ผลลัพธ์ Terminal จะแสดงที่นี่…</pre>
+          <div class="side-term-toolbar">
+            <select id="side-term-shell" title="เลือก Shell ของ OS"></select>
+            <span id="side-term-status" class="side-term-status">OS Shell: กำลังเชื่อมต่อ…</span>
+            <button type="button" class="subtle storage-mini-btn" id="side-term-restart" title="เริ่ม Session Terminal ใหม่">▶ เริ่มใหม่</button>
+            <button type="button" class="subtle storage-mini-btn" id="side-term-clear" title="ล้างหน้าจอ Terminal (Ctrl+L)">ล้างจอ</button>
+            <button type="button" class="subtle storage-mini-btn" id="side-term-stop" title="ปิด Session ปัจจุบัน">หยุด</button>
+            <button type="button" class="primary storage-mini-btn" id="side-term-native" title="เปิดหน้าต่าง Terminal จริงของระบบปฏิบัติการ">🖥 เปิด OS Terminal</button>
           </div>
-          <div class="form-stack" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
-            <div class="side-term-row">
-              <select id="side-comp-lang" style="flex:1"></select>
-              <button type="button" class="primary storage-mini-btn" id="side-comp-run">Compile &amp; Run</button>
+          <div id="term-emulator" class="term-emulator">
+            <pre id="side-term-out" class="side-console side-console-live">เชื่อมต่อ Interactive OS Terminal…</pre>
+            <div class="side-term-prompt-row">
+              <span id="side-term-prompt-label" class="side-term-prompt-label">&gt;</span>
+              <input id="side-term-cmd" class="side-term-input" autocomplete="off" spellcheck="false" placeholder="พิมพ์คำสั่ง OS แล้วกด Enter (↑/↓ ดูประวัติ, Ctrl+L ล้างจอ)…">
+              <button type="button" class="primary storage-mini-btn" id="side-term-run">ส่ง</button>
             </div>
-            <input id="side-comp-file" placeholder="พาธไฟล์ใน Workspace (ไม่บังคับ หากไม่ระบุจะรันโค้ดด้านล่าง)">
-            <textarea id="side-comp-code" rows="5" placeholder="วางซอร์สโค้ดภาษาใดก็ได้เพื่อคอมไพล์และรันทันที…"></textarea>
-            <pre id="side-comp-out" class="side-console">ผลลัพธ์ Compiler จะแสดงที่นี่…</pre>
+          </div>
+          <details class="vps-catalog side-comp-drawer">
+            <summary>⚙ Polyglot Compiler &amp; Runner (22+ ภาษา)</summary>
+            <div class="form-stack" style="margin-top:6px">
+              <div class="side-term-row">
+                <select id="side-comp-lang" style="flex:1"></select>
+                <button type="button" class="primary storage-mini-btn" id="side-comp-run">Compile &amp; Run</button>
+              </div>
+              <input id="side-comp-file" placeholder="พาธไฟล์ใน Workspace (ไม่บังคับ หากไม่ระบุจะรันโค้ดด้านล่าง)">
+              <textarea id="side-comp-code" rows="4" placeholder="วางซอร์สโค้ดภาษาใดก็ได้เพื่อคอมไพล์และรันทันที…"></textarea>
+              <pre id="side-comp-out" class="side-console">ผลลัพธ์ Compiler จะแสดงที่นี่…</pre>
+            </div>
+          </details>
+        </div>
+
+        <div id="side-tab-browser" class="side-pane" hidden>
+          <div class="side-open-bar">
+            <input id="side-browser-url" placeholder="พิมพ์ URL เช่น https://... หรือ http://127.0.0.1:8000 หรือ http://app.pasadhi.local:8080">
+            <button type="button" class="primary storage-mini-btn" id="side-browser-go">โหลด</button>
+          </div>
+          <div class="side-viewer-toolbar">
+            <select id="side-os-browser-select" class="os-browser-select" title="เลือก Browser ของระบบ"></select>
+            <button type="button" class="primary storage-mini-btn" id="side-browser-os-open" title="เปิด URL นี้ใน Browser จริงของ OS ทันที">🌐 เปิดใน OS Browser</button>
+            <select id="side-browser-mode" title="โหมดแสดงผลใน Side Window">
+              <option value="safe">Safe Reader</option>
+              <option value="frame">Live Frame (Localhost / Web)</option>
+            </select>
+            <small id="side-browser-status" class="hardware-detail"></small>
+          </div>
+          <div id="side-browser-body" class="side-viewer-body">
+            <p class="device-note">พิมพ์ URL ด้านบนเพื่อเปิดดูใน Side Window หรือกด “🌐 เปิดใน OS Browser” เพื่อเปิดด้วยเบราว์เซอร์จริงของระบบ (เช่น Chrome, Edge, Firefox, Safari) และกด “📸 Capture to Chat” เพื่อจับภาพส่งเข้าแชตได้ทันที</p>
           </div>
         </div>
       </aside>

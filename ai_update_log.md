@@ -4,6 +4,30 @@
 
 ---
 
+## 2026-12-11 13:03 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** อัปเกรด Side Window (`Terminal จริงของ OS`, `เปิดไฟล์/Workspace ใน VS Code`, `Tab Browser เปิดใน OS Browser`, `📸 Capture to Chat`) และอัปเกรดการวาง Clipboard ใน Chat (`Text`, `Image`, `URL`)
+- **วิธีแก้ไข:**
+  - `app/work_terminal.py`:
+    - เพิ่ม `detect_os_shells()` ดึง Shell จริงที่ติดตั้งบน OS (`pwsh 7+`, `powershell`, `cmd`, `bash`, `sh`, `zsh`) และตรวจสอบ Native Terminal ของ OS (`wt`/`Terminal.app`/`gnome-terminal` เป็นต้น)
+    - เพิ่ม `InteractiveTerminalSession` และ `TerminalSessionManager` รัน Interactive Shell แบบ Stateful (จำกัดสูงสุด 6 session, ป้องกัน destructive command และบังคับสิทธิ์ `terminal_permissions`) พร้อม `open_native_os_terminal()`
+    - เพิ่ม `detect_vscode()`, `open_in_vscode()` (เปิดไฟล์/โฟลเดอร์ Workspace ใน VS Code โดยเช็ค symlink และใช้ `shell=False`), `detect_os_browsers()` และ `open_in_os_browser()` (บังคับ allowlist เฉพาะ `http://` และ `https://` ป้องกัน `javascript:`/`file://`)
+  - `app/work_gui.py`:
+    - ผูก `TerminalSessionManager` เข้ากับ `Workspace` (ปิดเซสชันอัตโนมัติใน `Workspace.close()`), เพิ่ม API `GET /api/side-tools`, `GET /api/terminal-session/poll`, `POST /api/terminal-session/{start,input,close}`, `POST /api/terminal-open-native`, `POST /api/open-vscode`, `POST /api/open-os-browser` พร้อมบันทึก Encrypted Audit Log
+    - เพิ่มข้อมูล `attachment`, `workspace_path`, `openable_in_vscode` ใน `preview_file()` และเปิด CSP `frame-src` สำหรับ Live Frame
+  - `app/work_ui/index.html`, `app/work_ui/work.css`, `app/work_ui/work.js`:
+    - เปลี่ยน Side Window Tab `Terminal` เป็น Terminal Emulator จริงที่เชื่อมต่อ Interactive Shell ของ OS พร้อมปุ่ม `🖥 เปิด OS Terminal`, ประวัติคำสั่ง (`↑/↓`), `Ctrl+L` ล้างจอ และเก็บ Compiler ไว้ใน Drawer
+    - เพิ่มปุ่ม `📝 เปิดไฟล์นี้ใน VS Code` / `📁 เปิด Workspace ใน VS Code` ใน Side Viewer, เพิ่ม Tab `🌐 Browser` (พร้อม Safe Reader / Live Frame และปุ่มเปิดใน Browser ของ OS ทั้งใน Side Window และหน้า Browser หลัก), เพิ่มปุ่ม `📸 Capture to Chat` จับภาพ Canvas/Image/Video/Terminal/Viewer/Browser เป็น `.png` แนบเข้าช่อง Chat ทันที
+    - อัปเกรด `onpaste` และปุ่ม `📋 วาง Clipboard` รองรับทั้ง Text, Image (จาก Clipboard Screenshot/Items ที่ไม่มีชื่อไฟล์) และ URL (`text/plain`, `text/uri-list`, `<a href>`) พร้อมแสดงใน `#chat-url-bar`
+  - `app/test_work.py`: เพิ่ม 4 ชุดทดสอบ (`test_detect_os_shells_vscode_and_os_browsers`, `test_interactive_terminal_session_manager_lifecycle`, `test_workspace_side_tools_vscode_browser_and_terminal_session_api`, `test_side_window_capture_and_clipboard_ui_elements_present`)
+- **วันเวลา:** 2026-12-11 13:03 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - **CVE / CISA KEV Audit:** สแกนด้วย `scan_kev.py` เทียบ `D:\Projects\#CVE\known_exploited_vulnerabilities 09-02-2026.csv` (1,810 records) → **0 matches**; ตรวจ scheme allowlist (`http`/`https` เท่านั้น) ใน `open_in_os_browser`, ป้องกัน Symlink และไม่ใช้ `shell=True` ใน `open_in_vscode` / `InteractiveTerminalSession`
+  - **Tests & Syntax:** `node --check` ผ่านทั้ง `work.js` และ `bot_float.js`; ตรวจรวมหลัง rebase บน `origin/main` ครบทุกชุดทดสอบ
+- **ค้าง/ต่อไป:**
+  - Push ขึ้น `origin/main` และอัปเดต tag `v1.1.4` เพื่อทริกเกอร์ GitHub Actions Release Build
+
+---
+
 ## 2026-12-07 19:31 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** Worker List ไม่แสดง UI รายการกลุ่มเมื่อไม่พบ LAN announcement หรือ Coordinator timeout แม้ dropdown ยังมีโปรไฟล์.
 - **วิธีแก้ไข:** เพิ่ม local-only `profile_summaries()` แบบเลือกคืนเฉพาะ metadata ที่จำเป็น และแนบ `profiles` ใน `/api/fleet-groups` (ยังเก็บ `groups` เดิมเพื่อ compatibility). UI รวม saved profiles + discovered endpoints + local broadcasts, แสดง count/empty state ชัดเจน และ deduplicate ตาม ID/host/port เพื่อไม่ซ่อนกลุ่มชื่อเดียวคนละ endpoint. Scan ว่างหรือ TCP failure ไม่ล้าง saved group cards. กลุ่มที่เลือกยังคงชื่อและมีปุ่มลองเชื่อมต่อใหม่; ระบุแยกว่าพบประกาศ / ยังไม่พบประกาศ / ติดต่อ Coordinator ไม่ได้ โดยไม่อ้างว่าออนไลน์จาก announcement อย่างเดียว.

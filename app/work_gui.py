@@ -540,6 +540,7 @@ class Workspace:
         self.lan_server = work_groups.LanGroupServer(local_worker_provider=self.worker_resources)
         self.lan_heartbeat = work_groups.LanHeartbeatRunner(resource_provider=self.worker_resources)
         self.domain_gateway = work_domains.LocalDomainGateway()
+        self.terminal_sessions = work_terminal.TerminalSessionManager()
         self.agent_org = work_agents_org.AgentOrganization(self.config.parent)
         self.admin = work_audit.AdminGovernor(self.config.parent)
         self.events = deque()
@@ -645,6 +646,7 @@ class Workspace:
             pass
 
     def close(self):
+        self.terminal_sessions.close_all()
         self.domain_gateway.close()
         self.lan_heartbeat.close()
         self.lan_server.close()
@@ -831,11 +833,90 @@ class Workspace:
         return self.terminal_status()
 
     def terminal_status(self):
+        os_info = work_terminal.detect_os_shells()
         return {
             'permissions': self.terminal_permissions(),
             'shells': list(work_terminal.ALLOWED_SHELLS),
+            'os_shells': os_info,
             'toolchains': work_terminal.detect_toolchains(),
+            'vscode': work_terminal.detect_vscode(),
+            'browsers': work_terminal.detect_os_browsers(),
         }
+
+    def side_tools_status(self):
+        return {
+            'os_shells': work_terminal.detect_os_shells(),
+            'vscode': work_terminal.detect_vscode(),
+            'browsers': work_terminal.detect_os_browsers(),
+            'terminal_permissions': self.terminal_permissions(),
+            'browser_permissions': self.browser_permissions(),
+        }
+
+    def terminal_session_start(self, payload):
+        perms = self.terminal_permissions()
+        ws = str(payload.get('workspace') or '').strip() or None
+        shell = str(payload.get('shell') or perms.get('default_shell') or 'auto')
+        res = self.terminal_sessions.start(
+            shell=shell, cwd=payload.get('cwd') or None, workspace=ws, permissions=perms,
+        )
+        self.audit('terminal', 'session_start', detail=f'shell={res.get("shell")} cwd={res.get("cwd")}')
+        return res
+
+    def terminal_session_input(self, payload):
+        perms = self.terminal_permissions()
+        sid = str(payload.get('session_id') or '').strip()
+        cmd = str(payload.get('command') or '')
+        res = self.terminal_sessions.send_input(sid, cmd, permissions=perms)
+        self.audit('terminal', 'session_input', detail=f'id={sid} :: {cmd[:200]}')
+        return res
+
+    def terminal_session_poll(self, session_id, since_seq=0):
+        return self.terminal_sessions.poll(str(session_id or '').strip(), int(since_seq or 0))
+
+    def terminal_session_close(self, payload):
+        sid = str(payload.get('session_id') or '').strip()
+        self.terminal_sessions.close(sid)
+        self.audit('terminal', 'session_close', detail=f'id={sid}')
+        return {'ok': True}
+
+    def open_native_terminal(self, payload):
+        perms = self.terminal_permissions()
+        ws = str(payload.get('workspace') or '').strip() or None
+        shell = str(payload.get('shell') or perms.get('default_shell') or 'auto')
+        res = work_terminal.open_native_os_terminal(
+            shell=shell, cwd=payload.get('cwd') or None, workspace=ws, permissions=perms,
+        )
+        self.audit('terminal', 'open_native_terminal', detail=f'shell={res.get("shell")} cwd={res.get("cwd")}')
+        return res
+
+    def open_in_vscode(self, payload):
+        line = int(payload['line']) if payload.get('line') else None
+        if payload.get('attachment'):
+            target = self.lookup(str(payload['attachment']))
+        elif payload.get('workspace') and payload.get('path'):
+            if not self.workspace_permissions()['granted']:
+                raise PermissionError('เปิดสิทธิ์ Workspace ก่อนเปิดไฟล์ใน VS Code')
+            ws_root = Path(str(payload['workspace'])).expanduser().resolve(strict=True)
+            target = work_agent.workspace_file(ws_root, str(payload['path']))
+        elif payload.get('workspace'):
+            if not self.workspace_permissions()['granted']:
+                raise PermissionError('เปิดสิทธิ์ Workspace ก่อนเปิดโฟลเดอร์ใน VS Code')
+            ws_root = Path(str(payload['workspace'])).expanduser().resolve(strict=True)
+            if not ws_root.is_dir():
+                raise ValueError('โฟลเดอร์ Workspace ไม่ถูกต้อง')
+            target = ws_root
+        else:
+            raise ValueError('ระบุไฟล์แนบ หรือพาธใน Workspace ที่ต้องการเปิดใน VS Code')
+        res = work_terminal.open_in_vscode(target, line=line)
+        self.audit('side_window', 'open_vscode', detail=str(target)[:240])
+        return res
+
+    def open_in_os_browser(self, payload):
+        raw_url = str(payload.get('url') or '').strip()
+        browser_id = str(payload.get('browser') or 'default').strip()
+        res = work_terminal.open_in_os_browser(raw_url, browser_id=browser_id)
+        self.audit('browser', 'open_os_browser', detail=f'{res.get("browser")}: {res.get("url", "")[:220]}')
+        return res
 
     def run_terminal(self, payload):
         perms = self.terminal_permissions()
@@ -904,6 +985,7 @@ class Workspace:
             fpath = self.lookup(str(payload['attachment']))
             display_name = Path(str(payload.get('name') or fpath.name)).name
             server_file = fpath.name
+            extra_ref = {'attachment': server_file, 'openable_in_vscode': True}
         elif payload.get('workspace') and payload.get('path'):
             if not self.workspace_permissions()['granted']:
                 raise ValueError('เปิดสิทธิ์ Workspace ก่อนเปิดดูไฟล์จาก Workspace')
@@ -914,6 +996,7 @@ class Workspace:
             staged = self.file(fpath.suffix.lower() or '.txt')
             shutil.copy2(fpath, staged)
             server_file = staged.name
+            extra_ref = {'attachment': server_file, 'workspace_path': str(payload['path']), 'openable_in_vscode': True}
         else:
             raise ValueError('ระบุไฟล์แนบ พาธใน Workspace หรือ URL ที่ต้องการเปิดใน Side Window')
 
@@ -923,13 +1006,13 @@ class Workspace:
 
         if suffix in IMAGE_UPLOADS:
             return {'kind': 'image', 'file': server_file, 'name': display_name,
-                    'mime': FILE_MIMES.get(suffix, 'image/png'), 'size_bytes': size_bytes}
+                    'mime': FILE_MIMES.get(suffix, 'image/png'), 'size_bytes': size_bytes, **extra_ref}
         if suffix in VIDEO_UPLOADS:
             return {'kind': 'video', 'file': server_file, 'name': display_name,
-                    'mime': FILE_MIMES.get(suffix, 'video/mp4'), 'duration': probe_media_duration(fpath), 'size_bytes': size_bytes}
+                    'mime': FILE_MIMES.get(suffix, 'video/mp4'), 'duration': probe_media_duration(fpath), 'size_bytes': size_bytes, **extra_ref}
         if suffix in AUDIO_UPLOADS:
             return {'kind': 'audio', 'file': server_file, 'name': display_name,
-                    'mime': FILE_MIMES.get(suffix, 'audio/wav'), 'duration': probe_media_duration(fpath), 'size_bytes': size_bytes}
+                    'mime': FILE_MIMES.get(suffix, 'audio/wav'), 'duration': probe_media_duration(fpath), 'size_bytes': size_bytes, **extra_ref}
         if suffix == '.pdf':
             md, pages = '', 1
             try:
@@ -938,10 +1021,10 @@ class Workspace:
                 pages = int(ocr_res.get('pages') or 1)
             except Exception as exc:
                 md = f'ไม่สามารถแปลงข้อความ OCR ได้: {exc}'
-            return {'kind': 'pdf', 'file': server_file, 'name': display_name, 'pages': pages, 'markdown': md, 'size_bytes': size_bytes}
+            return {'kind': 'pdf', 'file': server_file, 'name': display_name, 'pages': pages, 'markdown': md, 'size_bytes': size_bytes, **extra_ref}
         if suffix in OFFICE_UPLOADS:
             data = extract_office_structured(fpath)
-            return {**data, 'name': display_name, 'size_bytes': size_bytes}
+            return {**data, 'name': display_name, 'size_bytes': size_bytes, **extra_ref}
         if suffix in ('.csv', '.tsv'):
             delim = '\t' if suffix == '.tsv' else ','
             text = fpath.read_text(encoding='utf-8', errors='replace')[:200_000]
@@ -950,13 +1033,13 @@ class Workspace:
                 rows.append([cell[:200] for cell in row[:30]])
                 if len(rows) >= 150:
                     break
-            return {'kind': 'spreadsheet', 'name': display_name, 'sheets': [{'name': display_name, 'rows': rows}], 'size_bytes': size_bytes}
+            return {'kind': 'spreadsheet', 'name': display_name, 'sheets': [{'name': display_name, 'rows': rows}], 'size_bytes': size_bytes, **extra_ref}
         if suffix in CAD3D_UPLOADS:
             cad = parse_cad3d_preview(fpath)
-            return {**cad, 'name': display_name, 'size_bytes': size_bytes}
+            return {**cad, 'name': display_name, 'size_bytes': size_bytes, **extra_ref}
         raw_text = fpath.read_text(encoding='utf-8', errors='replace')[:64000]
         kind = 'markdown' if suffix == '.md' else 'code'
-        return {'kind': kind, 'name': display_name, 'language': suffix.lstrip('.'), 'text': raw_text, 'size_bytes': size_bytes}
+        return {'kind': kind, 'name': display_name, 'language': suffix.lstrip('.'), 'text': raw_text, 'size_bytes': size_bytes, **extra_ref}
 
     def update_skills(self, payload):
         workspace = payload.get('workspace') or None
@@ -2332,7 +2415,7 @@ class WorkRequest(BaseHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'no-referrer')
-        self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'")
+        self.send_header('Content-Security-Policy', "default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; frame-src 'self' http://127.0.0.1:* http://localhost:* https:; frame-ancestors 'none'; base-uri 'none'")
         self.end_headers()
 
     def respond(self, code, value):
@@ -2416,6 +2499,13 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.respond(200, state.ui_preferences())
             elif path == '/api/terminal-status':
                 self.respond(200, state.terminal_status())
+            elif path == '/api/side-tools':
+                self.respond(200, state.side_tools_status())
+            elif path == '/api/terminal-session/poll':
+                qs = parse_qs(urlsplit(self.path).query)
+                sid = (qs.get('id') or [''])[0]
+                seq = int((qs.get('since') or ['0'])[0])
+                self.respond(200, state.terminal_session_poll(sid, seq))
             elif path == '/api/admin-status':
                 self.respond(200, state.admin.status())
             elif path == '/api/audit-logs':
@@ -2518,6 +2608,18 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.respond(200, state.save_terminal_permissions(payload))
             elif self.path == '/api/terminal-run':
                 self.respond(200, state.run_terminal(payload))
+            elif self.path == '/api/terminal-session/start':
+                self.respond(200, state.terminal_session_start(payload))
+            elif self.path == '/api/terminal-session/input':
+                self.respond(200, state.terminal_session_input(payload))
+            elif self.path == '/api/terminal-session/close':
+                self.respond(200, state.terminal_session_close(payload))
+            elif self.path == '/api/terminal-open-native':
+                self.respond(200, state.open_native_terminal(payload))
+            elif self.path == '/api/open-vscode':
+                self.respond(200, state.open_in_vscode(payload))
+            elif self.path == '/api/open-os-browser':
+                self.respond(200, state.open_in_os_browser(payload))
             elif self.path == '/api/compiler-run':
                 self.respond(200, state.run_compiler(payload))
             elif self.path == '/api/admin-auth':

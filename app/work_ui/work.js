@@ -1613,14 +1613,131 @@ $('chat-form').onsubmit = handle(async event => {
   renderChatUrlBar();
 });
 $('prompt').oninput = () => renderChatUrlBar();
-$('prompt').onpaste = handle(async event => {
-  const clipFiles = event.clipboardData?.files;
-  if (clipFiles && clipFiles.length > 0) {
-    event.preventDefault();
-    await addMultiFiles(clipFiles);
+function insertPromptText(snippet) {
+  const el = $('prompt');
+  if (!el || !snippet) return;
+  const start = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
+  const end = typeof el.selectionEnd === 'number' ? el.selectionEnd : el.value.length;
+  const next = el.value.slice(0, start) + snippet + el.value.slice(end);
+  el.value = next.slice(0, 24000);
+  const pos = Math.min(start + snippet.length, el.value.length);
+  try { el.setSelectionRange(pos, pos); } catch { /* ignore */ }
+  renderChatUrlBar();
+}
+function normalizeClipboardFiles(fileListOrItems, allowImageItems = true) {
+  const out = [];
+  const seen = new Set();
+  const pushFile = (f) => {
+    if (!f || !f.size) return;
+    let name = (f.name || '').trim();
+    if (!name || /^image\.(png|jpe?g|webp|gif)$/i.test(name) || name === 'blob') {
+      const ext = (f.type || '').split('/')[1]?.replace('jpeg', 'jpg')?.replace(/[^a-z0-9]/gi, '') || 'png';
+      name = `clipboard-${Date.now()}-${out.length + 1}.${ext}`;
+      f = new File([f], name, {type: f.type || 'image/png'});
+    }
+    const key = `${name}:${f.size}:${f.type}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(f);
+    }
+  };
+  if (fileListOrItems?.files) {
+    for (const f of fileListOrItems.files) pushFile(f);
   }
-  setTimeout(renderChatUrlBar, 0);
+  if (allowImageItems && fileListOrItems?.items) {
+    for (const item of fileListOrItems.items) {
+      if (item.kind === 'file') {
+        const f = item.getAsFile?.();
+        if (f) pushFile(f);
+      }
+    }
+  }
+  return out;
+}
+function extractUrlFromHtmlOrUriList(cd) {
+  const uriList = cd?.getData?.('text/uri-list') || '';
+  for (const line of uriList.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (trimmed && !trimmed.startsWith('#') && /^https?:\/\//i.test(trimmed)) return trimmed;
+  }
+  const html = cd?.getData?.('text/html') || '';
+  const m = html.match(/href=["'](https?:\/\/[^"']+)["']/i);
+  return m ? m[1] : '';
+}
+$('prompt').onpaste = handle(async event => {
+  const cd = event.clipboardData;
+  if (!cd) return;
+  const plainText = cd.getData?.('text/plain') || '';
+  const extraUrl = !plainText ? extractUrlFromHtmlOrUriList(cd) : '';
+  const hasRealFiles = Boolean(cd.files && cd.files.length > 0);
+  const files = normalizeClipboardFiles(cd, hasRealFiles || !plainText);
+  if (files.length > 0) {
+    if (!plainText && !extraUrl) event.preventDefault();
+    await addMultiFiles(files);
+  }
+  if (extraUrl) {
+    event.preventDefault();
+    insertPromptText(extraUrl);
+  } else {
+    setTimeout(renderChatUrlBar, 0);
+  }
 });
+if ($('paste-clipboard')) {
+  $('paste-clipboard').onclick = handle(async () => {
+    let pastedAny = false;
+    if (navigator.clipboard?.read) {
+      try {
+        const items = await navigator.clipboard.read();
+        const filesToAdd = [];
+        let clipText = '';
+        let clipUrl = '';
+        for (const item of items) {
+          for (const type of item.types || []) {
+            if (type.startsWith('image/')) {
+              const blob = await item.getType(type);
+              const ext = type.split('/')[1]?.replace('jpeg', 'jpg')?.replace(/[^a-z0-9]/gi, '') || 'png';
+              filesToAdd.push(new File([blob], `clipboard-${Date.now()}-${filesToAdd.length + 1}.${ext}`, {type}));
+            } else if (type === 'text/plain' && !clipText) {
+              clipText = await (await item.getType(type)).text();
+            } else if (type === 'text/uri-list' && !clipUrl) {
+              const rawUri = await (await item.getType(type)).text();
+              const line = rawUri.split(/\r?\n/).map(s => s.trim()).find(s => s && !s.startsWith('#') && /^https?:\/\//i.test(s));
+              if (line) clipUrl = line;
+            } else if (type === 'text/html' && !clipUrl) {
+              const html = await (await item.getType(type)).text();
+              const m = html.match(/href=["'](https?:\/\/[^"']+)["']/i);
+              if (m) clipUrl = m[1];
+            }
+          }
+        }
+        if (filesToAdd.length) {
+          await addMultiFiles(filesToAdd);
+          pastedAny = true;
+        }
+        const textToInsert = clipText || clipUrl;
+        if (textToInsert) {
+          insertPromptText(textToInsert);
+          pastedAny = true;
+        }
+      } catch { /* fall back to readText below */ }
+    }
+    if (!pastedAny && navigator.clipboard?.readText) {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text) {
+          insertPromptText(text);
+          pastedAny = true;
+        }
+      } catch { /* clipboard permission denied */ }
+    }
+    if (pastedAny) {
+      status('วางข้อมูลจาก Clipboard แล้ว');
+    } else {
+      $('prompt').focus();
+      status('กด Ctrl+V ในช่องข้อความเพื่อวาง Text, รูปภาพ หรือ URL ได้ทันที');
+    }
+  });
+}
 if ($('chat-allow-internet')) {
   $('chat-allow-internet').onchange = handle(async () => {
     const enabled = $('chat-allow-internet').checked;
@@ -2711,6 +2828,17 @@ if ($('browser-form')) {
   $('browser-form').onsubmit = handle(async event => {
     event.preventDefault();
     await openBrowserUrl($('browser-url').value);
+  });
+}
+if ($('main-browser-open-os')) {
+  $('main-browser-open-os').onclick = handle(async () => {
+    const raw = ($('browser-url')?.value || browserLastPage?.url || '').trim();
+    if (!raw) throw new Error('ระบุ URL ที่ต้องการเปิดใน Browser ของระบบ');
+    const res = await api('open-os-browser', {
+      url: raw,
+      browser: $('main-os-browser-select')?.value || 'default',
+    });
+    status(`เปิด ${res.url} ใน ${res.label || 'OS Browser'} แล้ว`);
   });
 }
 if ($('browser-back')) {
@@ -3962,22 +4090,47 @@ document.addEventListener('keydown', event => {
 let sideOpen = false;
 let sideTab = 'viewer';
 let cachedAdminStatus = {configured: false, unlocked: false, remaining_sec: 0};
+let lastSidePreview = null;
+let termSessionId = '';
+let termSinceSeq = 0;
+let termPollTimer = null;
+let termStarting = false;
+let termHistory = [];
+let termHistIdx = -1;
+let sideBrowserCurrentUrl = '';
+let cachedTerminalEnabled = false;
+
+function stopTermPolling() {
+  if (termPollTimer) {
+    clearInterval(termPollTimer);
+    termPollTimer = null;
+  }
+}
 
 function setSideWindow(open, tab = null) {
   sideOpen = Boolean(open);
   if ($('side-window')) $('side-window').hidden = !sideOpen;
   if ($('side-window-toggle')) $('side-window-toggle').setAttribute('aria-expanded', String(sideOpen));
+  if (!sideOpen) {
+    stopTermPolling();
+    return;
+  }
   if (tab) switchSideTab(tab);
+  else if (sideTab === 'terminal') void ensureTerminalSession(false);
 }
 
 function switchSideTab(tab) {
-  sideTab = tab === 'terminal' ? 'terminal' : 'viewer';
+  sideTab = tab === 'terminal' ? 'terminal' : (tab === 'browser' ? 'browser' : 'viewer');
   for (const btn of document.querySelectorAll('[data-side-tab]')) {
     btn.classList.toggle('active', btn.dataset.sideTab === sideTab);
   }
   if ($('side-tab-viewer')) $('side-tab-viewer').hidden = sideTab !== 'viewer';
   if ($('side-tab-terminal')) $('side-tab-terminal').hidden = sideTab !== 'terminal';
-  if (sideTab === 'terminal') void loadTerminalStatus();
+  if ($('side-tab-browser')) $('side-tab-browser').hidden = sideTab !== 'browser';
+  if (sideTab !== 'terminal') stopTermPolling();
+  void loadTerminalStatus().then(() => {
+    if (sideOpen && sideTab === 'terminal') void ensureTerminalSession(false);
+  });
 }
 
 if ($('side-window-toggle')) $('side-window-toggle').onclick = () => setSideWindow(!sideOpen);
@@ -4080,6 +4233,8 @@ async function previewInSideWindow(payload) {
   const body = $('side-viewer-body');
   const hdr = $('side-viewer-header');
   if (!body) return;
+  lastSidePreview = null;
+  if ($('side-open-vscode')) $('side-open-vscode').disabled = true;
   body.replaceChildren();
   const loading = document.createElement('p');
   loading.className = 'device-note';
@@ -4087,6 +4242,13 @@ async function previewInSideWindow(payload) {
   body.appendChild(loading);
   try {
     const data = await api('preview-file', payload);
+    lastSidePreview = {
+      ...data,
+      workspace: payload.workspace || $('workspace')?.value?.trim() || '',
+    };
+    if ($('side-open-vscode')) {
+      $('side-open-vscode').disabled = !Boolean(data.openable_in_vscode && (data.workspace_path || data.attachment));
+    }
     body.replaceChildren();
     if (hdr) {
       hdr.hidden = false;
@@ -4257,14 +4419,78 @@ if ($('side-open-go')) {
     }
   });
 }
+if ($('side-open-vscode')) {
+  $('side-open-vscode').onclick = handle(async () => {
+    const req = {};
+    const typedPath = ($('side-open-url')?.value || '').trim();
+    if (lastSidePreview?.workspace && lastSidePreview?.workspace_path) {
+      req.workspace = lastSidePreview.workspace;
+      req.path = lastSidePreview.workspace_path;
+    } else if (lastSidePreview?.attachment) {
+      req.attachment = lastSidePreview.attachment;
+    } else if (typedPath && !/^https?:\/\//i.test(typedPath)) {
+      req.workspace = $('workspace')?.value?.trim() || '';
+      req.path = typedPath;
+    } else {
+      throw new Error('เปิดไฟล์ในตัวแสดงผลหรือพิมพ์พาธไฟล์ Workspace ก่อน');
+    }
+    const res = await api('open-vscode', req);
+    status(`เปิด ${res.target} ใน VS Code แล้ว`);
+  });
+}
+if ($('side-open-ws-vscode')) {
+  $('side-open-ws-vscode').onclick = handle(async () => {
+    const ws = $('workspace')?.value?.trim() || '';
+    if (!ws) throw new Error('ระบุโฟลเดอร์ Workspace ในหน้าตั้งค่า/แชตก่อน');
+    const res = await api('open-vscode', {workspace: ws});
+    status(`เปิดโฟลเดอร์ ${res.target} ใน VS Code แล้ว`);
+  });
+}
 
-// === Terminal / PowerShell / Polyglot Compiler Permissions & Runner ===
+// === Interactive OS Terminal Emulator, OS Browser Tab, VS Code & Snapshot Capture ===
+function cleanTerminalText(text) {
+  return String(text || '')
+    .replace(/\x1b\][^\x07]*(?:\x07|\x1b\\)/g, '')
+    .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n');
+}
+
+function appendTerminalOutput(chunk, replace = false) {
+  const out = $('side-term-out');
+  if (!out) return;
+  const cleaned = cleanTerminalText(chunk);
+  if (replace) {
+    out.textContent = cleaned;
+  } else if (cleaned) {
+    let next = (out.textContent || '') + cleaned;
+    if (next.length > 60000) next = next.slice(-60000);
+    out.textContent = next;
+  }
+  out.scrollTop = out.scrollHeight;
+}
+
+function populateOsBrowserSelect(selectEl, browsers) {
+  if (!selectEl || !Array.isArray(browsers)) return;
+  const prev = selectEl.value;
+  selectEl.replaceChildren();
+  for (const br of browsers) {
+    if (!br.available && br.id !== 'default') continue;
+    selectEl.add(new Option(br.label || br.id, br.id));
+  }
+  if (!selectEl.options.length) selectEl.add(new Option('System Default Browser', 'default'));
+  if (prev && Array.from(selectEl.options).some(o => o.value === prev)) selectEl.value = prev;
+}
+
 function applyTerminalPermissions(perms) {
   if (!perms) return;
+  cachedTerminalEnabled = perms.enabled === true;
   if ($('term-perm-enabled')) $('term-perm-enabled').checked = perms.enabled === true;
   if ($('term-perm-compilers')) $('term-perm-compilers').checked = perms.allow_compilers !== false;
   if ($('term-default-shell') && perms.default_shell) $('term-default-shell').value = perms.default_shell;
-  if ($('side-term-shell') && perms.default_shell) $('side-term-shell').value = perms.default_shell;
+  if ($('side-term-shell') && perms.default_shell && Array.from($('side-term-shell').options).some(o => o.value === perms.default_shell)) {
+    $('side-term-shell').value = perms.default_shell;
+  }
 }
 
 async function loadTerminalStatus() {
@@ -4272,6 +4498,29 @@ async function loadTerminalStatus() {
   try {
     const data = await api('terminal-status');
     applyTerminalPermissions(data.permissions);
+
+    const shellSel = $('side-term-shell');
+    if (shellSel && data.os_shells && Array.isArray(data.os_shells.shells)) {
+      const prev = shellSel.value || data.permissions?.default_shell || 'auto';
+      shellSel.replaceChildren();
+      shellSel.add(new Option(`Auto OS Shell (${data.os_shells.os || 'host'})`, 'auto'));
+      for (const sh of data.os_shells.shells) {
+        if (!sh.available) continue;
+        shellSel.add(new Option(`✓ ${sh.label}`, sh.id));
+      }
+      if (prev && Array.from(shellSel.options).some(o => o.value === prev)) shellSel.value = prev;
+    }
+
+    if ($('side-vscode-badge')) {
+      const vsc = data.vscode || {};
+      $('side-vscode-badge').textContent = vsc.available
+        ? `VS Code: ✓ พร้อม (${vsc.extensions_count || 0} extensions)`
+        : 'VS Code: ไม่พบคำสั่ง code ใน PATH';
+    }
+
+    populateOsBrowserSelect($('side-os-browser-select'), data.browsers);
+    populateOsBrowserSelect($('main-os-browser-select'), data.browsers);
+
     const badges = $('term-toolchains-badges');
     if (badges && Array.isArray(data.toolchains)) {
       badges.replaceChildren();
@@ -4295,6 +4544,97 @@ async function loadTerminalStatus() {
   } catch { /* ignore */ }
 }
 
+async function pollTerminalSession() {
+  if (!termSessionId || !sideOpen || sideTab !== 'terminal') return;
+  try {
+    const res = await api('terminal-session/poll?id=' + encodeURIComponent(termSessionId) + '&since=' + encodeURIComponent(String(termSinceSeq)));
+    if (Array.isArray(res.chunks) && res.chunks.length) {
+      let combined = '';
+      for (const c of res.chunks) {
+        combined += c.text || '';
+        if (typeof c.seq === 'number' && c.seq > termSinceSeq) termSinceSeq = c.seq;
+      }
+      if (combined) appendTerminalOutput(combined, false);
+    }
+    if (typeof res.next_seq === 'number' && res.next_seq > termSinceSeq) termSinceSeq = res.next_seq;
+    if ($('side-term-status')) {
+      $('side-term-status').textContent = res.alive
+        ? `🟢 ${res.shell} · ${res.cwd}`
+        : `⚪ ${res.shell} ปิดแล้ว (exit ${res.exit_code ?? 0})`;
+    }
+    if (!res.alive) stopTermPolling();
+  } catch {
+    stopTermPolling();
+  }
+}
+
+async function ensureTerminalSession(forceRestart = false) {
+  if (termStarting) return null;
+  if (!forceRestart && termSessionId) {
+    if (!termPollTimer && sideOpen && sideTab === 'terminal') {
+      termPollTimer = setInterval(() => { void pollTerminalSession(); }, 250);
+    }
+    void pollTerminalSession();
+    return termSessionId;
+  }
+  termStarting = true;
+  try {
+    if (forceRestart && termSessionId) {
+      try { await api('terminal-session/close', {session_id: termSessionId}); } catch { /* ignore */ }
+      termSessionId = '';
+      stopTermPolling();
+    }
+    if (!cachedTerminalEnabled) {
+      if ($('side-term-status')) $('side-term-status').textContent = '🔒 เปิดสิทธิ์ Terminal ในหน้าตั้งค่าก่อนใช้งาน';
+      appendTerminalOutput('⚠ ยังไม่ได้เปิดสิทธิ์รัน Terminal / PowerShell\nไปที่ ตั้งค่า → Terminal & Command Permissions แล้วติ๊กเปิดสิทธิ์ก่อนเริ่มใช้งาน\n', true);
+      return null;
+    }
+    const res = await api('terminal-session/start', {
+      shell: $('side-term-shell')?.value || 'auto',
+      workspace: $('workspace')?.value?.trim() || '',
+    });
+    termSessionId = res.session_id;
+    termSinceSeq = 0;
+    appendTerminalOutput(`[Interactive OS Terminal: ${res.shell} @ ${res.cwd}]\n`, true);
+    if ($('side-term-prompt-label')) $('side-term-prompt-label').textContent = res.prompt || '>';
+    if ($('side-term-status')) $('side-term-status').textContent = `🟢 ${res.shell} · ${res.cwd}`;
+    stopTermPolling();
+    termPollTimer = setInterval(() => { void pollTerminalSession(); }, 250);
+    setTimeout(() => { void pollTerminalSession(); }, 80);
+    return termSessionId;
+  } catch (err) {
+    if ($('side-term-status')) $('side-term-status').textContent = '⚠ ' + err.message;
+    appendTerminalOutput('⚠ เปิด Terminal ไม่สำเร็จ: ' + err.message + '\n', true);
+    return null;
+  } finally {
+    termStarting = false;
+  }
+}
+
+async function sendInteractiveTerminalCommand(commandText) {
+  const cmd = String(commandText || '');
+  if (!cmd.trim()) return;
+  termHistory.unshift(cmd);
+  if (termHistory.length > 80) termHistory.pop();
+  termHistIdx = -1;
+  const sid = await ensureTerminalSession(false);
+  if (!sid) throw new Error('ยังไม่ได้เชื่อมต่อ OS Terminal (เปิดสิทธิ์ Terminal ในหน้าตั้งค่าก่อน)');
+  const promptPrefix = $('side-term-prompt-label')?.textContent || '>';
+  appendTerminalOutput(`\n${promptPrefix} ${cmd}\n`, false);
+  try {
+    await api('terminal-session/input', {session_id: sid, command: cmd});
+  } catch (err) {
+    appendTerminalOutput(`\n⚠ ${err.message}\n`, false);
+    if (/ไม่พบ Session|ปิดทำงานแล้ว/i.test(err.message)) {
+      termSessionId = '';
+    }
+    throw err;
+  }
+  setTimeout(() => { void pollTerminalSession(); }, 70);
+  setTimeout(() => { void pollTerminalSession(); }, 220);
+  setTimeout(() => { void pollTerminalSession(); }, 550);
+}
+
 async function saveTerminalPermissions() {
   const saved = await api('terminal-permissions', {
     enabled: Boolean($('term-perm-enabled')?.checked),
@@ -4314,18 +4654,272 @@ if ($('term-perm-compilers')) $('term-perm-compilers').onchange = handle(saveTer
 if ($('term-default-shell')) $('term-default-shell').onchange = handle(saveTerminalPermissions);
 if ($('open-side-terminal')) $('open-side-terminal').onclick = () => setSideWindow(true, 'terminal');
 
-if ($('side-term-run')) {
-  $('side-term-run').onclick = handle(async () => {
-    const command = ($('side-term-cmd')?.value || '').trim();
-    if (!command) return;
-    $('side-term-out').textContent = 'กำลังรันคำสั่ง…';
-    const res = await api('terminal-run', {
-      command,
+if ($('side-term-shell')) {
+  $('side-term-shell').onchange = handle(async () => {
+    if (sideOpen && sideTab === 'terminal') await ensureTerminalSession(true);
+  });
+}
+if ($('side-term-restart')) $('side-term-restart').onclick = handle(() => ensureTerminalSession(true));
+if ($('side-term-clear')) {
+  $('side-term-clear').onclick = () => {
+    if ($('side-term-out')) $('side-term-out').textContent = '';
+  };
+}
+if ($('side-term-stop')) {
+  $('side-term-stop').onclick = handle(async () => {
+    if (termSessionId) {
+      await api('terminal-session/close', {session_id: termSessionId});
+      termSessionId = '';
+    }
+    stopTermPolling();
+    if ($('side-term-status')) $('side-term-status').textContent = '⏹ หยุด Session แล้ว';
+    appendTerminalOutput('\n[Session ปิดแล้ว — กด "▶ เริ่มใหม่" เพื่อเปิด Terminal อีกครั้ง]\n', false);
+  });
+}
+if ($('side-term-native')) {
+  $('side-term-native').onclick = handle(async () => {
+    const res = await api('terminal-open-native', {
       shell: $('side-term-shell')?.value || 'auto',
       workspace: $('workspace')?.value?.trim() || '',
     });
-    $('side-term-out').textContent = `[${res.shell} · exit ${res.exit_code} · ${res.duration_ms} ms]\n${res.stdout || ''}${res.stderr ? '\n--- STDERR ---\n' + res.stderr : ''}`;
-    status(`รันคำสั่งเสร็จแล้ว (exit ${res.exit_code})`);
+    status(`เปิดหน้าต่าง ${res.terminal || res.shell} ของ OS แล้ว`);
+  });
+}
+if ($('side-term-out')) {
+  $('side-term-out').onclick = () => { $('side-term-cmd')?.focus(); };
+}
+if ($('side-term-cmd')) {
+  $('side-term-cmd').onkeydown = handle(async event => {
+    const el = $('side-term-cmd');
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      const val = el.value;
+      el.value = '';
+      await sendInteractiveTerminalCommand(val);
+    } else if (event.key === 'ArrowUp') {
+      if (!termHistory.length) return;
+      event.preventDefault();
+      termHistIdx = Math.min(termHistory.length - 1, termHistIdx + 1);
+      el.value = termHistory[termHistIdx] || '';
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      termHistIdx = Math.max(-1, termHistIdx - 1);
+      el.value = termHistIdx >= 0 ? (termHistory[termHistIdx] || '') : '';
+    } else if (event.ctrlKey && event.key.toLowerCase() === 'l') {
+      event.preventDefault();
+      if ($('side-term-out')) $('side-term-out').textContent = '';
+    }
+  });
+}
+if ($('side-term-run')) {
+  $('side-term-run').onclick = handle(async () => {
+    const el = $('side-term-cmd');
+    const command = (el?.value || '');
+    if (!command.trim()) return;
+    if (el) el.value = '';
+    await sendInteractiveTerminalCommand(command);
+  });
+}
+
+async function loadSideBrowserUrl(rawUrl) {
+  const url = String(rawUrl || '').trim();
+  if (!url) throw new Error('ระบุ URL ที่ต้องการเปิด');
+  sideBrowserCurrentUrl = url;
+  if ($('side-browser-url')) $('side-browser-url').value = url;
+  const body = $('side-browser-body');
+  if (!body) return;
+  const mode = $('side-browser-mode')?.value || 'safe';
+  if (mode === 'frame') {
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch {
+      throw new Error('รูปแบบ URL ไม่ถูกต้อง (ต้องขึ้นต้นด้วย http:// หรือ https://)');
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new Error('รองรับเฉพาะ http:// และ https://');
+    }
+    body.replaceChildren();
+    const note = document.createElement('small');
+    note.className = 'hardware-detail';
+    note.textContent = 'Live Frame: หากเว็บปลายทางบล็อก iframe ให้สลับเป็น Safe Reader หรือกด “🌐 เปิดใน OS Browser”';
+    const frame = document.createElement('iframe');
+    frame.className = 'side-browser-frame';
+    frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups');
+    frame.setAttribute('referrerpolicy', 'no-referrer');
+    frame.src = parsed.href;
+    frame.title = parsed.href;
+    body.append(note, frame);
+    if ($('side-browser-status')) $('side-browser-status').textContent = `Live Frame · ${parsed.href}`;
+    return;
+  }
+
+  if ($('side-browser-status')) $('side-browser-status').textContent = `กำลังโหลด ${url} …`;
+  const page = await api('browser-fetch', {url});
+  sideBrowserCurrentUrl = page.url || url;
+  if ($('side-browser-url')) $('side-browser-url').value = sideBrowserCurrentUrl;
+  if ($('side-browser-status')) {
+    $('side-browser-status').textContent = `${page.is_local ? 'Local / LAN' : 'Internet'} · HTTP ${page.status ?? 200}`;
+  }
+  body.replaceChildren();
+  const card = document.createElement('div');
+  card.className = 'side-doc-card';
+  const titleEl = document.createElement('strong');
+  titleEl.textContent = page.title || page.url || url;
+  const uEl = document.createElement('small');
+  uEl.className = 'hardware-detail';
+  uEl.style.display = 'block';
+  uEl.textContent = `${page.url || url} (HTTP ${page.status ?? 200})`;
+  const pre = document.createElement('pre');
+  pre.className = 'browser-content';
+  pre.textContent = page.content || '(ไม่มีข้อความบนหน้าเว็บ)';
+  card.append(titleEl, uEl, pre);
+  body.appendChild(card);
+  if (Array.isArray(page.links) && page.links.length) {
+    const linksBox = document.createElement('div');
+    linksBox.className = 'browser-links';
+    for (const item of page.links.slice(0, 18)) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'subtle storage-mini-btn';
+      btn.textContent = (item.text || item.url || '').slice(0, 44);
+      btn.title = item.url || '';
+      btn.onclick = handle(() => loadSideBrowserUrl(item.url));
+      linksBox.appendChild(btn);
+    }
+    body.appendChild(linksBox);
+  }
+}
+
+if ($('side-browser-go')) {
+  $('side-browser-go').onclick = handle(() => loadSideBrowserUrl($('side-browser-url')?.value || ''));
+}
+if ($('side-browser-url')) {
+  $('side-browser-url').onkeydown = handle(async event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      await loadSideBrowserUrl($('side-browser-url').value);
+    }
+  });
+}
+if ($('side-browser-mode')) {
+  $('side-browser-mode').onchange = handle(async () => {
+    const target = ($('side-browser-url')?.value || sideBrowserCurrentUrl || '').trim();
+    if (target) await loadSideBrowserUrl(target);
+  });
+}
+if ($('side-browser-os-open')) {
+  $('side-browser-os-open').onclick = handle(async () => {
+    const raw = ($('side-browser-url')?.value || sideBrowserCurrentUrl || '').trim();
+    if (!raw) throw new Error('พิมพ์ URL ที่ต้องการเปิดใน OS Browser ก่อน');
+    const res = await api('open-os-browser', {
+      url: raw,
+      browser: $('side-os-browser-select')?.value || 'default',
+    });
+    status(`เปิด ${res.url} ใน ${res.label || 'OS Browser'} แล้ว`);
+  });
+}
+
+function wrapCanvasTextLines(ctx, text, maxWidth) {
+  const lines = [];
+  for (const para of String(text || '').split(/\r?\n/)) {
+    if (!para) { lines.push(''); continue; }
+    let line = '';
+    for (const ch of para) {
+      const probe = line + ch;
+      if (ctx.measureText(probe).width > maxWidth && line) {
+        lines.push(line);
+        line = ch;
+      } else {
+        line = probe;
+      }
+    }
+    if (line) lines.push(line);
+    if (lines.length >= 48) break;
+  }
+  return lines;
+}
+
+async function renderSidePaneSnapshotFile() {
+  const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const fileName = `side-${sideTab}-${ts}.png`;
+
+  if (sideTab === 'viewer') {
+    const viewerBody = $('side-viewer-body');
+    const cadCanvas = viewerBody?.querySelector('canvas.cad-canvas');
+    if (cadCanvas) {
+      const blob = await new Promise(res => cadCanvas.toBlob(res, 'image/png'));
+      if (blob) return new File([blob], fileName, {type: 'image/png'});
+    }
+    const imgEl = viewerBody?.querySelector('img');
+    if (imgEl && imgEl.naturalWidth > 0) {
+      const c = document.createElement('canvas');
+      c.width = imgEl.naturalWidth;
+      c.height = imgEl.naturalHeight;
+      c.getContext('2d').drawImage(imgEl, 0, 0);
+      const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+      if (blob) return new File([blob], fileName, {type: 'image/png'});
+    }
+    const vidEl = viewerBody?.querySelector('video');
+    if (vidEl && vidEl.videoWidth > 0 && vidEl.readyState >= 2) {
+      const c = document.createElement('canvas');
+      c.width = vidEl.videoWidth;
+      c.height = vidEl.videoHeight;
+      c.getContext('2d').drawImage(vidEl, 0, 0);
+      const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+      if (blob) return new File([blob], fileName, {type: 'image/png'});
+    }
+  }
+
+  const c = document.createElement('canvas');
+  c.width = 1160;
+  c.height = 720;
+  const ctx = c.getContext('2d');
+  const isTerm = sideTab === 'terminal';
+  ctx.fillStyle = isTerm ? '#0c0f1c' : '#faf8fe';
+  ctx.fillRect(0, 0, c.width, c.height);
+
+  // Header strip
+  ctx.fillStyle = isTerm ? '#181e36' : '#5a389e';
+  ctx.fillRect(0, 0, c.width, 52);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 20px "Segoe UI", system-ui, sans-serif';
+  let headerTitle = 'PASADHI Side Window';
+  let bodyText = '';
+  if (sideTab === 'terminal') {
+    headerTitle = `Terminal · ${$('side-term-status')?.textContent || 'OS Shell'}`;
+    bodyText = ($('side-term-out')?.textContent || '').slice(-4200);
+  } else if (sideTab === 'browser') {
+    headerTitle = `Browser · ${$('side-browser-url')?.value || sideBrowserCurrentUrl || 'Preview'}`;
+    bodyText = ($('side-browser-body')?.innerText || '').slice(0, 4200);
+  } else {
+    headerTitle = `Viewer · ${$('side-viewer-title')?.textContent || 'Document / File Preview'}`;
+    const meta = $('side-viewer-meta')?.textContent || '';
+    const txt = ($('side-viewer-body')?.innerText || '').slice(0, 4000);
+    bodyText = (meta ? meta + '\n\n' : '') + txt;
+  }
+  ctx.fillText(headerTitle.slice(0, 95), 24, 33);
+
+  ctx.fillStyle = isTerm ? '#dbe7ff' : '#1d1830';
+  ctx.font = isTerm ? '15px Consolas, "Cascadia Code", monospace' : '16px "Segoe UI", system-ui, sans-serif';
+  const lines = wrapCanvasTextLines(ctx, bodyText || '(Empty)', c.width - 48);
+  let y = 84;
+  for (const ln of lines.slice(0, 29)) {
+    ctx.fillText(ln, 24, y);
+    y += 22;
+  }
+
+  const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+  if (!blob) throw new Error('สร้างภาพ Snapshot ไม่สำเร็จ');
+  return new File([blob], fileName, {type: 'image/png'});
+}
+
+if ($('side-capture-chat')) {
+  $('side-capture-chat').onclick = handle(async () => {
+    const file = await renderSidePaneSnapshotFile();
+    await addMultiFiles([file]);
+    $('prompt')?.focus();
+    status(`📸 Capture Side Window (${file.name}) ส่งเข้าช่องแชตแล้ว`);
   });
 }
 if ($('side-comp-run')) {

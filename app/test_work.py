@@ -1615,6 +1615,147 @@ def test_bot_scoring_rank_tiers_praise_scold_and_leaderboard_order(tmp_path):
     assert lb[-1]['id'] == 'bot-creative' and lb[-1]['score'] == 0
 
 
+def test_detect_os_shells_vscode_and_os_browsers(tmp_path, monkeypatch):
+    from pasadhi.app import work_terminal
+
+    os_info = work_terminal.detect_os_shells()
+    assert os_info['os'] in ('windows', 'macos', 'linux')
+    shell_ids = {row['id'] for row in os_info['shells']}
+    assert {'pwsh', 'powershell', 'cmd', 'bash', 'sh', 'zsh'} <= shell_ids
+    assert any(row['available'] for row in os_info['shells'])
+
+    browsers = work_terminal.detect_os_browsers()
+    assert browsers and browsers[0]['id'] == 'default'
+
+    # Reject non-http(s) URLs in open_in_os_browser
+    with pytest.raises(ValueError):
+        work_terminal.open_in_os_browser('javascript:alert(1)')
+    with pytest.raises(ValueError):
+        work_terminal.open_in_os_browser('file:///C:/Windows/win.ini')
+
+    launched = []
+    monkeypatch.setattr(work_terminal.subprocess, 'Popen', lambda argv, **kw: launched.append(argv) or type('P', (), {'pid': 101})())
+    monkeypatch.setattr(work_terminal.webbrowser, 'open', lambda url, **kw: launched.append(['webbrowser', url]) or True)
+    res_br = work_terminal.open_in_os_browser('https://campong.co.th/projects/pasadhi/', browser_id='default')
+    assert res_br['ok'] is True and res_br['url'].startswith('https://campong.co.th')
+    assert launched
+
+    # VS Code detection & open (mocked binary, shell=False)
+    sample = tmp_path / 'demo.py'
+    sample.write_text('print(1)\n', encoding='utf-8')
+    fake_code = str(tmp_path / 'code')
+    monkeypatch.setattr(work_terminal.shutil, 'which', lambda cmd: fake_code if cmd in ('code', 'code.cmd') else None)
+    vsc_open = work_terminal.open_in_vscode(sample, line=1)
+    assert vsc_open['ok'] is True and vsc_open['target'] == str(sample.resolve())
+    assert any(isinstance(cmd, list) and fake_code == cmd[0] for cmd in launched)
+
+
+def test_interactive_terminal_session_manager_lifecycle(tmp_path):
+    import time
+    from pasadhi.app import work_terminal
+
+    mgr = work_terminal.TerminalSessionManager()
+    try:
+        with pytest.raises(PermissionError):
+            mgr.start(shell='auto', workspace=tmp_path, permissions={'enabled': False})
+
+        started = mgr.start(shell='auto', workspace=tmp_path, permissions={'enabled': True})
+        sid = started['session_id']
+        assert started['ok'] is True and sid
+
+        with pytest.raises(ValueError):
+            mgr.send_input(sid, 'rm -rf /', permissions={'enabled': True})
+
+        mgr.send_input(sid, 'echo PASADHI_INTERACTIVE_OK', permissions={'enabled': True})
+        collected = ''
+        since = 0
+        for _ in range(25):
+            polled = mgr.poll(sid, since)
+            since = polled['next_seq']
+            collected += ''.join(c['text'] for c in polled['chunks'])
+            if 'PASADHI_INTERACTIVE_OK' in collected:
+                break
+            time.sleep(0.12)
+        assert 'PASADHI_INTERACTIVE_OK' in collected
+        mgr.close(sid)
+    finally:
+        mgr.close_all()
+
+
+def test_workspace_side_tools_vscode_browser_and_terminal_session_api(tmp_path, monkeypatch):
+    import time
+    from pasadhi.app import identity, work_audit, work_gui, work_terminal
+
+    cfg_dir = tmp_path / 'cfg'
+    cfg_dir.mkdir()
+    monkeypatch.setattr(identity, 'config_dir', lambda: cfg_dir)
+    ws_dir = tmp_path / 'proj'
+    ws_dir.mkdir()
+    code_file = ws_dir / 'hello.py'
+    code_file.write_text('print("hi")\n', encoding='utf-8')
+
+    storage_dir = tmp_path / 'storage'
+    storage_dir.mkdir()
+    state = work_gui.Workspace(storage_dir)
+    try:
+        tools = state.side_tools_status()
+        assert 'os_shells' in tools and 'vscode' in tools and 'browsers' in tools
+
+        # VS Code & preview_file require Workspace permission when accessing workspace path
+        state.save_workspace_permissions({'granted': False})
+        with pytest.raises(PermissionError):
+            state.open_in_vscode({'workspace': str(ws_dir), 'path': 'hello.py'})
+        state.save_workspace_permissions({'granted': True, 'folders': [str(ws_dir)]})
+
+        prev = state.preview_file({'workspace': str(ws_dir), 'path': 'hello.py'})
+        assert prev['kind'] == 'code' and prev['openable_in_vscode'] is True and prev['workspace_path'] == 'hello.py'
+
+        # Test real interactive OS terminal session through Workspace first (before monkeypatching Popen/which)
+        state.save_terminal_permissions({'enabled': True, 'allow_compilers': True, 'default_shell': 'auto'})
+        sess = state.terminal_session_start({'shell': 'auto', 'workspace': str(ws_dir)})
+        state.terminal_session_input({'session_id': sess['session_id'], 'command': 'echo WORK_WS_TERM'})
+        text = ''
+        seq = 0
+        for _ in range(25):
+            out = state.terminal_session_poll(sess['session_id'], seq)
+            seq = out['next_seq']
+            text += ''.join(c['text'] for c in out['chunks'])
+            if 'WORK_WS_TERM' in text:
+                break
+            time.sleep(0.12)
+        assert 'WORK_WS_TERM' in text
+        state.terminal_session_close({'session_id': sess['session_id']})
+
+        launched = []
+        monkeypatch.setattr(work_terminal.subprocess, 'Popen', lambda argv, **kw: launched.append(argv) or type('P', (), {'pid': 202})())
+        monkeypatch.setattr(work_terminal.webbrowser, 'open', lambda url, **kw: launched.append(['webbrowser', url]) or True)
+        monkeypatch.setattr(work_terminal.shutil, 'which', lambda cmd: 'C:/VSCode/code.cmd' if cmd in ('code', 'code.cmd') else None)
+
+        vsc = state.open_in_vscode({'workspace': str(ws_dir), 'path': 'hello.py'})
+        assert vsc['ok'] is True
+        br = state.open_in_os_browser({'url': 'https://campong.co.th', 'browser': 'default'})
+        assert br['ok'] is True
+
+        logs = work_audit.read_audit_logs(cfg_dir, limit=20)
+        actions = {row['action'] for row in logs['entries']}
+        assert {'open_vscode', 'open_os_browser', 'session_start', 'session_input'} <= actions
+    finally:
+        state.close()
+
+
+def test_side_window_capture_and_clipboard_ui_elements_present():
+    from pathlib import Path
+    ui_dir = Path(__file__).resolve().parent / 'work_ui'
+    html = (ui_dir / 'index.html').read_text(encoding='utf-8')
+    js = (ui_dir / 'work.js').read_text(encoding='utf-8')
+    css = (ui_dir / 'work.css').read_text(encoding='utf-8')
+    for token in ('paste-clipboard', 'side-capture-chat', 'side-open-vscode', 'side-term-native', 'side-tab-browser', 'side-browser-os-open', 'main-browser-open-os'):
+        assert token in html
+        assert token in js
+    assert '.term-emulator' in css and '.side-browser-frame' in css
+
+
+
 
 
 

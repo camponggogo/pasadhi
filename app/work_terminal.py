@@ -9,11 +9,15 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from urllib.parse import urlsplit
+import webbrowser
 
 MAX_OUTPUT_CHARS = 64 * 1024
 MAX_TIMEOUT_SEC = 120
@@ -55,6 +59,90 @@ LANGUAGE_SPECS = {
     'bash': {'label': 'Bash / Shell', 'ext': '.sh', 'bins': ('bash', 'sh')},
     'batch': {'label': 'Windows Command (CMD)', 'ext': '.cmd', 'bins': ('cmd',)},
 }
+
+
+def _find_shell_binary(shell_id: str) -> str | None:
+    sh = shell_id.lower().strip()
+    if sh == 'pwsh':
+        found = shutil.which('pwsh')
+        if found:
+            return found
+        if sys.platform == 'win32':
+            for cand in (
+                r'C:\Program Files\PowerShell\7\pwsh.exe',
+                r'C:\Program Files\PowerShell\7-preview\pwsh.exe',
+            ):
+                if os.path.isfile(cand):
+                    return cand
+        return None
+    if sh == 'powershell':
+        return shutil.which('powershell') or (
+            r'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+            if sys.platform == 'win32' and os.path.isfile(r'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe')
+            else None
+        )
+    if sh == 'cmd':
+        if sys.platform != 'win32':
+            return None
+        return shutil.which('cmd') or os.environ.get('ComSpec') or r'C:\Windows\System32\cmd.exe'
+    if sh in ('bash', 'sh'):
+        if sys.platform == 'win32':
+            # Prefer Git Bash / MSYS2 over System32 WSL stub if WSL has no distro
+            for cand in (
+                rf'C:\Program Files\Git\bin\{sh}.exe',
+                rf'C:\Program Files\Git\usr\bin\{sh}.exe',
+                rf'C:\msys64\usr\bin\{sh}.exe',
+            ):
+                if os.path.isfile(cand):
+                    return cand
+            found = shutil.which(sh)
+            if found and 'system32' not in found.lower():
+                return found
+            return found
+        return shutil.which(sh)
+    if sh == 'zsh':
+        return shutil.which('zsh')
+    return shutil.which(sh)
+
+
+def detect_os_shells() -> list[dict]:
+    """Detect real OS shells & terminal emulators installed on this host."""
+    os_name = 'windows' if sys.platform == 'win32' else ('macos' if sys.platform == 'darwin' else 'linux')
+    specs = [
+        ('pwsh', 'PowerShell 7+ (pwsh)'),
+        ('powershell', 'Windows PowerShell'),
+        ('cmd', 'Command Prompt (CMD)'),
+        ('bash', 'Bash'),
+        ('sh', 'POSIX Shell (sh)'),
+        ('zsh', 'Zsh'),
+    ]
+    items = []
+    for sid, label in specs:
+        exe = _find_shell_binary(sid)
+        items.append({
+            'id': sid,
+            'label': label,
+            'available': bool(exe),
+            'binary': exe or '',
+            'os': os_name,
+        })
+    # Detect native OS terminal app
+    native_term = None
+    if sys.platform == 'win32':
+        native_term = shutil.which('wt') or _find_shell_binary('pwsh') or _find_shell_binary('powershell') or _find_shell_binary('cmd')
+    elif sys.platform == 'darwin':
+        native_term = '/System/Applications/Utilities/Terminal.app' if os.path.exists('/System/Applications/Utilities/Terminal.app') else 'Terminal'
+    else:
+        for cand in ('x-terminal-emulator', 'gnome-terminal', 'konsole', 'xfce4-terminal', 'alacritty', 'kitty', 'xterm'):
+            found = shutil.which(cand)
+            if found:
+                native_term = found
+                break
+    return {
+        'os': os_name,
+        'shells': items,
+        'native_terminal': native_term or '',
+    }
 
 
 def _find_binary(candidates: tuple[str, ...]) -> str | None:
@@ -318,3 +406,396 @@ def compile_and_run(
         # Direct interpreted languages (python, node, php, ruby, perl, lua, dart, swift, Rscript, julia, bash)
         run_res = _exec_argv([binary, str(src)], safe_cwd, clean_timeout)
         return {**run_res, 'language': lang, 'compiler': binary, 'stage': 'run'}
+
+
+def _interactive_shell_argv(shell: str) -> tuple[list[str], str]:
+    sh = str(shell or 'auto').strip().lower()
+    if sh not in ALLOWED_SHELLS:
+        raise ValueError(f'ไม่รองรับ Shell: {sh}')
+    if sh == 'auto':
+        if sys.platform == 'win32':
+            sh = 'pwsh' if _find_shell_binary('pwsh') else 'powershell'
+        else:
+            sh = 'bash' if _find_shell_binary('bash') else 'sh'
+    exe = _find_shell_binary(sh)
+    if not exe:
+        raise ValueError(f'ไม่พบ {sh} บนเครื่องนี้')
+    if sh in ('pwsh', 'powershell'):
+        return [exe, '-NoLogo', '-NoExit', '-Command', '-'], sh
+    if sh == 'cmd':
+        return [exe, '/Q', '/K', 'chcp 65001>nul'], 'cmd'
+    if sh in ('bash', 'zsh'):
+        return [exe, '-i'] if sys.platform != 'win32' else [exe, '--login', '-i'], sh
+    return [exe, '-i'], sh
+
+
+class InteractiveTerminalSession:
+    """Persistent real OS shell subprocess with UTF-8 streaming output buffer."""
+
+    def __init__(self, session_id: str, shell: str, cwd: Path):
+        self.id = session_id
+        self.cwd = cwd
+        argv, resolved = _interactive_shell_argv(shell)
+        self.shell = resolved
+        self.binary = argv[0]
+        env = dict(os.environ)
+        env['PYTHONIOENCODING'] = 'utf-8'
+        env['TERM'] = 'xterm-256color'
+        env['PASADHI_TERMINAL'] = '1'
+        self._lock = threading.Lock()
+        self._chunks: list[tuple[int, str]] = []
+        self._seq = 0
+        self._closed = False
+        self.proc = subprocess.Popen(
+            argv,
+            cwd=str(cwd),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            env=env,
+            bufsize=0,
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+        )
+        self._append_locked(f'PASADHI OS Terminal [{self.shell}: {self.binary}]\nWorking directory: {self.cwd}\n')
+        if self.shell in ('pwsh', 'powershell') and self.proc.stdin:
+            try:
+                init_cmd = '[Console]::InputEncoding=[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); $OutputEncoding=[Console]::OutputEncoding\n'
+                self.proc.stdin.write(init_cmd.encode('utf-8'))
+                self.proc.stdin.flush()
+            except OSError:
+                pass
+        self._reader = threading.Thread(target=self._read_loop, daemon=True)
+        self._reader.start()
+
+    def _append_locked(self, text: str) -> None:
+        if not text:
+            return
+        self._seq += 1
+        self._chunks.append((self._seq, text))
+        if len(self._chunks) > 400:
+            self._chunks = self._chunks[-300:]
+
+    def _read_loop(self) -> None:
+        stream = self.proc.stdout
+        if stream is None:
+            return
+        while True:
+            try:
+                data = stream.read(4096) if hasattr(stream, 'read1') else os.read(stream.fileno(), 4096)
+            except OSError:
+                break
+            if not data:
+                break
+            text = data.decode('utf-8', errors='replace')
+            with self._lock:
+                self._append_locked(text)
+        code = self.proc.poll()
+        with self._lock:
+            self._closed = True
+            self._append_locked(f'\n[Shell exited with code {code}]\n')
+
+    def write(self, command: str) -> None:
+        if self._closed or self.proc.poll() is not None or self.proc.stdin is None:
+            raise RuntimeError('Terminal session ปิดอยู่แล้ว กรุณากดเริ่ม Shell ใหม่')
+        line = command.rstrip('\r\n') + '\n'
+        with self._lock:
+            if self.shell in ('pwsh', 'powershell', 'cmd'):
+                self._append_locked(f'> {command}\n')
+        self.proc.stdin.write(line.encode('utf-8'))
+        self.proc.stdin.flush()
+
+    def poll(self, since_seq: int = 0) -> dict:
+        with self._lock:
+            chunks = [{'seq': seq, 'text': txt} for seq, txt in self._chunks if seq > since_seq]
+            new_text = ''.join(item['text'] for item in chunks)
+            latest_seq = self._seq
+            rc = self.proc.poll()
+            alive = (not self._closed) and (rc is None)
+        prompt_map = {'pwsh': 'pwsh>', 'powershell': 'PS>', 'cmd': 'CMD>', 'bash': '$', 'sh': '$', 'zsh': '%'}
+        return {
+            'ok': True,
+            'session_id': self.id,
+            'shell': self.shell,
+            'prompt': prompt_map.get(self.shell, '>'),
+            'binary': self.binary,
+            'cwd': str(self.cwd),
+            'alive': alive,
+            'exit_code': rc,
+            'seq': latest_seq,
+            'next_seq': latest_seq,
+            'output': new_text,
+            'chunks': chunks,
+        }
+
+    def close(self) -> None:
+        with self._lock:
+            self._closed = True
+        try:
+            if self.proc.stdin:
+                self.proc.stdin.close()
+        except OSError:
+            pass
+        if self.proc.poll() is None:
+            try:
+                self.proc.terminate()
+                self.proc.wait(timeout=1.5)
+            except Exception:
+                try:
+                    self.proc.kill()
+                except OSError:
+                    pass
+
+
+class TerminalSessionManager:
+    """Manages interactive Side-Window OS terminal sessions."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._sessions: dict[str, InteractiveTerminalSession] = {}
+
+    def start(self, *, shell: str = 'auto', cwd: Path | str | None = None, workspace: Path | str | None = None, permissions: dict | None = None) -> dict:
+        perms = permissions if isinstance(permissions, dict) else {}
+        if perms.get('enabled') is not True:
+            raise PermissionError('ยังไม่ได้เปิดสิทธิ์รัน Terminal / PowerShell / Command — เปิดสิทธิ์ในหน้า ตั้งค่าในเครื่อง ก่อนใช้งาน')
+        safe_cwd = _resolve_safe_cwd(cwd, workspace=workspace)
+        sid = secrets.token_hex(8)
+        sess = InteractiveTerminalSession(sid, shell, safe_cwd)
+        with self._lock:
+            # Cap active interactive shells per app instance to prevent resource exhaustion
+            while len(self._sessions) >= 6:
+                oldest_id, oldest = next(iter(self._sessions.items()))
+                self._sessions.pop(oldest_id, None)
+                oldest.close()
+            self._sessions[sid] = sess
+        time.sleep(0.08)
+        return sess.poll(0)
+
+    def send_input(self, session_id: str, command: str, *, permissions: dict | None = None) -> dict:
+        perms = permissions if isinstance(permissions, dict) else {}
+        if perms.get('enabled') is not True:
+            raise PermissionError('ยังไม่ได้เปิดสิทธิ์รัน Terminal / PowerShell / Command')
+        _check_command_safety(command)
+        with self._lock:
+            sess = self._sessions.get(session_id)
+        if not sess:
+            raise ValueError('ไม่พบ Terminal session — กำลังเปิดเซสชันใหม่')
+        sess.write(command)
+        time.sleep(0.08)
+        return sess.poll(0)
+
+    def poll(self, session_id: str, since_seq: int = 0) -> dict:
+        with self._lock:
+            sess = self._sessions.get(session_id)
+        if not sess:
+            raise ValueError('ไม่พบ Terminal session')
+        return sess.poll(since_seq)
+
+    def close(self, session_id: str) -> None:
+        with self._lock:
+            sess = self._sessions.pop(session_id, None)
+        if sess:
+            sess.close()
+
+    def close_all(self) -> None:
+        with self._lock:
+            items = list(self._sessions.values())
+            self._sessions.clear()
+        for sess in items:
+            sess.close()
+
+
+def open_native_os_terminal(*, shell: str = 'auto', cwd: Path | str | None = None, workspace: Path | str | None = None, permissions: dict | None = None) -> dict:
+    perms = permissions if isinstance(permissions, dict) else {}
+    if perms.get('enabled') is not True:
+        raise PermissionError('ยังไม่ได้เปิดสิทธิ์รัน Terminal — เปิดสิทธิ์ในหน้า ตั้งค่าในเครื่อง ก่อนใช้งาน')
+    safe_cwd = _resolve_safe_cwd(cwd, workspace=workspace)
+    sh = str(shell or 'auto').strip().lower()
+    if sh not in ALLOWED_SHELLS:
+        raise ValueError(f'ไม่รองรับ Shell: {sh}')
+    if sh == 'auto':
+        sh = ('pwsh' if _find_shell_binary('pwsh') else 'powershell') if sys.platform == 'win32' else ('bash' if _find_shell_binary('bash') else 'sh')
+
+    if sys.platform == 'win32':
+        wt = shutil.which('wt')
+        exe = _find_shell_binary(sh) or _find_shell_binary('powershell') or _find_shell_binary('cmd')
+        if not exe:
+            raise ValueError('ไม่พบโปรแกรม Terminal บน Windows')
+        if wt and sh in ('pwsh', 'powershell', 'cmd', 'bash'):
+            argv = [wt, '-d', str(safe_cwd), exe]
+        elif sh == 'cmd':
+            argv = [exe, '/K', f'cd /d "{safe_cwd}"']
+        else:
+            argv = [exe, '-NoExit'] if sh in ('pwsh', 'powershell') else [exe]
+        proc = subprocess.Popen(
+            argv, cwd=str(safe_cwd),
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, 'CREATE_NEW_CONSOLE', 0),
+        )
+        return {'ok': True, 'shell': sh, 'binary': argv[0], 'cwd': str(safe_cwd), 'pid': proc.pid}
+
+    if sys.platform == 'darwin':
+        proc = subprocess.Popen(['open', '-a', 'Terminal', str(safe_cwd)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {'ok': True, 'shell': sh, 'binary': 'Terminal.app', 'cwd': str(safe_cwd), 'pid': proc.pid}
+
+    for cand in ('x-terminal-emulator', 'gnome-terminal', 'konsole', 'xfce4-terminal', 'xterm'):
+        term = shutil.which(cand)
+        if term:
+            proc = subprocess.Popen([term], cwd=str(safe_cwd), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return {'ok': True, 'shell': sh, 'binary': term, 'cwd': str(safe_cwd), 'pid': proc.pid}
+    raise ValueError('ไม่พบแอป Terminal บน Linux')
+
+
+def detect_vscode() -> dict:
+    """Detect installed VS Code / Code-compatible editor and installed extensions."""
+    candidates = [
+        ('code', 'Visual Studio Code'),
+        ('code-insiders', 'VS Code Insiders'),
+        ('cursor', 'Cursor'),
+        ('codium', 'VSCodium'),
+    ]
+    exe = None
+    label = ''
+    for cmd_name, lbl in candidates:
+        found = shutil.which(cmd_name)
+        if found:
+            exe, label = found, lbl
+            break
+    if not exe and sys.platform == 'win32':
+        local_app = os.environ.get('LOCALAPPDATA', '')
+        prog = os.environ.get('ProgramFiles', r'C:\Program Files')
+        for cand, lbl in (
+            (os.path.join(local_app, r'Programs\Microsoft VS Code\bin\code.cmd'), 'Visual Studio Code'),
+            (os.path.join(local_app, r'Programs\Microsoft VS Code\Code.exe'), 'Visual Studio Code'),
+            (os.path.join(prog, r'Microsoft VS Code\bin\code.cmd'), 'Visual Studio Code'),
+            (os.path.join(local_app, r'Programs\cursor\Cursor.exe'), 'Cursor'),
+        ):
+            if cand and os.path.isfile(cand):
+                exe, label = cand, lbl
+                break
+    elif not exe and sys.platform == 'darwin':
+        cand = '/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code'
+        if os.path.isfile(cand):
+            exe, label = cand, 'Visual Studio Code'
+
+    extensions: list[str] = []
+    ext_dir = Path.home() / '.vscode' / 'extensions'
+    if ext_dir.is_dir():
+        try:
+            for item in sorted(ext_dir.iterdir()):
+                if item.is_dir() and not item.name.startswith('.'):
+                    # strip trailing -<version>
+                    ext_id = re.sub(r'-\d+\.\d+\.\d+.*$', '', item.name)
+                    if ext_id and ext_id not in extensions:
+                        extensions.append(ext_id)
+                    if len(extensions) >= 60:
+                        break
+        except OSError:
+            pass
+    return {
+        'available': bool(exe),
+        'binary': exe or '',
+        'label': label or 'VS Code',
+        'extensions': extensions,
+        'extensions_count': len(extensions),
+    }
+
+
+def open_in_vscode(target: Path, *, line: int | None = None) -> dict:
+    """Open a verified local file or folder directly in the host VS Code installation."""
+    resolved = Path(target).resolve(strict=True)
+    if resolved.is_symlink():
+        raise ValueError('ไม่อนุญาตให้เปิดไฟล์ Symlink ใน VS Code')
+    info = detect_vscode()
+    if not info['available']:
+        raise ValueError('ไม่พบ VS Code (code) บนเครื่องนี้ — ติดตั้ง Visual Studio Code ก่อนใช้งาน')
+    exe = info['binary']
+    if line and resolved.is_file():
+        argv = [exe, '--reuse-window', '--goto', f'{resolved}:{max(1, int(line))}']
+    else:
+        argv = [exe, '--reuse-window', str(resolved)]
+    proc = subprocess.Popen(
+        argv,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+    )
+    return {'ok': True, 'editor': info['label'], 'binary': exe, 'path': str(resolved), 'target': str(resolved), 'pid': getattr(proc, 'pid', 0)}
+
+
+def detect_os_browsers() -> list[dict]:
+    """Detect real web browsers installed on the host OS."""
+    browsers = [{'id': 'default', 'label': 'เบราว์เซอร์หลักของ OS (Default)', 'available': True, 'binary': ''}]
+    if sys.platform == 'win32':
+        specs = [
+            ('msedge', 'Microsoft Edge', (
+                r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
+                r'C:\Program Files\Microsoft\Edge\Application\msedge.exe',
+            )),
+            ('chrome', 'Google Chrome', (
+                r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+                r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe',
+                os.path.join(os.environ.get('LOCALAPPDATA', ''), r'Google\Chrome\Application\chrome.exe'),
+            )),
+            ('firefox', 'Mozilla Firefox', (
+                r'C:\Program Files\Mozilla Firefox\firefox.exe',
+                r'C:\Program Files (x86)\Mozilla Firefox\firefox.exe',
+            )),
+            ('brave', 'Brave Browser', (
+                r'C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe',
+                os.path.join(os.environ.get('LOCALAPPDATA', ''), r'BraveSoftware\Brave-Browser\Application\brave.exe'),
+            )),
+        ]
+        for bid, lbl, paths in specs:
+            found = shutil.which(bid) or next((p for p in paths if p and os.path.isfile(p)), '')
+            browsers.append({'id': bid, 'label': lbl, 'available': bool(found), 'binary': found or ''})
+    elif sys.platform == 'darwin':
+        specs = [
+            ('safari', 'Safari', '/Applications/Safari.app'),
+            ('chrome', 'Google Chrome', '/Applications/Google Chrome.app'),
+            ('msedge', 'Microsoft Edge', '/Applications/Microsoft Edge.app'),
+            ('firefox', 'Mozilla Firefox', '/Applications/Firefox.app'),
+        ]
+        for bid, lbl, app_path in specs:
+            exists = os.path.exists(app_path)
+            browsers.append({'id': bid, 'label': lbl, 'available': exists, 'binary': app_path if exists else ''})
+    else:
+        for bid, lbl in (('google-chrome', 'Google Chrome'), ('chromium', 'Chromium'), ('microsoft-edge', 'Microsoft Edge'), ('firefox', 'Mozilla Firefox'), ('brave-browser', 'Brave')):
+            found = shutil.which(bid) or ''
+            browsers.append({'id': bid, 'label': lbl, 'available': bool(found), 'binary': found})
+    return browsers
+
+
+def open_in_os_browser(raw_url: str, browser_id: str = 'default') -> dict:
+    """Open an HTTP/HTTPS URL directly in a chosen OS browser."""
+    url = str(raw_url or '').strip()
+    if not url or any(ch.isspace() for ch in url):
+        raise ValueError('URL ไม่ถูกต้อง')
+    lowered = url.lower()
+    if '://' in url and not lowered.startswith(('http://', 'https://')):
+        raise ValueError('อนุญาตเฉพาะลิงก์ http:// หรือ https:// เท่านั้น')
+    if ':' in url and not lowered.startswith(('http://', 'https://')):
+        scheme_candidate, rest = url.split(':', 1)
+        if not rest[:1].isdigit() or not re.fullmatch(r'[A-Za-z0-9.-]+', scheme_candidate):
+            raise ValueError('อนุญาตเฉพาะลิงก์ http:// หรือ https:// เท่านั้น')
+    if not lowered.startswith(('http://', 'https://')):
+        url = 'https://' + url
+    parsed = urlsplit(url)
+    if parsed.scheme.lower() not in ('http', 'https') or not parsed.netloc:
+        raise ValueError('อนุญาตเฉพาะลิงก์ http:// หรือ https:// เท่านั้น')
+
+    bid = str(browser_id or 'default').strip().lower()
+    if bid == 'default':
+        ok = webbrowser.open(url, new=2)
+        return {'ok': bool(ok), 'browser': 'default', 'label': 'System Default Browser', 'url': url}
+
+    installed = {b['id']: b for b in detect_os_browsers() if b['available'] and b['binary']}
+    chosen = installed.get(bid)
+    if not chosen:
+        ok = webbrowser.open(url, new=2)
+        return {'ok': bool(ok), 'browser': 'default', 'label': 'System Default Browser', 'url': url}
+    if sys.platform == 'darwin':
+        proc = subprocess.Popen(['open', '-a', chosen['binary'], url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        proc = subprocess.Popen([chosen['binary'], url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return {'ok': True, 'browser': chosen['label'], 'label': chosen['label'], 'url': url, 'pid': getattr(proc, 'pid', 0)}
