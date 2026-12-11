@@ -1755,6 +1755,134 @@ def test_side_window_capture_and_clipboard_ui_elements_present():
     assert '.term-emulator' in css and '.side-browser-frame' in css
 
 
+def test_pdf_pure_python_tounicode_ascii85_and_pua_cleanup(tmp_path):
+    import base64
+    import zlib
+    from pasadhi.app import work_ocr
+
+    cmap = (
+        b'/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n'
+        b'2 beginbfchar\n<01> <0E17>\n<02> <0E35>\nendbfchar\n'
+        b'1 beginbfchar\n<03> <E000>\nendbfchar\nendcmap\n'
+    )
+    stream_ops = b'BT /F2 12 Tf (<010203>) Tj <0102> Tj ET\n'
+    a85_cmap = base64.a85encode(zlib.compress(cmap), adobe=True)
+    a85_ops = base64.a85encode(zlib.compress(stream_ops), adobe=True)
+    pdf_bytes = (
+        b'%PDF-1.4\n'
+        b'1 0 obj << /Filter [/ASCII85Decode /FlateDecode] >>\nstream\n' + a85_cmap + b'endstream\nendobj\n'
+        b'2 0 obj << /Filter [/ASCII85Decode /FlateDecode] >>\nstream\n' + a85_ops + b'endstream\nendobj\n%%EOF\n'
+    )
+    pdf_file = tmp_path / 'thai_cmap.pdf'
+    pdf_file.write_bytes(pdf_bytes)
+
+    pages = work_ocr._pure_python_pdf_pages(pdf_file, max_pages=5)
+    assert len(pages) == 1
+    cleaned = work_ocr._clean_markdown_text(pages[0])
+    assert 'ที' in cleaned
+    assert '\ue000' not in cleaned
+    assert work_ocr._clean_markdown_text('ค\u0e4d\u0e32ป\u0e4d\u0e48\u0e32') == 'คำป่ำ'
+
+
+def test_interactive_terminal_vps_target_env_and_docker_option(tmp_path, monkeypatch):
+    import time
+    from pasadhi.app import work_terminal
+
+    cfg_dir = tmp_path / 'cfg'
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    ws_dir = tmp_path / 'ws'
+    ws_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(work_terminal, '_docker_local_image_ready', lambda _img: (None, None))
+    mgr = work_terminal.TerminalSessionManager()
+    try:
+        sess = mgr.start(
+            shell='auto',
+            workspace=ws_dir,
+            permissions={'enabled': True},
+            target='vps',
+            config_dir=cfg_dir,
+        )
+        assert sess['target'] == 'vps' and sess['vps_mode'] == 'native-ollama'
+        assert sess['prompt'].startswith('vps:')
+        mgr.send_input(sess['session_id'], 'python -c "import os; print(\'VPS=\' + os.environ.get(\'PASADHI_VPS\',\'\'))"', permissions={'enabled': True})
+        out = ''
+        seq = sess['next_seq']
+        for _ in range(25):
+            polled = mgr.poll(sess['session_id'], seq)
+            seq = polled['next_seq']
+            out += polled['output']
+            if 'VPS=1' in out:
+                break
+            time.sleep(0.1)
+        assert 'VPS=1' in out
+    finally:
+        mgr.close_all()
+
+
+def test_vps_batch_install_and_manifest_reconciliation(tmp_path, monkeypatch):
+    import hashlib
+    from pasadhi.app import work_gui, work_vps
+
+    cfg_dir = tmp_path / 'cfg'
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(work_gui.identity, 'config_dir', lambda: cfg_dir)
+
+    digest = 'sha256:' + hashlib.sha256(b'weights').hexdigest()
+    blobs = cfg_dir / 'vps-models' / 'blobs'
+    blobs.mkdir(parents=True, exist_ok=True)
+    (blobs / digest.replace(':', '-', 1)).write_bytes(b'weights')
+    man = cfg_dir / 'vps-models' / 'manifests' / 'registry.ollama.ai' / 'library' / 'gemma3' / '270m'
+    man.parent.mkdir(parents=True, exist_ok=True)
+    man.write_text(json.dumps({
+        'layers': [{'mediaType': 'application/vnd.ollama.image.model', 'digest': digest}],
+    }), encoding='utf-8')
+
+    ws = work_gui.Workspace(tmp_path / 'storage')
+    try:
+        state = ws.vps_models()
+        assert state['installed_count'] >= 1
+        assert any(m['id'] == 'gemma3:270m' and m['installed'] for m in state['models'])
+
+        pulled = []
+        monkeypatch.setattr(work_vps, 'install_model', lambda _d, tag, _st: pulled.append(tag))
+        ws.execute({'kind': 'vps-install-batch', 'models': ['gemma3:270m', 'gemma3:1b', 'qwen3:0.6b']})
+        assert pulled == ['gemma3:1b', 'qwen3:0.6b']
+        assert any(m['id'] == 'qwen3:0.6b' and m['installed'] for m in ws.vps_models()['models'])
+    finally:
+        ws.close()
+
+
+def test_work_agent_pdf_qa_sets_num_ctx_stop_and_omits_tools(tmp_path):
+    from pasadhi.app import work_agent
+
+    seen_payloads = []
+
+    def fake_request(endpoint, payload=None, **_kw):
+        if endpoint == '/api/show':
+            return json.dumps({
+                'capabilities': ['completion', 'tools'],
+                'template': '<|im_start|>user\n{{ .Prompt }}<|im_end|>',
+                'model_info': {'qwen2.context_length': 32768},
+            }).encode()
+        seen_payloads.append(payload)
+        return json.dumps({'message': {'role': 'assistant', 'content': 'สรุปเอกสารเรียบร้อย'}}).encode()
+
+    out = work_agent.chat(
+        '[UNIFIED MULTI-FILE & WEB LINK CONTEXT]\n### Attached PDF #1: doc.pdf\nContent\n[END CONTEXT]\nอ่านไฟล์นี้แล้วสรุปให้หน่อย',
+        'hf.co/nectec/Pathumma-llm-text-1.0.0:Q4_K_M',
+        tmp_path,
+        lambda *a: False,
+        request=fake_request,
+        config_dir=tmp_path,
+    )
+    assert out == 'สรุปเอกสารเรียบร้อย'
+    assert len(seen_payloads) == 1
+    assert 'tools' not in seen_payloads[0]
+    assert seen_payloads[0]['options']['num_ctx'] == 8192
+    assert seen_payloads[0]['options']['stop'] == ['<|im_end|>', '<|endoftext|>']
+
+
+
 
 
 

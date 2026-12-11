@@ -441,29 +441,64 @@ function renderCatalog(data, selectActive = false) {
   }
   syncChatModeOptions();
   syncAgentModels();
-  $('vps-models').replaceChildren(...data.models.map(model => {
+  const models = data.models || [];
+  const installedCount = models.filter(m => m.installed).length;
+  const missingIds = models.filter(m => !m.installed).map(m => m.id);
+  const starterIds = ['gemma3:270m', 'gemma3:1b', 'qwen3:0.6b', 'qwen3:1.7b', 'qwen3:4b', 'gemma3:4b', 'deepseek-r1:1.5b', 'llama3.2:3b', 'phi4-mini:3.8b']
+    .filter(id => missingIds.includes(id));
+
+  const nodes = [];
+  const batchBar = document.createElement('div');
+  batchBar.className = 'vps-batch-bar';
+  const countPill = document.createElement('span');
+  countPill.className = 'skill-badge' + (missingIds.length === 0 ? ' ai' : '');
+  countPill.textContent = `ติดตั้งแล้ว ${installedCount}/${models.length} โมเดล`;
+  batchBar.append(countPill);
+  if (starterIds.length) {
+    const starterBtn = document.createElement('button');
+    starterBtn.type = 'button';
+    starterBtn.className = 'subtle storage-mini-btn';
+    starterBtn.textContent = `ติดตั้งชุดเริ่มต้น (${starterIds.length})`;
+    starterBtn.onclick = handle(() => start({kind: 'vps-install-batch', models: starterIds}, 'vps-model-status'));
+    batchBar.append(starterBtn);
+  }
+  if (missingIds.length) {
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = 'primary storage-mini-btn';
+    allBtn.textContent = `ติดตั้งที่เหลือทั้งหมด (${missingIds.length})`;
+    allBtn.onclick = handle(() => {
+      if (!window.confirm(`ต้องการดาวน์โหลดและติดตั้ง AI Model ที่เหลือทั้งหมด ${missingIds.length} รุ่นหรือไม่? (ใช้พื้นที่รวมหลายสิบ GB)`)) return;
+      return start({kind: 'vps-install-batch', models: missingIds}, 'vps-model-status');
+    });
+    batchBar.append(allBtn);
+  }
+  nodes.push(batchBar);
+
+  for (const model of models) {
     const row = document.createElement('div');
     row.className = 'vps-model';
     const name = document.createElement('span');
     const title = model.label ? `${model.label} (${model.id})` : model.id;
-    name.textContent = title + ' · ' + model.size + (model.thai ? ' · ภาษาไทย' : '') + (model.vision ? ' · รองรับภาพ' : '');
+    name.textContent = title + ' · ' + model.size + (model.thai ? ' · ภาษาไทย' : '') + (model.vision ? ' · รองรับภาพ' : '') + (model.installed ? ' · ✓ ติดตั้งแล้ว' : '');
     const install = document.createElement('button');
     install.type = 'button';
-    install.className = 'subtle';
+    install.className = 'subtle storage-mini-btn';
     install.textContent = model.installed ? 'Install ใหม่' : 'Install';
     install.onclick = handle(() => start({kind: 'vps-install', model: model.id}, 'vps-model-status'));
     row.append(name, install);
     if (model.installed) {
       const activate = document.createElement('button');
       activate.type = 'button';
-      activate.className = 'subtle';
+      activate.className = 'subtle storage-mini-btn';
       activate.disabled = data.active === model.id;
       activate.textContent = activate.disabled ? 'Active' : 'Activate';
       activate.onclick = handle(() => start({kind: 'vps-activate', model: model.id}, 'vps-model-status'));
       row.append(activate);
     }
-    return row;
-  }));
+    nodes.push(row);
+  }
+  $('vps-models').replaceChildren(...nodes);
 }
 
 let fleetRefresh = false;
@@ -4591,13 +4626,15 @@ async function ensureTerminalSession(forceRestart = false) {
     }
     const res = await api('terminal-session/start', {
       shell: $('side-term-shell')?.value || 'auto',
+      target: $('side-term-target')?.value || 'vps',
       workspace: $('workspace')?.value?.trim() || '',
     });
     termSessionId = res.session_id;
     termSinceSeq = 0;
-    appendTerminalOutput(`[Interactive OS Terminal: ${res.shell} @ ${res.cwd}]\n`, true);
+    const modeTag = res.target === 'vps' ? `PASADHI VPS (${res.vps_mode || 'native'})` : 'OS Terminal';
+    appendTerminalOutput(`[${modeTag}: ${res.shell} @ ${res.cwd}]\n`, true);
     if ($('side-term-prompt-label')) $('side-term-prompt-label').textContent = res.prompt || '>';
-    if ($('side-term-status')) $('side-term-status').textContent = `🟢 ${res.shell} · ${res.cwd}`;
+    if ($('side-term-status')) $('side-term-status').textContent = `🟢 ${modeTag} · ${res.shell} · ${res.cwd}`;
     stopTermPolling();
     termPollTimer = setInterval(() => { void pollTerminalSession(); }, 250);
     setTimeout(() => { void pollTerminalSession(); }, 80);
@@ -4659,6 +4696,11 @@ if ($('side-term-shell')) {
     if (sideOpen && sideTab === 'terminal') await ensureTerminalSession(true);
   });
 }
+if ($('side-term-target')) {
+  $('side-term-target').onchange = handle(async () => {
+    if (sideOpen && sideTab === 'terminal') await ensureTerminalSession(true);
+  });
+}
 if ($('side-term-restart')) $('side-term-restart').onclick = handle(() => ensureTerminalSession(true));
 if ($('side-term-clear')) {
   $('side-term-clear').onclick = () => {
@@ -4680,6 +4722,7 @@ if ($('side-term-native')) {
   $('side-term-native').onclick = handle(async () => {
     const res = await api('terminal-open-native', {
       shell: $('side-term-shell')?.value || 'auto',
+      target: $('side-term-target')?.value || 'vps',
       workspace: $('workspace')?.value?.trim() || '',
     });
     status(`เปิดหน้าต่าง ${res.terminal || res.shell} ของ OS แล้ว`);

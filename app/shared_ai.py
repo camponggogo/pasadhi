@@ -49,9 +49,8 @@ def share_policy(directory):
     return share.cpu_pct, psutil.virtual_memory().total * share.ram_pct // 100
 
 
-def start_job(command, env, cpu, memory, log):
-    import _winapi
-
+def create_resource_job(cpu, memory):
+    """Create a Win32 Job Object enforcing kill-on-close, memory cap, and CPU hard rate cap."""
     kernel = c.WinDLL('kernel32', use_last_error=True)
     signatures = {
         'CreateJobObjectW': (w.HANDLE, (w.LPVOID, w.LPCWSTR)),
@@ -65,7 +64,6 @@ def start_job(command, env, cpu, memory, log):
     job = kernel.CreateJobObjectW(None, None)
     if not job:
         raise c.WinError(c.get_last_error())
-    process = thread = None
     try:
         limits = Limits()
         limits.basic.flags = 0x2000 | 0x0200  # kill on close, job memory limit
@@ -74,6 +72,34 @@ def start_job(command, env, cpu, memory, log):
         for info, value in ((9, limits), (15, rate)):
             if not kernel.SetInformationJobObject(job, info, c.byref(value), c.sizeof(value)):
                 raise c.WinError(c.get_last_error())
+    except BaseException:
+        import _winapi
+        _winapi.CloseHandle(job)
+        raise
+    return kernel, job
+
+
+def attach_process_job(process_handle, cpu, memory):
+    """Bind an existing Windows process handle to a resource-capped Job Object; returns job handle or None."""
+    if sys.platform != 'win32':
+        return None
+    import _winapi
+    kernel, job = create_resource_job(cpu, memory)
+    try:
+        if not kernel.AssignProcessToJobObject(job, int(process_handle)):
+            raise c.WinError(c.get_last_error())
+        return job
+    except BaseException:
+        _winapi.CloseHandle(job)
+        raise
+
+
+def start_job(command, env, cpu, memory, log):
+    import _winapi
+
+    kernel, job = create_resource_job(cpu, memory)
+    process = thread = None
+    try:
         import msvcrt
         with open(os.devnull, 'rb') as null:
             startup = subprocess.STARTUPINFO()

@@ -5,6 +5,7 @@ Supports PDF text extraction, scanned PDF OCR, and image OCR to clean Markdown.
 """
 from __future__ import annotations
 
+import base64
 import os
 from pathlib import Path
 import re
@@ -97,10 +98,65 @@ def ocr_image_file(image_path: Path, lang: str = 'tha+eng') -> tuple[str, str]:
     return '', 'none'
 
 
+# Legacy Mac/Windows Thai PUA glyph block used by older Thai PDF exporters
+_LEGACY_THAI_PUA = {
+    0xF700: '\u0E10',  # THO THAN sans tail -> keep standard Thai
+    0xF701: '\u0E34',
+    0xF702: '\u0E35',
+    0xF703: '\u0E36',
+    0xF704: '\u0E37',
+    0xF705: '\u0E48',
+    0xF706: '\u0E49',
+    0xF707: '\u0E4A',
+    0xF708: '\u0E4B',
+    0xF709: '\u0E4C',
+    0xF70A: '\u0E48',
+    0xF70B: '\u0E49',
+    0xF70C: '\u0E4A',
+    0xF70D: '\u0E4B',
+    0xF70E: '\u0E4C',
+    0xF70F: '\u0E0D',
+    0xF710: '\u0E31',
+    0xF711: '\u0E4D',
+    0xF712: '\u0E47',
+    0xF713: '\u0E48',
+    0xF714: '\u0E49',
+    0xF715: '\u0E4A',
+    0xF716: '\u0E4B',
+    0xF717: '\u0E4C',
+    0xF718: '\u0E38',
+    0xF719: '\u0E39',
+    0xF71A: '\u0E3A',
+}
+
+
+def _normalize_extracted_text(text: str) -> str:
+    """Repair Thai decomposed SARA AM, legacy Thai PUA codes, and HarfBuzz PUA glyph artifacts."""
+    if not text:
+        return ''
+    chars = []
+    for ch in text:
+        cp = ord(ch)
+        if cp in _LEGACY_THAI_PUA:
+            chars.append(_LEGACY_THAI_PUA[cp])
+        elif 0xE000 <= cp <= 0xF8FF:
+            # Strip font-private PUA codepoints (e.g. ReportLab HarfBuzz contextual glyphs) so LLM BPE isn't poisoned
+            continue
+        elif cp == 0xFFFD or cp == 0x0000:
+            continue
+        else:
+            chars.append(ch)
+    out = ''.join(chars)
+    # Recompose Thai NIKHAHIT + (optional tone mark) + SARA AA -> SARA AM (\u0e33)
+    out = re.sub(r'\u0e4d([\u0e48-\u0e4b])?\u0e32', lambda m: (m.group(1) or '') + '\u0e33', out)
+    return out
+
+
 def _clean_markdown_text(text: str) -> str:
     """Normalize extracted PDF/OCR text into clean Markdown paragraphs."""
     if not text:
         return ''
+    text = _normalize_extracted_text(text)
     text = text.replace('\r\n', '\n').replace('\r', '\n')
     lines = [line.rstrip() for line in text.split('\n')]
     cleaned = []
@@ -116,7 +172,7 @@ def _clean_markdown_text(text: str) -> str:
     return '\n'.join(cleaned).strip()
 
 
-def _unescape_pdf_literal(raw: bytes) -> str:
+def _unescape_pdf_literal_bytes(raw: bytes) -> bytes:
     out = bytearray()
     i = 0
     n = len(raw)
@@ -139,45 +195,160 @@ def _unescape_pdf_literal(raw: bytes) -> str:
                     continue
         out.append(ch)
         i += 1
+    return bytes(out)
+
+
+def _unescape_pdf_literal(raw: bytes, cmap: dict[int, str] | None = None) -> str:
+    raw_bytes = _unescape_pdf_literal_bytes(raw)
+    if cmap:
+        mapped = _decode_pdf_bytes_with_cmap(raw_bytes, cmap)
+        if mapped:
+            return mapped
     try:
-        return out.decode('utf-8')
+        return raw_bytes.decode('utf-8')
     except UnicodeDecodeError:
-        return out.decode('latin-1', 'replace')
+        return raw_bytes.decode('latin-1', 'replace')
 
 
-def _extract_pdf_text_ops(stream_bytes: bytes) -> str:
-    """Extract literal text from PDF BT...ET content streams (pure-Python stdlib fallback)."""
+def _decode_pdf_hex_bytes(hex_bytes: bytes) -> bytes:
+    clean = re.sub(rb'\s+', b'', hex_bytes)
+    if len(clean) % 2 == 1:
+        clean += b'0'
+    try:
+        return bytes.fromhex(clean.decode('ascii'))
+    except ValueError:
+        return b''
+
+
+def _decode_pdf_bytes_with_cmap(raw_bytes: bytes, cmap: dict[int, str]) -> str:
+    if not raw_bytes:
+        return ''
+    if raw_bytes.startswith(b'\xfe\xff'):
+        return raw_bytes[2:].decode('utf-16-be', 'replace')
+    out = []
+    hits = 0
+    for b in raw_bytes:
+        if b in cmap:
+            out.append(cmap[b])
+            hits += 1
+        elif 32 <= b <= 126 or b in (9, 10, 13):
+            out.append(chr(b))
+    if hits > 0:
+        return ''.join(out)
+    # Try 2-byte big-endian CID codes if no 1-byte hits
+    if len(raw_bytes) >= 2 and len(raw_bytes) % 2 == 0:
+        out2 = []
+        hits2 = 0
+        for i in range(0, len(raw_bytes), 2):
+            code = (raw_bytes[i] << 8) | raw_bytes[i + 1]
+            if code in cmap:
+                out2.append(cmap[code])
+                hits2 += 1
+            elif 32 <= code <= 126:
+                out2.append(chr(code))
+        if hits2 > 0:
+            return ''.join(out2)
+    return ''
+
+
+def _parse_tounicode_cmaps(decoded_streams: list[bytes]) -> dict[int, str]:
+    """Extract PDF ToUnicode CMap character mappings (bfchar & bfrange) in pure Python."""
+    cmap: dict[int, str] = {}
+    for blob in decoded_streams:
+        if b'begincmap' not in blob and b'beginbfchar' not in blob and b'beginbfrange' not in blob:
+            continue
+        text = blob.decode('latin-1', 'replace')
+        for block in re.finditer(r'beginbfchar\s*(.*?)\s*endbfchar', text, re.S):
+            for m in re.finditer(r'<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>', block.group(1)):
+                src = int(m.group(1), 16)
+                dst_hex = m.group(2)
+                if len(dst_hex) >= 4:
+                    try:
+                        dst = bytes.fromhex(dst_hex).decode('utf-16-be', 'replace').replace('\x00', '')
+                        if dst:
+                            cmap[src] = dst
+                    except ValueError:
+                        pass
+        for block in re.finditer(r'beginbfrange\s*(.*?)\s*endbfrange', text, re.S):
+            for m in re.finditer(r'<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>', block.group(1)):
+                start = int(m.group(1), 16)
+                end = int(m.group(2), 16)
+                dst_start = int(m.group(3), 16)
+                if 0 <= end - start <= 1024:
+                    for offset in range(end - start + 1):
+                        cmap[start + offset] = chr(dst_start + offset)
+    return cmap
+
+
+def _extract_pdf_text_ops(stream_bytes: bytes, cmap: dict[int, str] | None = None) -> str:
+    """Extract literal and hex text from PDF BT...ET content streams (pure-Python stdlib fallback)."""
     chunks = []
-    # Match TJ arrays [(...) -12 (...)] TJ and simple literal (...) Tj
-    for match in re.finditer(rb'\((?:\\.|[^\\()])*\)\s*Tj|\[(.*?)\]\s*TJ', stream_bytes, re.S):
+    # Match TJ arrays [(...) -12 <...>] TJ and simple (...) Tj or <...> Tj
+    pattern = re.compile(
+        rb'\((?:\\.|[^\\()])*\)\s*Tj|<[0-9A-Fa-f\s]+>\s*Tj|\[(.*?)\]\s*TJ',
+        re.S,
+    )
+    for match in pattern.finditer(stream_bytes):
         token = match.group(0)
         if token.endswith(b'TJ') and match.group(1) is not None:
             parts = []
-            for lit in re.finditer(rb'\(((?:\\.|[^\\()])*)\)', match.group(1), re.S):
-                parts.append(_unescape_pdf_literal(lit.group(1)))
+            for item in re.finditer(rb'\(((?:\\.|[^\\()])*)\)|<([0-9A-Fa-f\s]+)>', match.group(1), re.S):
+                if item.group(1) is not None:
+                    parts.append(_unescape_pdf_literal(item.group(1), cmap=cmap))
+                elif item.group(2) is not None:
+                    raw_b = _decode_pdf_hex_bytes(item.group(2))
+                    decoded = _decode_pdf_bytes_with_cmap(raw_b, cmap or {}) if cmap else raw_b.decode('utf-8', 'replace')
+                    if decoded:
+                        parts.append(decoded)
             if parts:
                 chunks.append(''.join(parts))
+        elif token.lstrip().startswith(b'<'):
+            hex_m = re.match(rb'<([0-9A-Fa-f\s]+)>', token.strip(), re.S)
+            if hex_m:
+                raw_b = _decode_pdf_hex_bytes(hex_m.group(1))
+                decoded = _decode_pdf_bytes_with_cmap(raw_b, cmap or {}) if cmap else raw_b.decode('utf-8', 'replace')
+                if decoded:
+                    chunks.append(decoded)
         else:
             lit_m = re.match(rb'\(((?:\\.|[^\\()])*)\)', token, re.S)
             if lit_m:
-                chunks.append(_unescape_pdf_literal(lit_m.group(1)))
+                chunks.append(_unescape_pdf_literal(lit_m.group(1), cmap=cmap))
     return '\n'.join(c for c in chunks if c.strip())
 
 
-def _pure_python_pdf_pages(pdf_path: Path, max_pages: int) -> list[str]:
-    """Zero-dependency stdlib PDF text extraction for standard uncompressed/FlateDecode PDFs."""
-    raw = pdf_path.read_bytes()
-    streams = []
-    for match in re.finditer(rb'stream\r?\n(.*?)\r?\nendstream', raw, re.S):
-        blob = match.group(1)
-        decoded = None
+def _decompress_pdf_stream(header: bytes, blob: bytes) -> bytes:
+    """Decode common stdlib-supported PDF stream filters (ASCII85Decode, FlateDecode)."""
+    data = blob.strip(b'\r\n')
+    is_a85 = b'/ASCII85Decode' in header or data.endswith(b'~>')
+    if is_a85:
         try:
-            decoded = zlib.decompress(blob)
+            a85_in = data if data.endswith(b'~>') else data + b'~>'
+            data = base64.a85decode(a85_in, adobe=True)
+        except Exception:
+            pass
+    if b'/FlateDecode' in header or not is_a85:
+        try:
+            return zlib.decompress(data)
         except zlib.error:
-            if b'BT' in blob and (b'Tj' in blob or b'TJ' in blob):
-                decoded = blob
-        if decoded and (b'Tj' in decoded or b'TJ' in decoded):
-            text = _extract_pdf_text_ops(decoded)
+            pass
+    return data
+
+
+def _pure_python_pdf_pages(pdf_path: Path, max_pages: int) -> list[str]:
+    """Zero-dependency stdlib PDF text extraction supporting FlateDecode, ASCII85, hex strings, and ToUnicode CMaps."""
+    raw = pdf_path.read_bytes()
+    decoded_streams = []
+    for match in re.finditer(rb'<<(.*?)>>\s*stream\r?\n(.*?)endstream|stream\r?\n(.*?)endstream', raw, re.S):
+        if match.group(2) is not None:
+            header, blob = match.group(1), match.group(2)
+        else:
+            header, blob = b'', match.group(3)
+        decoded_streams.append(_decompress_pdf_stream(header, blob))
+    cmap = _parse_tounicode_cmaps(decoded_streams)
+    streams = []
+    for decoded in decoded_streams:
+        if b'BT' in decoded and (b'Tj' in decoded or b'TJ' in decoded):
+            text = _extract_pdf_text_ops(decoded, cmap=cmap)
             if text.strip():
                 streams.append(text)
                 if len(streams) >= max_pages:
@@ -187,9 +358,12 @@ def _pure_python_pdf_pages(pdf_path: Path, max_pages: int) -> list[str]:
 
 def _extract_with_pymupdf(pdf_path: Path, ocr: bool, lang: str, max_pages: int) -> tuple[list[str], str] | None:
     try:
-        import fitz  # PyMuPDF
+        import pymupdf as fitz  # PyMuPDF (>=1.24 avoids deprecation warning)
     except ImportError:
-        return None
+        try:
+            import fitz  # legacy PyMuPDF alias
+        except ImportError:
+            return None
     pages = []
     used_ocr = False
     with fitz.open(str(pdf_path)) as doc:

@@ -4,6 +4,21 @@
 
 ---
 
+## 2026-12-12 04:08 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** Fix bug PASADHI Work v1.1.4 บน `origin/main`: Layout ตั้งค่า Column 1 ซ้อนหลัง Column 2, ติดตั้ง AI Model (manifest sync + streaming + batch), Terminal รองรับ Local PASADHI VPS ใน Interactive Shell จริง, Share Resource Win32 Job Object บน Native Ollama VPS และแก้ระบบอ่าน PDF ภาษาไทย (ASCII85/ToUnicode/PUA/Context/Tools)
+- **วิธีแก้ไข:**
+  - `app/work_ui/{work.css,work.js,index.html}`: แก้ CSS Grid `.form-stack` (`minmax(0, 1fr)`) + `overflow: hidden` บน `.settings-grid > .plate` + max-width/text-overflow บน `select`/`input`/`.vps-catalog` เพื่อกันคอลัมน์ซ้อนทับ; เพิ่มแถบ batch install โมเดลและตัวเลือกเป้าหมาย `#side-term-target` (`🚀 Local VPS` / `🖥️ OS Workspace`) บน Side Window Terminal Emulator ของ `origin/main` (`aa42b85`).
+  - `app/work_vps.py`, `app/shared_ai.py`, `app/work_gui.py`: เพิ่ม `installed_catalog_models()` sync จาก `vps-models/manifests`, `_stream_native_pull()` รายงาน NDJSON progress และ timeout 3600s, `vps-install-batch`, และผูก child `ollama.exe` ของ `_native_ollama_runtime` กับ `shared_ai.attach_process_job()` (Win32 Job Object บังคับ CPU%/RAM%).
+  - `app/work_terminal.py`: รวมความสามารถ `target='vps'` (Docker VPS container `--network none` หรือ Native Local VPS env/PATH) เข้ากับ `InteractiveTerminalSession`, `TerminalSessionManager` และ `open_native_os_terminal()` ของ `aa42b85`.
+  - `app/work_ocr.py`, `app/work_agent.py`: เพิ่ม `_decompress_pdf_stream()` (`/ASCII85Decode` + `/FlateDecode`), `_parse_tounicode_cmaps()`, hex string ops `<...> Tj/TJ`, `_normalize_extracted_text()` (ล้าง `\uE000-\uF8FF` + รวม `สระอำ`) และกำหนด `num_ctx: 8192`, `repeat_penalty: 1.15`, `stop`, และไม่ส่ง schema 18 tools เมื่อเป็นการอ่าน/สรุปเอกสารแนบโดยตรง.
+  - `app/test_work.py`: คงเทสต์ทั้งหมดของ `aa42b85` และเพิ่ม 4 เทสต์ใหม่ (`test_pdf_pure_python_tounicode_ascii85_and_pua_cleanup`, `test_interactive_terminal_vps_target_env_and_docker_option`, `test_vps_batch_install_and_manifest_reconciliation`, `test_work_agent_pdf_qa_sets_num_ctx_stop_and_omits_tools`).
+- **วันเวลา:** 2026-12-12 04:08 (Asia/Bangkok)
+- **ผลของการแก้ไข:** ยืนยัน `node --check` (`work.js`, `bot_float.js`), KEV CVE scan (0 matches จาก 1,810 records), และ `pytest` 6 ชุด (`test_work.py`, `test_work_vps.py`, `test_core_runtime.py`, `test_bot_models_workspace.py`, `test_window_icon.py`, `test_group_inventory.py`) ผ่านทั้งหมด **78 passed** ใน 38.41s บน `main` หลังรวมกับ `aa42b85` แล้ว push ขึ้น `origin/main`.
+- **Security/CVE:** `scan_kev.py` กับ `D:\Projects\#CVE\known_exploited_vulnerabilities 09-02-2026.csv` (1,810 records) → 0 matches; คง Docker `--network none` + `--cap-drop ALL`, session/origin guard, destructive command guardrail และล้าง `PASADHI_SESSION`/`PASADHI_TOKEN` จาก subprocess env.
+- **ค้าง/ต่อไป:** รัน `scripts/build_windows.py` เพื่อ rebuild `.exe` เมื่อพร้อมออก release binary ใหม่.
+
+---
+
 ## 2026-12-11 13:03 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** อัปเกรด Side Window (`Terminal จริงของ OS`, `เปิดไฟล์/Workspace ใน VS Code`, `Tab Browser เปิดใน OS Browser`, `📸 Capture to Chat`) และอัปเกรดการวาง Clipboard ใน Chat (`Text`, `Image`, `URL`)
 - **วิธีแก้ไข:**

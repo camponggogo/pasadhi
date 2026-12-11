@@ -1043,6 +1043,10 @@
 
         <div id="side-tab-terminal" class="side-pane" hidden>
           <div class="side-term-toolbar">
+            <select id="side-term-target" title="เลือกสภาพแวดล้อม Terminal">
+              <option value="vps">🚀 Local VPS</option>
+              <option value="host">🖥️ OS Workspace</option>
+            </select>
             <select id="side-term-shell" title="เลือก Shell ของ OS"></select>
             <span id="side-term-status" class="side-term-status">OS Shell: กำลังเชื่อมต่อ…</span>
             <button type="button" class="subtle storage-mini-btn" id="side-term-restart" title="เริ่ม Session Terminal ใหม่">▶ เริ่มใหม่</button>

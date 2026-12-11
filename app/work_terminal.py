@@ -6,6 +6,7 @@ supports compiling/running every major programming language installed on the hos
 """
 from __future__ import annotations
 
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -23,6 +24,7 @@ MAX_OUTPUT_CHARS = 64 * 1024
 MAX_TIMEOUT_SEC = 120
 DEFAULT_TIMEOUT_SEC = 30
 ALLOWED_SHELLS = ('auto', 'powershell', 'pwsh', 'cmd', 'bash', 'sh', 'zsh')
+ALLOWED_TARGETS = ('host', 'vps')
 
 # Hard guardrail against catastrophic host-wiping commands even when terminal is enabled.
 _DANGEROUS_PATTERNS = (
@@ -429,19 +431,114 @@ def _interactive_shell_argv(shell: str) -> tuple[list[str], str]:
     return [exe, '-i'], sh
 
 
-class InteractiveTerminalSession:
-    """Persistent real OS shell subprocess with UTF-8 streaming output buffer."""
+def _build_vps_env(workspace: Path, config_dir: Path | None) -> dict[str, str]:
+    """Prepare environment pointing to local PASADHI VPS runtime, vps-models, and local toolchains."""
+    env = {
+        k: v for k, v in os.environ.items()
+        if k not in {'PASADHI_SESSION', 'PASADHI_TOKEN', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH'}
+    }
+    env['PYTHONIOENCODING'] = 'utf-8'
+    env['TERM'] = 'xterm-256color'
+    env['PASADHI_TERMINAL'] = '1'
+    env['PASADHI_VPS'] = '1'
+    env['PASADHI_WORKSPACE'] = str(workspace)
+    path_parts = []
+    if config_dir is not None:
+        cfg = Path(config_dir).resolve()
+        env['PASADHI_VPS_HOME'] = str(cfg)
+        env['OLLAMA_MODELS'] = str((cfg / 'vps-models').resolve())
+        env['OLLAMA_NO_CLOUD'] = '1'
+        for rt in (cfg / 'ollama-runtime', cfg / 'ollama-runtime' / 'bin'):
+            if rt.is_dir():
+                path_parts.append(str(rt))
+    local_app = os.environ.get('LOCALAPPDATA', '')
+    if local_app:
+        tc_root = Path(local_app) / 'pasadhi-toolchains'
+        for sub in ('ollama', 'go/bin', 'llvm-mingw/bin', 'rust/bin'):
+            cand = tc_root / sub
+            if cand.is_dir():
+                path_parts.append(str(cand))
+    if path_parts:
+        env['PATH'] = os.pathsep.join(path_parts + [env.get('PATH', '')])
+    return env
 
-    def __init__(self, session_id: str, shell: str, cwd: Path):
+
+def _docker_local_image_ready(image: str) -> tuple[str | None, str | None]:
+    binary = shutil.which('docker')
+    if not binary:
+        return None, None
+    env = {k: v for k, v in os.environ.items()
+           if k not in {'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH'}}
+    try:
+        host = subprocess.run(
+            [binary, 'context', 'inspect', '--format', '{{.Endpoints.docker.Host}}'],
+            capture_output=True, text=True, timeout=4, env=env,
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+        ).stdout.strip()
+        if not (re.fullmatch(r'unix:///[^\r\n]+', host) or re.fullmatch(r'npipe:////\./pipe/[A-Za-z0-9_.-]+', host)):
+            return None, None
+        insp = subprocess.run(
+            [binary, '--host', host, 'image', 'inspect', image, '--format', '{{.Id}}'],
+            capture_output=True, text=True, timeout=5, env=env,
+            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
+        )
+        if insp.returncode == 0 and insp.stdout.strip():
+            return binary, host
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return None, None
+
+
+class InteractiveTerminalSession:
+    """Persistent real OS or Local PASADHI VPS shell subprocess with UTF-8 streaming output buffer."""
+
+    def __init__(self, session_id: str, shell: str, cwd: Path, *, target: str = 'host', config_dir: Path | None = None):
         self.id = session_id
+        self.target = target if target in ALLOWED_TARGETS else 'host'
         self.cwd = cwd
-        argv, resolved = _interactive_shell_argv(shell)
+        self.vps_mode = 'host'
+        docker_info = None
+        if self.target == 'vps':
+            from . import work_vps
+            docker_info = _docker_local_image_ready(work_vps.IMAGE)
+
+        if docker_info and docker_info[0] and docker_info[1]:
+            binary, host = docker_info
+            base_dir = Path(config_dir).resolve() if config_dir else cwd
+            vol_key = hashlib.sha256(str(base_dir).encode()).hexdigest()[:12]
+            argv = [
+                binary, '--host', host, 'run', '--rm', '-i',
+                '--network', 'none',
+                '--security-opt', 'no-new-privileges', '--cap-drop', 'ALL',
+                '--pids-limit', '256',
+                '--mount', f'type=bind,src={cwd},dst=/workspace',
+                '--mount', f'type=volume,src=pasadhi-work-{vol_key}-models,dst=/models',
+                '-w', '/workspace',
+                '-e', 'OLLAMA_MODELS=/models', '-e', 'OLLAMA_NO_CLOUD=1', '-e', 'PASADHI_VPS=1',
+                '-e', 'TERM=xterm-256color',
+                '--entrypoint', '/bin/bash',
+                work_vps.IMAGE, '-i',
+            ]
+            resolved = 'bash'
+            self.vps_mode = 'docker'
+            env = {k: v for k, v in os.environ.items()
+                   if k not in {'PASADHI_SESSION', 'PASADHI_TOKEN', 'DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH'}}
+            banner = 'PASADHI Docker VPS Terminal [bash · /workspace]\n'
+        else:
+            argv, resolved = _interactive_shell_argv(shell)
+            if self.target == 'vps':
+                self.vps_mode = 'native-ollama'
+                env = _build_vps_env(cwd, config_dir)
+                banner = f'PASADHI Local VPS Terminal [{resolved} · native-ollama: {argv[0]}]\nWorking directory: {self.cwd}\n'
+            else:
+                env = {k: v for k, v in os.environ.items() if k not in {'PASADHI_SESSION', 'PASADHI_TOKEN'}}
+                env['PYTHONIOENCODING'] = 'utf-8'
+                env['TERM'] = 'xterm-256color'
+                env['PASADHI_TERMINAL'] = '1'
+                banner = f'PASADHI OS Terminal [{resolved}: {argv[0]}]\nWorking directory: {self.cwd}\n'
+
         self.shell = resolved
         self.binary = argv[0]
-        env = dict(os.environ)
-        env['PYTHONIOENCODING'] = 'utf-8'
-        env['TERM'] = 'xterm-256color'
-        env['PASADHI_TERMINAL'] = '1'
         self._lock = threading.Lock()
         self._chunks: list[tuple[int, str]] = []
         self._seq = 0
@@ -456,8 +553,8 @@ class InteractiveTerminalSession:
             bufsize=0,
             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
         )
-        self._append_locked(f'PASADHI OS Terminal [{self.shell}: {self.binary}]\nWorking directory: {self.cwd}\n')
-        if self.shell in ('pwsh', 'powershell') and self.proc.stdin:
+        self._append_locked(banner)
+        if self.vps_mode != 'docker' and self.shell in ('pwsh', 'powershell') and self.proc.stdin:
             try:
                 init_cmd = '[Console]::InputEncoding=[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new($false); $OutputEncoding=[Console]::OutputEncoding\n'
                 self.proc.stdin.write(init_cmd.encode('utf-8'))
@@ -512,13 +609,16 @@ class InteractiveTerminalSession:
             rc = self.proc.poll()
             alive = (not self._closed) and (rc is None)
         prompt_map = {'pwsh': 'pwsh>', 'powershell': 'PS>', 'cmd': 'CMD>', 'bash': '$', 'sh': '$', 'zsh': '%'}
+        prompt_str = f'vps:{prompt_map.get(self.shell, "$")}' if self.target == 'vps' else prompt_map.get(self.shell, '>')
         return {
             'ok': True,
             'session_id': self.id,
             'shell': self.shell,
-            'prompt': prompt_map.get(self.shell, '>'),
+            'target': self.target,
+            'vps_mode': self.vps_mode,
+            'prompt': prompt_str,
             'binary': self.binary,
-            'cwd': str(self.cwd),
+            'cwd': '/workspace' if self.vps_mode == 'docker' else str(self.cwd),
             'alive': alive,
             'exit_code': rc,
             'seq': latest_seq,
@@ -553,13 +653,16 @@ class TerminalSessionManager:
         self._lock = threading.Lock()
         self._sessions: dict[str, InteractiveTerminalSession] = {}
 
-    def start(self, *, shell: str = 'auto', cwd: Path | str | None = None, workspace: Path | str | None = None, permissions: dict | None = None) -> dict:
+    def start(self, *, shell: str = 'auto', cwd: Path | str | None = None, workspace: Path | str | None = None, permissions: dict | None = None, target: str = 'host', config_dir: Path | str | None = None) -> dict:
         perms = permissions if isinstance(permissions, dict) else {}
         if perms.get('enabled') is not True:
             raise PermissionError('ยังไม่ได้เปิดสิทธิ์รัน Terminal / PowerShell / Command — เปิดสิทธิ์ในหน้า ตั้งค่าในเครื่อง ก่อนใช้งาน')
+        tgt = str(target or 'host').strip().lower()
+        if tgt not in ALLOWED_TARGETS:
+            raise ValueError(f'ไม่รองรับเป้าหมาย Terminal: {target}')
         safe_cwd = _resolve_safe_cwd(cwd, workspace=workspace)
         sid = secrets.token_hex(8)
-        sess = InteractiveTerminalSession(sid, shell, safe_cwd)
+        sess = InteractiveTerminalSession(sid, shell, safe_cwd, target=tgt, config_dir=Path(config_dir) if config_dir else None)
         with self._lock:
             # Cap active interactive shells per app instance to prevent resource exhaustion
             while len(self._sessions) >= 6:
@@ -604,11 +707,15 @@ class TerminalSessionManager:
             sess.close()
 
 
-def open_native_os_terminal(*, shell: str = 'auto', cwd: Path | str | None = None, workspace: Path | str | None = None, permissions: dict | None = None) -> dict:
+def open_native_os_terminal(*, shell: str = 'auto', cwd: Path | str | None = None, workspace: Path | str | None = None, permissions: dict | None = None, target: str = 'host', config_dir: Path | str | None = None) -> dict:
     perms = permissions if isinstance(permissions, dict) else {}
     if perms.get('enabled') is not True:
         raise PermissionError('ยังไม่ได้เปิดสิทธิ์รัน Terminal — เปิดสิทธิ์ในหน้า ตั้งค่าในเครื่อง ก่อนใช้งาน')
     safe_cwd = _resolve_safe_cwd(cwd, workspace=workspace)
+    tgt = str(target or 'host').strip().lower()
+    if tgt not in ALLOWED_TARGETS:
+        raise ValueError(f'ไม่รองรับเป้าหมาย Terminal: {target}')
+    launch_env = _build_vps_env(safe_cwd, Path(config_dir) if config_dir else None) if tgt == 'vps' else None
     sh = str(shell or 'auto').strip().lower()
     if sh not in ALLOWED_SHELLS:
         raise ValueError(f'ไม่รองรับ Shell: {sh}')
@@ -627,11 +734,11 @@ def open_native_os_terminal(*, shell: str = 'auto', cwd: Path | str | None = Non
         else:
             argv = [exe, '-NoExit'] if sh in ('pwsh', 'powershell') else [exe]
         proc = subprocess.Popen(
-            argv, cwd=str(safe_cwd),
+            argv, cwd=str(safe_cwd), env=launch_env,
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             creationflags=getattr(subprocess, 'CREATE_NEW_CONSOLE', 0),
         )
-        return {'ok': True, 'shell': sh, 'binary': argv[0], 'cwd': str(safe_cwd), 'pid': proc.pid}
+        return {'ok': True, 'shell': sh, 'target': tgt, 'binary': argv[0], 'cwd': str(safe_cwd), 'pid': proc.pid}
 
     if sys.platform == 'darwin':
         proc = subprocess.Popen(['open', '-a', 'Terminal', str(safe_cwd)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

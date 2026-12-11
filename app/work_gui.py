@@ -848,18 +848,21 @@ class Workspace:
             'os_shells': work_terminal.detect_os_shells(),
             'vscode': work_terminal.detect_vscode(),
             'browsers': work_terminal.detect_os_browsers(),
+            'vps_runtime': work_vps.runtime_status(self.config.parent),
             'terminal_permissions': self.terminal_permissions(),
             'browser_permissions': self.browser_permissions(),
         }
 
     def terminal_session_start(self, payload):
         perms = self.terminal_permissions()
-        ws = str(payload.get('workspace') or '').strip() or None
+        ws = str(payload.get('workspace') or self.work_profile().get('workspace') or '').strip() or None
         shell = str(payload.get('shell') or perms.get('default_shell') or 'auto')
+        target = str(payload.get('target') or 'host').strip().lower()
         res = self.terminal_sessions.start(
             shell=shell, cwd=payload.get('cwd') or None, workspace=ws, permissions=perms,
+            target=target, config_dir=self.config.parent,
         )
-        self.audit('terminal', 'session_start', detail=f'shell={res.get("shell")} cwd={res.get("cwd")}')
+        self.audit('terminal', 'session_start', detail=f'target={res.get("target")} shell={res.get("shell")} cwd={res.get("cwd")}')
         return res
 
     def terminal_session_input(self, payload):
@@ -881,12 +884,14 @@ class Workspace:
 
     def open_native_terminal(self, payload):
         perms = self.terminal_permissions()
-        ws = str(payload.get('workspace') or '').strip() or None
+        ws = str(payload.get('workspace') or self.work_profile().get('workspace') or '').strip() or None
         shell = str(payload.get('shell') or perms.get('default_shell') or 'auto')
+        target = str(payload.get('target') or 'host').strip().lower()
         res = work_terminal.open_native_os_terminal(
             shell=shell, cwd=payload.get('cwd') or None, workspace=ws, permissions=perms,
+            target=target, config_dir=self.config.parent,
         )
-        self.audit('terminal', 'open_native_terminal', detail=f'shell={res.get("shell")} cwd={res.get("cwd")}')
+        self.audit('terminal', 'open_native_terminal', detail=f'target={target} shell={res.get("shell")} cwd={res.get("cwd")}')
         return res
 
     def open_in_vscode(self, payload):
@@ -1344,10 +1349,15 @@ class Workspace:
     def vps_models(self):
         config, _ = self.read_settings()
         state = config.get('work_vps_models', {})
-        installed = state.get('installed', [])
+        configured = [name for name in state.get('installed', []) if name in work_vps.CATALOG]
+        disk_found = work_vps.installed_catalog_models(self.config.parent)
+        installed = list(dict.fromkeys([*configured, *disk_found]))
+        active = state.get('active') if state.get('active') in installed else None
         return {'models': [{'id': name, **details, 'installed': name in installed}
                            for name, details in work_vps.CATALOG.items()],
-                'active': state.get('active') if state.get('active') in installed else None,
+                'active': active,
+                'installed_count': len(installed),
+                'total_count': len(work_vps.CATALOG),
                 'runtime': work_vps.runtime_status(self.config.parent)}
 
     def storage_config(self):
@@ -2257,6 +2267,36 @@ class Workspace:
                         work_vps.verify_local(request, tag)
                     self.save_vps_model(tag, activate=True)
                 self.emit('vps-models', self.vps_models())
+            elif kind == 'vps-install-batch':
+                raw_tags = data.get('models')
+                current_installed = {row['id'] for row in self.vps_models()['models'] if row['installed']}
+                if isinstance(raw_tags, list) and raw_tags:
+                    targets = [work_vps.published_model(str(t)) for t in raw_tags]
+                else:
+                    targets = [t for t in work_vps.CATALOG if t not in current_installed]
+                targets = [t for t in targets if t not in current_installed]
+                if not targets:
+                    status('ติดตั้ง AI Model ในแค็ตตาล็อกครบทุกรุ่นแล้ว')
+                    self.emit('vps-models', self.vps_models())
+                else:
+                    failures = []
+                    installed_now = 0
+                    for idx, tag in enumerate(targets, start=1):
+                        status(f'ติดตั้งโมเดลชุด ({idx}/{len(targets)}): {tag}…')
+                        try:
+                            work_vps.install_model(self.config.parent, tag, status)
+                            self.save_vps_model(tag)
+                            installed_now += 1
+                            self.emit('vps-models', self.vps_models())
+                        except Exception as exc:
+                            failures.append(f'{tag}: {exc}')
+                    self.emit('vps-models', self.vps_models())
+                    if failures and not installed_now:
+                        raise RuntimeError('ติดตั้งโมเดลไม่สำเร็จ: ' + '; '.join(failures[:3]))
+                    if failures:
+                        status(f'ติดตั้งสำเร็จ {installed_now}/{len(targets)} โมเดล (ไม่สำเร็จ {len(failures)}: {failures[0]})')
+                    else:
+                        status(f'ติดตั้ง AI Model สำเร็จครบ {installed_now}/{len(targets)} โมเดลแล้ว')
             elif kind == 'generate':
                 preset = data['preset']
                 graph = work_presets.workflow(preset) if preset in work_presets.EXTENSIONS else self.lookup(data['workflow'])

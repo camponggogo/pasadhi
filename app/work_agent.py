@@ -384,7 +384,24 @@ def chat(
     if terminal_runner is not None or compiler_runner is not None:
         active_tools.extend(TERMINAL_TOOLS)
 
-    use_tools = bool(active_tools) and private_context is None and not images and (capabilities is None or 'tools' in capabilities)
+    # Avoid flooding models with 18 JSON tool schemas when the user already attached files/URLs
+    # purely for reading or summarization (unless explicit workspace/tool actions are requested).
+    prompt_lower = prompt.lower()
+    has_attached_bundle = '[unified multi-file & web link context' in prompt_lower or bool(documents)
+    wants_tool_action = any(
+        kw in prompt_lower for kw in (
+            'write_file', 'read_file', 'list_files', 'create_directory', 'save_skill', 'rag_',
+            'generate_image', 'generate_video', 'run_terminal', 'run_compiler', 'terminal',
+            'บันทึกไฟล์', 'สร้างไฟล์', 'แก้ไขไฟล์', 'บันทึกเป็น skill', 'จำใส่ rag', 'สร้างรูป', 'สร้างวิดีโอ', 'รันคำสั่ง',
+        )
+    )
+    use_tools = (
+        bool(active_tools)
+        and private_context is None
+        and not images
+        and (not has_attached_bundle or wants_tool_action)
+        and (capabilities is None or 'tools' in capabilities)
+    )
     system_prompt = (
         'You are PASADHI, a local coding, document, creative media, and knowledge assistant running inside PASADHI VPS. '
         'When workspace access is granted, you can inspect folders (list_files), read files (read_file), '
@@ -433,12 +450,33 @@ def chat(
     message = {'role': 'user', 'content': user_content}
     if images:
         message['images'] = [image_input(image) for image in images]
+    # Set explicit safe context window & chat stop tokens so GGUF models without Modelfile parameters
+    # (e.g. Qwen2.5/Pathumma) do not truncate system/document messages or emit unbounded token loops.
+    model_info = details.get('model_info') if isinstance(details.get('model_info'), dict) else {}
+    ctx_limit = 8192
+    for mk, mv in model_info.items():
+        if str(mk).endswith('.context_length') and isinstance(mv, int) and mv > 0:
+            ctx_limit = min(8192, max(2048, mv))
+            break
+    chat_options = {'num_ctx': ctx_limit, 'repeat_penalty': 1.15}
+    template_str = str(details.get('template') or '')
+    params_str = str(details.get('parameters') or '')
+    if '<|im_end|>' in template_str and 'stop' not in params_str.lower():
+        chat_options['stop'] = ['<|im_end|>', '<|endoftext|>']
+
     messages.append(message)
     for _ in range(8):
-        payload = {'model': model, 'stream': False, 'messages': messages}
+        payload = {'model': model, 'stream': False, 'messages': messages, 'options': chat_options}
         if use_tools:
             payload['tools'] = active_tools
-        response = json.loads(request('/api/chat', payload))['message']
+        try:
+            response = json.loads(request('/api/chat', payload))['message']
+        except RuntimeError as err:
+            if 'token repeat limit reached' in str(err):
+                retry_payload = {**payload, 'options': {**chat_options, 'repeat_penalty': 1.25, 'temperature': 0.2}}
+                response = json.loads(request('/api/chat', retry_payload))['message']
+            else:
+                raise
         messages.append(response)
         calls = response.get('tool_calls') or []
         if not calls:

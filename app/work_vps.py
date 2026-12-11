@@ -274,11 +274,111 @@ def provision_native_ollama(directory, status):
     return binary
 
 
+def installed_catalog_models(directory):
+    """Detect CATALOG models whose manifests and GGUF/weight blobs already exist in <directory>/vps-models."""
+    store = Path(directory) / 'vps-models'
+    manifests = store / 'manifests'
+    blobs = store / 'blobs'
+    if not manifests.is_dir():
+        return []
+    found = set()
+    for path in manifests.glob('*/*/*/*'):
+        if not path.is_file():
+            continue
+        try:
+            registry, namespace, model, tag = path.relative_to(manifests).parts
+            with path.open('rb') as handle:
+                raw = handle.read(8 * 1024 * 1024 + 1)
+            if len(raw) > 8 * 1024 * 1024:
+                continue
+            manifest = json.loads(raw)
+            weights = [
+                layer['digest'] for layer in manifest.get('layers', [])
+                if isinstance(layer, dict)
+                and layer.get('mediaType') in ('application/vnd.ollama.image.model', 'application/vnd.ollama.image.tensor')
+            ]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if not weights or not all(
+            isinstance(digest, str)
+            and re.fullmatch(r'sha256:[a-f0-9]{64}', digest)
+            and (blobs / digest.replace(':', '-', 1)).is_file()
+            for digest in weights
+        ):
+            continue
+        if registry == 'registry.ollama.ai':
+            candidate = f'{model}:{tag}' if namespace == 'library' else f'{namespace}/{model}:{tag}'
+        else:
+            candidate = f'{registry}/{namespace}/{model}:{tag}'
+        if candidate in CATALOG:
+            found.add(candidate)
+        else:
+            # Handle case-insensitive HuggingFace repo paths (e.g. Pathumma-llm-text-1.0.0)
+            low = candidate.casefold()
+            for cat_id in CATALOG:
+                if cat_id.casefold() == low:
+                    found.add(cat_id)
+                    break
+    return sorted(found, key=lambda name: (name.casefold(), name))
+
+
+def _stream_native_pull(port, payload, status, timeout):
+    """Stream Ollama /api/pull NDJSON progress so large models stay alive and report real progress."""
+    tag = str(payload.get('model') or '')
+    body_bytes = json.dumps({**payload, 'stream': True}).encode('utf-8')
+    conn = HTTPConnection('127.0.0.1', port, timeout=min(120, timeout))
+    deadline = time.monotonic() + timeout
+    last_emit = 0.0
+    try:
+        conn.request('POST', '/api/pull', body=body_bytes,
+                     headers={'Host': f'127.0.0.1:{port}', 'Content-Type': 'application/json'})
+        resp = conn.getresponse()
+        if resp.status != 200:
+            err_body = resp.read(2048).decode('utf-8', 'replace')
+            raise RuntimeError(f'Local Ollama HTTP {resp.status}: {err_body}')
+        saw_success = False
+        while True:
+            if time.monotonic() > deadline:
+                raise TimeoutError(f'หมดเวลาดาวน์โหลดโมเดล {tag}')
+            line = resp.readline(65536)
+            if not line:
+                break
+            text = line.decode('utf-8', 'replace').strip()
+            if not text:
+                continue
+            try:
+                ev = json.loads(text)
+            except json.JSONDecodeError:
+                continue
+            if ev.get('error'):
+                raise RuntimeError(f'ติดตั้ง {tag} ไม่สำเร็จ: {ev["error"]}')
+            ev_status = str(ev.get('status') or '')
+            if ev_status == 'success':
+                saw_success = True
+            now = time.monotonic()
+            if now - last_emit >= 0.8 or saw_success:
+                last_emit = now
+                total = ev.get('total') or 0
+                completed = ev.get('completed') or 0
+                if isinstance(total, (int, float)) and total > 0 and isinstance(completed, (int, float)):
+                    pct = min(100, int(completed * 100 / total))
+                    done_mb = int(completed // (1024 * 1024))
+                    total_mb = max(1, int(total // (1024 * 1024)))
+                    status(f'กำลังดาวน์โหลด {tag}… {pct}% ({done_mb}/{total_mb} MB)')
+                elif ev_status:
+                    status(f'{tag}: {ev_status}')
+        if not saw_success:
+            raise RuntimeError(f'การดาวน์โหลด {tag} ขาดตอนก่อนเสร็จสมบูรณ์')
+        return b'{"status":"success"}'
+    finally:
+        conn.close()
+
+
 @contextmanager
 def _native_ollama_runtime(directory, status, *, install=False):
     """Run an isolated loopback-only native Ollama server under PASADHI share policy (zero Docker)."""
     policy = shared_ai.share_policy(directory)
-    cpu, _memory = policy
+    cpu, memory = policy
     binary = find_ollama_binary(directory)
     if not binary:
         if install:
@@ -301,7 +401,7 @@ def _native_ollama_runtime(directory, status, *, install=False):
         'OLLAMA_NUM_PARALLEL': '1',
         'OLLAMA_NUM_THREADS': str(threads),
     }
-    status('กำลังเปิด Ollama Runtime บนเครื่อง (127.0.0.1 · ไม่ต้องใช้ Docker)…')
+    status(f'กำลังเปิด Ollama Runtime (CPU {cpu}% · {threads} เธรด · RAM จำกัด {memory / 1024**3:.1f} GiB · 127.0.0.1)…')
     process = subprocess.Popen(
         [binary, 'serve'],
         stdout=subprocess.DEVNULL,
@@ -309,10 +409,24 @@ def _native_ollama_runtime(directory, status, *, install=False):
         env=env,
         creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
     )
+    job_handle = None
+    if platform.system() == 'Windows':
+        try:
+            job_handle = shared_ai.attach_process_job(process._handle, cpu, memory)
+        except Exception:
+            job_handle = None
     stop = Event()
     revoked = Event()
 
     def terminate():
+        nonlocal job_handle
+        if job_handle is not None:
+            try:
+                import _winapi
+                _winapi.CloseHandle(job_handle)
+            except Exception:
+                pass
+            job_handle = None
         if process.poll() is None:
             process.terminate()
             try:
@@ -336,6 +450,8 @@ def _native_ollama_runtime(directory, status, *, install=False):
             raise PermissionError('Share Resource ถูกพักหรือมีการเปลี่ยนโควตา')
         if endpoint not in _ROUTES or (endpoint == '/api/pull' and not install):
             raise ValueError('VPS API operation is not enabled')
+        if endpoint == '/api/pull' and isinstance(payload, dict):
+            return _stream_native_pull(port, payload, status, timeout)
         data = b'' if payload is None else json.dumps(payload).encode('utf-8')
         method = 'GET' if payload is None else 'POST'
         conn = HTTPConnection('127.0.0.1', port, timeout=timeout)
@@ -574,7 +690,7 @@ def install_model(directory, tag, status):
     with runtime(directory, status, install=True) as request:
         status(f'กำลังติดตั้ง {tag} ลงใน Pasadhi VPS')
         result = json.loads(request('/api/pull', {'model': tag, 'stream': False},
-                                    timeout=1800, limit=128 * 1024))
+                                    timeout=3600, limit=128 * 1024))
         if result.get('status') != 'success':
-            raise RuntimeError('Ollama ยังติดตั้งโมเดลไม่สำเร็จ')
+            raise RuntimeError(f'Ollama ยังติดตั้งโมเดล {tag} ไม่สำเร็จ')
         verify_local(request, tag)
