@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PASADHI v1.1.4 — เครือข่าย AI ออฟไลน์ Multi-Agent Org และคลัสเตอร์ประมวลผลสำหรับฮาร์ดแวร์เก่า</title>
-<meta name="description" content="PASADHI v1.1.4 รวมเครื่องออฟฟิศไม่จำกัดจำนวนเป็นคลัสเตอร์ AI ออฟไลน์ — Multi-AI Agent Bot พร้อมธรรมนูญ AI 6 ระดับ, ปรับฮาร์ดแวร์เรียลไทม์และย่อ/ขยาย/ล้างไดรฟ์โดยย้ายข้อมูลข้ามกลุ่มก่อน, RAG VectorDB ออฟไลน์, Internal Browser, โดเมน *.pasadhi.local, OCR PDF เป็น Markdown และเข้ารหัส Post-Quantum TLS 1.3 X25519MLKEM768">
+<title>PASADHI v1.1.5 — เครือข่าย AI ออฟไลน์ ความปลอดภัยโมเดล PQC และคลัสเตอร์ประมวลผลสำหรับฮาร์ดแวร์เก่า</title>
+<meta name="description" content="PASADHI v1.1.5 รวมเครื่องออฟฟิศไม่จำกัดจำนวนเป็นคลัสเตอร์ AI ออฟไลน์ — รายการ AI Models 59 รุ่นเข้ารหัส PQC (ai_model_list.csv) พร้อมอัปเดตจาก GitHub, คำนวณความพร้อม CPU/RAM/GPU/TPU และปุ่มแยกสีตามสเปค, Multi-AI Agent Bot พร้อมธรรมนูญ AI 6 ระดับ, ปรับฮาร์ดแวร์เรียลไทม์, RAG VectorDB ออฟไลน์ และ Post-Quantum TLS 1.3 X25519MLKEM768">
 <link rel="canonical" href="https://pasadhi.tech/th/">
-<meta property="og:title" content="PASADHI v1.1.4 — เครือข่าย AI ออฟไลน์ Multi-Agent Org และคลัสเตอร์ประมวลผล">
-<meta property="og:description" content="Multi-AI Agent Bot พร้อมธรรมนูญ AI 6 ระดับ, ปรับฮาร์ดแวร์เรียลไทม์และจัดการไดรฟ์ไม่กระทบระบบอื่น, RAG VectorDB ออฟไลน์, Hybrid Number-System Core และ Thai LLM ออฟไลน์">
+<meta property="og:title" content="PASADHI v1.1.5 — เครือข่าย AI ออฟไลน์ ความปลอดภัยโมเดล PQC และคลัสเตอร์ประมวลผล">
+<meta property="og:description" content="รายการ AI Models 59 รุ่นเข้ารหัส PQC พร้อมตัวประเมิน CPU/RAM/GPU/TPU และปุ่มแยกสี, Multi-AI Agent Bot พร้อมธรรมนูญ AI 6 ระดับ, ปรับฮาร์ดแวร์เรียลไทม์, RAG VectorDB ออฟไลน์ และ Hybrid Number-System Core">
 <meta property="og:image" content="https://campong.co.th/projects/pasadhi/brand/og.png">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <link rel="stylesheet" href="../theme.css">
@@ -17,30 +17,30 @@
 <header><div class="wrap nav">
   <a class="brand" href="../"><img class="brand-logo" src="../assets/pasadhi-logo.png" alt="" width="74" height="60"><b>PASADHI</b><small>ปัสสัทธิ</small></a>
   <nav>
-    <a href="#strengths">จุดแข็ง</a><a href="#upgrade">ฟีเจอร์ v1.1.4</a><a href="#install">ติดตั้งคำสั่งเดียว</a>
+    <a href="#strengths">จุดแข็ง</a><a href="#upgrade">ฟีเจอร์ v1.1.5</a><a href="#install">ติดตั้งคำสั่งเดียว</a>
     <a href="#white-papers">White Papers</a><a href="#pricing">ราคา</a><a href="https://campong.co.th/projects/pasadhi/payment">ซื้อเครดิต</a><a href="#download">ดาวน์โหลด</a>
     <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md">วิธีแก้ปัญหา</a><a href="https://github.com/camponggogo/pasadhi/discussions">ชุมชน</a><a href="../pitch/">Pitch</a></nav>
   <a class="cta" href="#download">รับรุ่น v1.1.4</a>
-</div></header><aside class="wrap prototype-status" id="prototype-status"><strong>รุ่น v1.1.4 พร้อมใช้งานจริง:</strong> 7 ธีมและโหมดช่วยการมองเห็น (สว่าง, ขาวมุก, สีสดใส, Dark Mode, Gray Scale, ขาว-ดำคอนทราสต์สูง 21:1 และโหมดคนตาบอดพร้อมเสียงอ่านอัตโนมัติ + คีย์ลัด), Multi-AI Agent Bot พร้อมธรรมนูญ AI 6 ระดับ, ปรับสัดส่วนฮาร์ดแวร์แบบเรียลไทม์และย่อ/ขยาย/ยกเลิก/ล้างไดรฟ์โดยย้ายข้อมูลไปยังเครื่องอื่นในกลุ่มก่อน, RAG VectorDB ออฟไลน์, Internal Browser, โดเมน <code>*.pasadhi.local</code>, OCR PDF เป็น Markdown, ติดตั้งโมเดล AI แบบไม่พึ่ง Docker และรองรับเครื่องไม่จำกัดจำนวนใน LAN ผ่านการทดสอบครบแล้ว ส่วนระบบเครดิตและเช่าเชิงพาณิชย์ยังอยู่ในแผนพัฒนา</aside>
+</div></header><aside class="wrap prototype-status" id="prototype-status"><strong>ซอร์สโค้ด v1.1.5 พร้อมใช้บน <code>main</code> (แพ็กเกจไบนารีล่าสุด: v1.1.4):</strong> รายการ AI Models ออฟไลน์ 59 รุ่นใน <code>ai_model_list.csv</code> เข้ารหัสและลงนาม PQC (<code>AES-256-GCM</code> + <code>SHA3-512</code> + <code>Ed25519</code> + <code>ML-KEM-768</code> แคชเฉพาะเครื่อง), อัปเดตจาก GitHub ในคลิกเดียวพร้อมป้องกัน rollback, ประเมิน CPU/RAM/GPU/TPU พร้อมแยกสีปุ่ม (Install เขียวอ่อน, Active ฟ้าอ่อน, เกินสเปคสีเทา), แก้ตั้งค่าคอลัมน์ทับซ้อน, Terminal เครื่องจริง, แชร์ทรัพยากรคำนวณจริง, อ่าน PDF ภาษาไทย, Multi-AI Agent Org 6 ระดับ, 7 ธีมและโหมดคนตาบอด, และ RAG VectorDB ออฟไลน์ ส่วนระบบเครดิตและเช่าเชิงพาณิชย์ยังอยู่ในแผนพัฒนา</aside>
 
 <section class="hero wrap">
   <div>
     <a class="release-pill" href="https://github.com/camponggogo/pasadhi/releases/latest"><span class="release-dot" aria-hidden="true"></span><span>รุ่นล่าสุด</span><strong data-release-version hidden></strong><span aria-hidden="true">↗</span></a>
-    <p class="eyebrow">v1.1.4 · Multi-AI Agent Org · ปรับฮาร์ดแวร์เรียลไทม์ · Post-Quantum · AI ออฟไลน์</p>
+    <p class="eyebrow">v1.1.5 · PQC 59-Model Catalog · ประเมินสเปค AI · Multi-AI Org · Post-Quantum</p>
     <h1>คอมพิวเตอร์ในออฟฟิศคุณ<br><em>คือเครื่องที่คุณต้องการอยู่แล้ว</em></h1>
-    <p class="lead">PASADHI v1.1.4 รวม PC เก่าไม่จำกัดจำนวนเครื่อง (RAM 2–8 GB, CPU SSE2/AVX2) เป็นพื้นที่ประมวลผลและ AI ออฟไลน์หนึ่งเดียว
-      พร้อมทีม Multi-AI Agent Bot ภายใต้ธรรมนูญ AI ภายใน, ปรับฮาร์ดแวร์เรียลไทม์และจัดการไดรฟ์โดยย้ายข้อมูลข้ามกลุ่มอัตโนมัติ,
-      RAG VectorDB ออฟไลน์, แกน Rust/C++20/Go PQC และ Thai LLM ออฟไลน์แบบไม่บังคับ Docker</p>
+    <p class="lead">PASADHI v1.1.5 รวม PC เก่าไม่จำกัดจำนวนเครื่อง (RAM 2–8 GB, CPU SSE2/AVX2) เป็นพื้นที่ประมวลผลและ AI ออฟไลน์หนึ่งเดียว
+      พร้อมบัญชีรายชื่อ AI Models 59 รุ่นที่เข้ารหัส PQC ป้องกันการปลอมแปลงจากภายนอก, ตัววิเคราะห์ CPU/RAM/GPU/TPU แยกสีปุ่มตามทรัพยากรจริง,
+      ทีม Multi-AI Agent Bot ภายใต้ธรรมนูญ AI ภายใน, RAG VectorDB ออฟไลน์ และแกน Rust/C++20/Go PQC</p>
     <div class="actions">
       <a class="btn primary" href="#download">ดาวน์โหลด v1.1.4 · ฟรี</a>
       <a class="btn ghost" href="#install">ติดตั้งครบระบบในคำสั่งเดียว</a>
     </div>
-    <div class="trust"><span>ไม่จำกัดเครื่องใน LAN</span><span>Multi-AI Org + ธรรมนูญ AI</span><span>ปรับฮาร์ดแวร์ &amp; ไดรฟ์เรียลไทม์</span><span>TLS 1.3 X25519MLKEM768</span></div>
+    <div class="trust"><span>AI Models เข้ารหัส PQC 59 รุ่น</span><span>ประเมิน CPU/RAM/GPU/TPU</span><span>Multi-AI Org + ธรรมนูญ AI</span><span>TLS 1.3 X25519MLKEM768</span></div>
   </div>
 
   <div class="hero-art release-snapshot">
-    <img src="../assets/pasadhi-work-v1.1.4-windows.png" width="1024" height="780" alt="ภาพหน้าต่างจริง PASADHI Work v1.1.4 บน Windows แสดงครบ 10 เมนู ตัวเลือกโมเดลในหน้าแชต Skills การ์ด Share Resource และเลขรุ่น v1.1.4">
-    <p>ภาพหน้าต่างจริง PASADHI Work v1.1.4 บน Windows · 1024 × 780<br><a href="../assets/pasadhi-work-v1.1.4-windows.png">ดูภาพขนาดเต็ม</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md">คู่มือแก้ปัญหาพร้อมภาพจริง</a> · <a href="https://github.com/camponggogo/pasadhi/discussions">ชุมชน PASADHI</a></p>
+    <img src="../assets/pasadhi-work-v1.1.5-windows.png" width="1024" height="780" alt="ภาพหน้าต่างจริง PASADHI Work v1.1.5 บน Windows แสดงครบ 10 เมนู ตัวเลือกโมเดลในหน้าแชต Skills การ์ด Share Resource และเลขรุ่น v1.1.5">
+    <p>ภาพหน้าต่างจริง PASADHI Work v1.1.5 บน Windows · 1024 × 780<br><a href="../assets/pasadhi-work-v1.1.5-windows.png">ดูภาพขนาดเต็ม</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md">คู่มือแก้ปัญหาพร้อมภาพจริง</a> · <a href="https://github.com/camponggogo/pasadhi/discussions">ชุมชน PASADHI</a></p>
   </div>
 </section>
 
@@ -74,10 +74,10 @@
       <span class="metric-chip">ไร้ไฟล์ชั่วคราว plaintext · p95 673 ms</span>
     </article>
     <article class="card">
-      <span class="tag live">OFFLINE AI VPS · 20 โมเดล</span>
+      <span class="tag live">OFFLINE AI VPS · 59 โมเดล PQC</span>
       <h3>พร้อมใช้ AI ภาษาไทยและโมเดลสากลแบบ Offline</h3>
-      <p>รันใน Docker/Ollama แบบตัดเครือข่าย (<code>--network none</code>) มีแค็ตตาล็อก <strong>Thai LLM 8 รายการ</strong> พร้อมโมเดลสากลชั้นนำ ติดตั้งครั้งเดียวแล้วแชตแบบออฟไลน์สมบูรณ์</p>
-      <span class="metric-chip">Thai LLM 5 ตระกูล · 20 โมเดลในแค็ตตาล็อก</span>
+      <p>แค็ตตาล็อก <code>ai_model_list.csv</code> เข้ารหัส PQC สำหรับ Docker/Ollama (<code>--network none</code>) และ Native Ollama มีทั้ง <strong>Thai LLM 8 รายการ</strong> และโมเดลชั้นนำระดับ Frontier พร้อมคำแนะนำ CPU/RAM/GPU/TPU</p>
+      <span class="metric-chip">Thai LLM 8 รุ่น · 59 โมเดลตรวจสอบแหล่งที่มา</span>
     </article>
     <article class="card">
       <span class="tag live">EVIDENCE-LED · MIT</span>
@@ -86,24 +86,34 @@
       <span class="metric-chip">0 third-party crates/libs · 0 KEV hits</span>
     </article>
     <article class="card">
-      <span class="tag">แค็ตตาล็อกโมเดลออฟไลน์</span>
-      <h3>รองรับ Thai LLM &amp; Global Models</h3>
-      <p>เลือกติดตั้งจาก Pasadhi VPS ในแอปเดสก์ท็อปได้ทันที:</p>
+      <span class="tag">แค็ตตาล็อกเข้ารหัส PQC</span>
+      <h3>รองรับ Thai LLM &amp; Global Models (59 รุ่น)</h3>
+      <p>ตรวจสอบข้ามจาก <code>traictory.com/model-list</code>, <code>benchlm.ai</code> และ <code>models.dev</code>:</p>
       <div class="model-pills">
         <span class="thai">OpenThaiGPT 1.5</span><span class="thai">Typhoon 2 / 2.1</span><span class="thai">Pathumma 1.0 &amp; 3.0</span><span class="thai">ThaiLLM 8B</span><span class="thai">THaLLE 0.1</span>
-        <span>Qwen3</span><span>Gemma 3</span><span>DeepSeek R1</span><span>Llama 3.2</span><span>Phi-4 Mini</span><span>Mistral 7B</span><span>gpt-oss:20b</span>
+        <span>Gemma 3 &amp; 4</span><span>Qwen 3 &amp; 3.5 / Coder</span><span>GPT-OSS 20B / 120B</span><span>DeepSeek R1 / V3.1</span><span>Llama 3.2 / 3.3 / 4</span><span>Phi-4</span><span>Mistral / Devstral</span><span>Nemotron 3</span><span>GLM-4.7 / 5</span><span>Command R+</span>
       </div>
     </article>
   </div>
 </section>
 
 <section class="wrap" id="upgrade">
-  <p class="eyebrow">วิวัฒนาการรุ่นหลัก · v1.0.0 → v1.1.0 → v1.1.4</p>
-  <h2>Polyglot Hybrid Core + Multi-AI Organization + คลัสเตอร์ปรับเรียลไทม์</h2>
-  <p class="sub">ต่อยอดจากแกนประมวลผล 4 ภาษา สู่แพลตฟอร์ม Multi-AI Agent ออฟไลน์เต็มรูปแบบ พร้อมปรับฮาร์ดแวร์และจัดการไดรฟ์แบบเรียลไทม์ข้ามเครื่องไม่จำกัดจำนวนในเครือข่าย LAN</p>
+  <p class="eyebrow">วิวัฒนาการรุ่นหลัก · v1.0.0 → v1.1.0 → v1.1.4 → v1.1.5</p>
+  <h2>ความปลอดภัยแหล่งที่มาโมเดล PQC + Multi-AI Org + คลัสเตอร์ปรับเรียลไทม์</h2>
+  <p class="sub">ยกระดับความปลอดภัยรายชื่อ AI Model ด้วยการเข้ารหัสและลงนาม PQC พร้อมวิเคราะห์สเปค CPU/RAM/GPU/TPU แบบเรียลไทม์ ควบคู่ Multi-AI Agent ออฟไลน์และการคุมทรัพยากรข้ามเครื่อง LAN ไม่จำกัดจำนวน</p>
   <div class="grid2">
     <article class="card">
-      <span class="tag live">ใหม่ใน v1.1.4 · MULTI-AI AGENT ORG &amp; ธรรมนูญ AI</span>
+      <span class="tag live">ใหม่ใน v1.1.5 · แค็ตตาล็อกโมเดล PQC &amp; ประเมินสเปค</span>
+      <h3>ป้องกันโมเดลปลอมด้วย PQC, อัปเดตจาก GitHub และปุ่มแยกสีตามสเปคเครื่อง</h3>
+      <ul>
+        <li><strong>เข้ารหัสและลงลายเซ็น PQC ให้ <code>ai_model_list.csv</code>:</strong> ห่อด้วยมาตรฐาน <code>PASADHI-PQC-CATALOG-V1</code> (<code>AES-256-GCM</code> + <code>SHA3-512</code> + ลายเซ็น <code>Ed25519</code> และแคชเฉพาะเครื่องด้วย <code>ML-KEM-768</code>) ป้องกันการแก้ไขไฟล์จากภายนอก ป้องกันปลอมแท็กโมเดลและปฏิเสธโมเดล <code>:cloud</code> ทั้งหมด</li>
+        <li><strong>รวบรวม Local Open-Weight ครบ 59 รุ่น + อัปเดตจาก GitHub:</strong> อ้างอิงข้าม <code>traictory.com/model-list</code>, <code>benchlm.ai</code>, <code>models.dev</code> (Gemma 4, Qwen 3.5/Coder, GPT-OSS 20B/120B, DeepSeek R1/V3.1, Llama 4 Scout/Maverick, Nemotron 3, GLM-5, Command R+ และ Thai LLM 8 รุ่น) อัปเดตจาก GitHub ได้ในคลิกเดียวพร้อมป้องกัน downgrade ด้วย <code>catalog_seq</code></li>
+        <li><strong>แจ้งสเปค CPU / RAM / GPU / TPU + แยกสีปุ่มอัตโนมัติ:</strong> คำนวณความเหมาะสมเทียบสไลเดอร์ Share Resource จริง — รุ่นที่รันไหวแสดงปุ่ม <strong>Install สีเขียวอ่อน</strong> และปุ่ม <strong>Active สีฟ้าอ่อน</strong> ส่วนรุ่นที่เกินสเปคเป็น<strong>สีเทา</strong>พร้อมคำเตือน</li>
+        <li><strong>แก้บั๊กสำคัญหน้าตั้งค่า Terminal &amp; PDF:</strong> แก้ Column 1 ทับซ้อนกับ Share Resource, รัน Terminal เครื่องจริงได้ครบ, ตรวจการแชร์ประมวลผลจริง และแก้การอ่านไฟล์ PDF ภาษาไทยเพี้ยน</li>
+      </ul>
+    </article>
+    <article class="card">
+      <span class="tag live">v1.1.4 · MULTI-AI AGENT ORG &amp; ธรรมนูญ AI</span>
       <h3>ทีม AI Bot อัตโนมัติภายใต้กฎหมายธรรมนูญภายใน 6 ระดับ</h3>
       <ul>
         <li><strong>แอป Bot ลอยแยกนอกหน้าต่างหลัก &amp; ปลาหมึกน่ารักขยับหนวดอิสระ:</strong> เปิด Bot เป็นแอปหน้าต่างลอยแยกอิสระพร้อม Profile เฉพาะตัว ค่าเริ่มต้นเป็นตัวการ์ตูนปลาหมึกตาโตหัวโตตัวกลมหนวด 8 เส้นขยับอิสระหลากสี (ปรับสีเองหรือแทรกรูป <code>.png</code>/<code>.gif</code>/โมเดล 3D <code>.obj</code> ได้) รับคำสั่งเสียงด้วยการเรียกชื่อหรือพิมพ์จากแอปหลัก และรายงานผลเฉพาะหัวหน้าทีมกับ User เท่านั้นเว้นแต่สั่งให้คุยกับ Bot อื่น</li>
@@ -316,7 +326,7 @@
     <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md"><b>คู่มือแก้ปัญหาพร้อมภาพจริง</b><span>13 ภาพจริง · แก้ Docker/LAN ครบทุก OS</span></a>
   </div>
 
-<div class="note" style="padding:18px;border:1px solid var(--line);border-radius:14px;margin-top:18px"><b>ใหม่ใน v1.1.4 · 7 ธีมและโหมดคนตาบอด, Multi-AI Agent Org, ปรับฮาร์ดแวร์เรียลไทม์ และจัดการไดรฟ์โดยย้ายข้อมูลข้ามกลุ่มก่อน</b><p>สลับธีมได้ 7 โหมด (สว่าง, ขาวมุก, สีสดใส, Dark Mode, Gray Scale, ขาว-ดำคอนทราสต์สูง 21:1 และโหมดคนตาบอดพร้อมเสียงอ่านอัตโนมัติ + คีย์ลัดครบแอป) พร้อมทีม AI Bot อัตโนมัติภายใต้ธรรมนูญ AI 6 ระดับ, ปรับโควตา CPU/RAM/VRAM/Disk แบบเรียลไทม์ข้ามเครื่องไม่จำกัดจำนวนใน LAN และย่อ/ขยาย/ยกเลิก/ล้างไดรฟ์อย่างปลอดภัยโดยย้ายข้อมูลข้ามกลุ่มก่อน</p><a href="https://github.com/camponggogo/pasadhi/releases/tag/v1.1.4">รายละเอียดรุ่น v1.1.4 →</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md">คู่มือแก้ปัญหา →</a> · <a href="https://github.com/camponggogo/pasadhi/discussions">เข้าร่วมชุมชน PASADHI →</a></div>
+<div class="note" style="padding:18px;border:1px solid var(--line);border-radius:14px;margin-top:18px"><b>ใหม่ใน v1.1.5 · รายการ AI Models 59 รุ่นเข้ารหัส PQC, อัปเดตจาก GitHub และประเมินสเปค CPU/RAM/GPU/TPU แยกสีปุ่ม (พร้อมฟีเจอร์ v1.1.4 ครบชุด)</b><p>ป้องกันการปลอมแปลงรายการโมเดลด้วย <code>PASADHI-PQC-CATALOG-V1</code> (<code>AES-256-GCM</code> + <code>SHA3-512</code> + <code>Ed25519</code> + <code>ML-KEM-768</code>), รองรับโมเดลเปิดซอร์สบน Local 59 รุ่นพร้อมปุ่มแยกสี (Install เขียวอ่อน, Active ฟ้าอ่อน, เกินสเปคสีเทา), แก้หน้าตั้งค่าซ้อนทับ/Terminal จริง/อ่าน PDF ไทยเพี้ยน รวมถึง 7 ธีมและโหมดคนตาบอด พร้อมทีม Multi-AI Agent Bot ภายใต้ธรรมนูญ AI 6 ระดับ</p><a href="https://github.com/camponggogo/pasadhi/releases/tag/v1.1.4">แพ็กเกจล่าสุด v1.1.4 →</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md">คู่มือแก้ปัญหา →</a> · <a href="https://github.com/camponggogo/pasadhi/discussions">เข้าร่วมชุมชน PASADHI →</a></div>
 </section>
 
 <section class="wrap faq" id="faq">

@@ -187,15 +187,17 @@ def build_native(stage, build, output, pqc_binaries=None):
     common = ['--noconfirm', '--paths', str(stage), '--distpath', str(product),
               '--workpath', str(build / 'work'), '--specpath', str(build)]
     assets = str(stage / 'pasadhi' / 'app' / 'work_ui') + ':pasadhi/app/work_ui'
+    catalog_data = str(stage / 'pasadhi' / 'app' / 'ai_model_list.csv') + ':pasadhi/app'
     if pqc.exists():
         for binary in pqc.iterdir():
             options.extend(('--add-binary', str(binary) + ':pasadhi/app/pqc-bin'))
     if native_engines.exists():
         for binary in native_engines.iterdir():
             options.extend(('--add-binary', str(binary) + ':pasadhi/app/native-bin'))
-    run([*common, '--name', 'pasadhi-work', *options, '--add-data', assets, '--collect-data', 'webview',
-         str(stage / 'work_gui_launcher.py')])
-    run([*common, '--name', 'pasadhi-cli', '--onefile', *cli_extra, str(stage / 'work_cli_launcher.py')])
+    run([*common, '--name', 'pasadhi-work', *options, '--add-data', assets, '--add-data', catalog_data,
+         '--collect-data', 'webview', str(stage / 'work_gui_launcher.py')])
+    run([*common, '--name', 'pasadhi-cli', '--onefile', *cli_extra, '--add-data', catalog_data,
+         str(stage / 'work_cli_launcher.py')])
     if system == 'windows':
         shutil.copy2(stage / 'README.th.md', product)
     if system != 'windows':

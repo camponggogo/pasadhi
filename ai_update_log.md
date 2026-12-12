@@ -4,6 +4,21 @@
 
 ---
 
+## 2026-12-12 11:20 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** อัปเดต [README.md](README.md), Web Landing Page EN/TH ([web/index.html](web/index.html), [web/th/index.html](web/th/index.html)), สแนปชอต UI จริงรุ่น `v1.1.5` ([pasadhi-work-v1.1.5-windows.png](web/assets/pasadhi-work-v1.1.5-windows.png)) และแพ็กเกจ PyInstaller ([scripts/build_desktop.py](scripts/build_desktop.py)) ตามเวิร์กโฟลว์ `/full-push-github`
+- **วิธีแก้ไข:**
+  - `scripts/build_desktop.py`: เพิ่ม `--add-data` สำหรับ `pasadhi/app/ai_model_list.csv` เข้าในการ build ทั้ง `pasadhi-work` และ `pasadhi-cli` เพื่อให้ไฟล์ `.exe`/binary แบบ standalone จาก GitHub Actions โหลดรายการ AI Model เข้ารหัส PQC ได้ครบ
+  - `web/assets/pasadhi-work-v1.1.5-windows.png`: เปิด PASADHI Work `v1.1.5` ด้วยโปรไฟล์สะอาดที่ขนาดหน้าต่าง `1024 × 780` px ตรวจสอบว่าไม่มี horizontal overflow (`scrollWidth = 1024`) และแสดงเวอร์ชัน `v1.1.5` ชัดเจน ก่อนบันทึกสแนปชอต PNG
+  - `README.md`, `web/index.html`, `web/th/index.html`: อัปเดตเนื้อหาและเรื่องราวรุ่น `v1.1.5` (คลัง Open-Weight AI 59 รุ่นเข้ารหัส PQC `AES-256-GCM + SHA3-512 + Ed25519 + ML-KEM-768`, อัปเดตจาก GitHub แบบปักหมุด, วิเคราะห์สเปค CPU/RAM/GPU/TPU พร้อมปุ่มสีเขียวอ่อน/ฟ้าอ่อน/เทา และแก้บั๊กตั้งค่า/Terminal/PDF ภาษาไทย) พร้อมเปลี่ยนภาพสแนปชอตหลักทั้งใน README และเว็บ EN/TH เป็นรุ่น `v1.1.5`
+- **วันเวลา:** 2026-12-12 11:20 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - ตรวจสอบ asset references ใน `web/index.html` (9 รายการ) และ `web/th/index.html` (9 รายการ) ผ่านครบ
+  - ตรวจสอบ Responsive บน Headless Edge (`390px` และ `1280px`) ไม่พบ unintended horizontal overflow และภาพ `1024 × 780` ย่อขยายพอดีหน้าจอมือถือ (`356px`)
+  - ตรวจสอบ `node --check` บน `web/landing-release.js`, `app/work_ui/work.js`, `app/work_ui/bot_float.js` และสแกน CISA KEV `scan_kev.py` (**0 matches**)
+- **ค้าง/ต่อไป:** รัน `pytest` อีกรอบ Push ขึ้น `main` แล้ว tag `v1.1.5` เพื่อสร้างและเผยแพร่ Release assets ครบทุก OS บน GitHub จากนั้นอัปเดตตารางดาวน์โหลดเป็น `v1.1.5` หลัง Release เผยแพร่สำเร็จ.
+
+---
+
 ## 2026-12-12 10:45 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** PASADHI Work **v1.1.5** — อัปเกรดคลัง AI Models โลคัลครบทุกค่ายระดับสูง (**59 รุ่น**) ใน `ai_model_list.csv` แบบเข้ารหัส/ลงนาม **PQC** ห้ามแก้ไขจากภายนอก, รองรับอัปเดตลิสต์จาก GitHub, คำนวณสเปค CPU / RAM / GPU / TPU และจัดสีปุ่มตาม Resource (`Install` เขียวอ่อน / `Activate/Active` ฟ้าอ่อน / เกินสเปค สีเทา)
 - **วิธีแก้ไข:**
