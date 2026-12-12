@@ -19,33 +19,21 @@ from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 import zipfile
 
-from . import shared_ai
+from . import shared_ai, work_model_catalog
 
 
 IMAGE = 'docker.io/ollama/ollama:0.40.18@sha256:1cabd20e1762a7a8444bf4a7110b346d923cd77ab6c97c984434140638c913ec'
-CATALOG = {
-    'gemma3:270m': {'size': '292 MB', 'vision': False},
-    'gemma3:1b': {'size': '806 MB', 'vision': False},
-    'qwen3:0.6b': {'size': '523 MB', 'vision': False},
-    'qwen3:1.7b': {'size': '1.4 GB', 'vision': False},
-    'qwen3:4b': {'size': '2.5 GB', 'vision': False},
-    'gemma3:4b': {'size': '3.4 GB', 'vision': True},
-    'deepseek-r1:1.5b': {'size': '1.1 GB', 'vision': False},
-    'deepseek-r1:8b': {'size': '5.2 GB', 'vision': False},
-    'llama3.2:3b': {'size': '2.0 GB', 'vision': False},
-    'phi4-mini:3.8b': {'size': '2.5 GB', 'vision': False},
-    'mistral:7b': {'size': '4.4 GB', 'vision': False},
-    'gpt-oss:20b': {'size': '14 GB', 'vision': False},
-    # Thai LLM ecosystem (verified Ollama & Hugging Face GGUF tags)
-    'openthai/openthai-1.5-7b:latest': {'label': 'OpenThaiGPT 1.5 (7B)', 'size': '7B parameters', 'vision': False, 'thai': True},
-    'hf.co/openthaigpt/openthaigpt1.5-7b-instruct-GGUF:Q4_K_M': {'label': 'OpenThaiGPT 1.5 Instruct (GGUF)', 'size': '4.7 GB · 7B Q4_K_M', 'vision': False, 'thai': True},
-    'scb10x/typhoon2.1-gemma3-4b:latest': {'label': 'Typhoon 2.1 Gemma3 (4B)', 'size': '4B parameters', 'vision': False, 'thai': True},
-    'scb10x/llama3.1-typhoon2-8b-instruct:latest': {'label': 'Typhoon 2 Llama3.1 (8B)', 'size': '8B parameters', 'vision': False, 'thai': True},
-    'hf.co/nectec/pathumma-thaillm-8b-think-3.0.0-GGUF:Q4_K_M': {'label': 'Pathumma-ThaiLLM 3.0 Think (8B)', 'size': '8B Q4_K_M', 'vision': False, 'thai': True},
-    'hf.co/nectec/Pathumma-llm-text-1.0.0:Q4_K_M': {'label': 'Pathumma 1.0 Text (7B)', 'size': '7B Q4_K_M', 'vision': False, 'thai': True},
-    'hf.co/mradermacher/ThaiLLM-8B-Instruct-GGUF:Q4_K_M': {'label': 'ThaiLLM 8B Instruct', 'size': '8B Q4_K_M', 'vision': False, 'thai': True},
-    'hf.co/KBTG-Labs/THaLLE-0.1-7B-fa-GGUF:Q4_K_M': {'label': 'THaLLE 0.1 Finance (7B)', 'size': '7B Q4_K_M', 'vision': False, 'thai': True},
-}
+_LOADED_BUNDLE = work_model_catalog.load_verified_catalog()
+CATALOG = _LOADED_BUNDLE['models']
+CATALOG_META = _LOADED_BUNDLE['meta']
+
+
+def catalog_for_directory(directory=None):
+    """Return PQC-verified (models_dict, meta_dict) combining bundled PQC file & verified machine cache."""
+    if directory is None:
+        return CATALOG, CATALOG_META
+    bundle = work_model_catalog.load_verified_catalog(Path(directory))
+    return bundle['models'], bundle['meta']
 _HTTP = 'exec 3<>/dev/tcp/127.0.0.1/11434; cat >&3; cat <&3'
 _ROUTES = {'/api/version', '/api/show', '/api/chat', '/api/pull'}
 _OLLAMA_API = 'https://api.github.com/repos/ollama/ollama/releases/latest'
@@ -274,8 +262,9 @@ def provision_native_ollama(directory, status):
     return binary
 
 
-def installed_catalog_models(directory):
+def installed_catalog_models(directory, catalog=None):
     """Detect CATALOG models whose manifests and GGUF/weight blobs already exist in <directory>/vps-models."""
+    active_catalog = catalog if catalog is not None else catalog_for_directory(directory)[0]
     store = Path(directory) / 'vps-models'
     manifests = store / 'manifests'
     blobs = store / 'blobs'
@@ -310,12 +299,11 @@ def installed_catalog_models(directory):
             candidate = f'{model}:{tag}' if namespace == 'library' else f'{namespace}/{model}:{tag}'
         else:
             candidate = f'{registry}/{namespace}/{model}:{tag}'
-        if candidate in CATALOG:
+        if candidate in active_catalog:
             found.add(candidate)
         else:
-            # Handle case-insensitive HuggingFace repo paths (e.g. Pathumma-llm-text-1.0.0)
             low = candidate.casefold()
-            for cat_id in CATALOG:
+            for cat_id in active_catalog:
                 if cat_id.casefold() == low:
                     found.add(cat_id)
                     break
@@ -494,9 +482,10 @@ def _native_ollama_runtime(directory, status, *, install=False):
         watcher.join(6)
 
 
-def published_model(tag):
-    if not isinstance(tag, str) or tag not in CATALOG:
-        raise ValueError('เลือกโมเดลจากแค็ตตาล็อก Pasadhi VPS')
+def published_model(tag, directory=None):
+    active_catalog = CATALOG if directory is None else catalog_for_directory(directory)[0]
+    if not isinstance(tag, str) or (tag not in active_catalog and tag not in CATALOG):
+        raise ValueError('เลือกโมเดลจากแค็ตตาล็อก Pasadhi VPS ที่ผ่านการรับรอง PQC')
     return tag
 
 

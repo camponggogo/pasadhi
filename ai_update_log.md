@@ -4,6 +4,26 @@
 
 ---
 
+## 2026-12-12 10:45 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** PASADHI Work **v1.1.5** — อัปเกรดคลัง AI Models โลคัลครบทุกค่ายระดับสูง (**59 รุ่น**) ใน `ai_model_list.csv` แบบเข้ารหัส/ลงนาม **PQC** ห้ามแก้ไขจากภายนอก, รองรับอัปเดตลิสต์จาก GitHub, คำนวณสเปค CPU / RAM / GPU / TPU และจัดสีปุ่มตาม Resource (`Install` เขียวอ่อน / `Activate/Active` ฟ้าอ่อน / เกินสเปค สีเทา)
+- **วิธีแก้ไข:**
+  - `app/work_model_catalog.py` & `scripts/sync_ai_models.py`:
+    - รวบรวมและตรวจสอบโมเดล open-weight สำหรับดาวน์โหลดรันบน Local ข้ามค่ายใหญ่ (Google Gemma 3/4 E2B..31B, Alibaba Qwen 3/3.5 0.6B..122B & Qwen3-Coder 30B/480B, OpenAI GPT-OSS 20B/120B, DeepSeek-R1 1.5B..70B & V3.1 671B, Meta Llama 3.2/3.3/Llama 4 Scout & Maverick, Microsoft Phi-4, Mistral/Devstral/Magistral, NVIDIA Nemotron 3 Nano/Super, Z.AI GLM-4.7/5, Cohere Command R/R+, IBM Granite 4, AllenAI OLMo 3, HuggingFace SmolLM2 และ Thai LLMs 8 รุ่น) อ้างอิง `traictory.com/model-list`, `benchlm.ai`, `models.dev` พร้อมตัด `:cloud`/pointer ที่ไม่มี weights ออกทั้งหมด
+    - เข้ารหัสและลงนามไฟล์ `ai_model_list.csv` และ `app/ai_model_list.csv` ด้วยรูปแบบ **`PASADHI-PQC-CATALOG-V1`** (`AES-256-GCM` + `SHA3-512` + `Ed25519` asymmetric signature จาก `PASADHI-Authority` นอก git; ฝังเฉพาะ public verifying key ในแอป) และซีลแคชการอัปเดตบนเครื่อง `<config_dir>/ai_model_list.csv.pqc` ด้วย **ML-KEM-768 + AES-256-GCM** (หรือ HKDF-SHA3-512) พร้อม `validate_model_tag` ป้องกันการฉีดโมเดลปลอม/`:cloud`/registry อื่น
+    - เพิ่ม `update_catalog_from_github()` ปักหมุด `https://raw.githubusercontent.com/camponggogo/pasadhi/main/app/ai_model_list.csv` ห้าม redirect + anti-downgrade `catalog_seq`, และ `assess_hardware_fit()` ประเมิน CPU cores, RAM (GiB), GPU VRAM, TPU/NPU TOPS และ Disk จาก Share Resource จริง
+  - `app/work_vps.py`, `app/work_gui.py`, `app/work_ui/{work.css,work.js}`:
+    - โหลด `CATALOG` จาก PQC-verified `ai_model_list.csv`, เพิ่ม API `POST /api/vps-models-update` และปุ่ม `🔄 อัปเดต List จาก GitHub`, แสดงป้ายสถานะ `🔒 PQC Signed`, แถบเตือนสเปค Resource ปัจจุบัน (`#vps-resource-summary`), สเปคแนะนำ CPU/RAM/GPU/TPU ต่อโมเดล และจัดสีปุ่ม: `.btn-install-ready` (เขียวอ่อน), `.btn-activate-ready` (ฟ้าอ่อน), `.btn-model-heavy` (เทา) โดยอัปเดตสีทันทีเมื่อปรับสไลเดอร์ Share Resource
+  - **ปรับ Version (`1.1.4` → `1.1.5`):** `app/__init__.py`, `app/work_browser.py`, `app/test_core_runtime.py`, `app/test_work.py` พร้อมเพิ่ม 2 ชุดทดสอบ PQC tamper/tamper-rejection/GitHub update/hardware-fit/UI classes
+- **วันเวลา:** 2026-12-12 10:45 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `node --check` ผ่านทั้ง `app/work_ui/work.js` และ `app/work_ui/bot_float.js`
+  - `pytest` 7 ชุด (`test_work.py`, `test_work_vps.py`, `test_core_runtime.py`, `test_bot_models_workspace.py`, `test_window_icon.py`, `test_group_inventory.py`, `test_work_update.py`): **86 passed in 48.22s** (0 failed, 0 skipped)
+  - ตรวจบน Microsoft Edge Headless + CDP (`#settings` เปิดคลังโมเดล 59 รุ่น): `overlap_cols=false`, `total_models=59`, `green_install_btns=9`, `blue_activate_btns=3`, `gray_heavy_btns=51`, `has_update_btn=true`, แสดงคำเตือน `Resource ปัจจุบัน ... รันได้ 8/59 รุ่น` ชัดเจน
+- **Security/CVE:** `scan_kev.py` เทียบ `D:\Projects\#CVE\known_exploited_vulnerabilities 09-02-2026.csv` (1,810 records) → **0 matches**. CWE-345/CWE-494/CWE-321/CWE-918: private signing key เก็บนอก repo (`%LOCALAPPDATA%\PASADHI-Authority\catalog-signing.key`), ไฟล์ `ai_model_list.csv` fail-closed เมื่อแก้ไขแม้ 1 ไบต์, GitHub update ปักหมุด `raw.githubusercontent.com/camponggogo/pasadhi` + ป้องกัน downgrade และบล็อก tag `:cloud`/URL.
+- **ค้าง/ต่อไป:** Push ขึ้น `origin/main`; หากต้องการแจกจ่ายไฟล์ติดตั้ง `.exe` รุ่น v1.1.5 ให้รัน `scripts/build_windows.py`.
+
+---
+
 ## 2026-12-12 04:08 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** Fix bug PASADHI Work v1.1.4 บน `origin/main`: Layout ตั้งค่า Column 1 ซ้อนหลัง Column 2, ติดตั้ง AI Model (manifest sync + streaming + batch), Terminal รองรับ Local PASADHI VPS ใน Interactive Shell จริง, Share Resource Win32 Job Object บน Native Ollama VPS และแก้ระบบอ่าน PDF ภาษาไทย (ASCII85/ToUnicode/PUA/Context/Tools)
 - **วิธีแก้ไข:**

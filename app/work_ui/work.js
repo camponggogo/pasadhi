@@ -442,60 +442,126 @@ function renderCatalog(data, selectActive = false) {
   syncChatModeOptions();
   syncAgentModels();
   const models = data.models || [];
+  const sec = data.catalog_security || {};
+  const fitSum = data.resource_fit_summary || {};
   const installedCount = models.filter(m => m.installed).length;
-  const missingIds = models.filter(m => !m.installed).map(m => m.id);
+  const missingRunnableIds = models.filter(m => !m.installed && m.can_run).map(m => m.id);
   const starterIds = ['gemma3:270m', 'gemma3:1b', 'qwen3:0.6b', 'qwen3:1.7b', 'qwen3:4b', 'gemma3:4b', 'deepseek-r1:1.5b', 'llama3.2:3b', 'phi4-mini:3.8b']
-    .filter(id => missingIds.includes(id));
+    .filter(id => missingRunnableIds.includes(id));
 
   const nodes = [];
+  if (fitSum.warning_text) {
+    const banner = document.createElement('div');
+    banner.id = 'vps-resource-summary';
+    banner.className = 'vps-resource-banner' + (fitSum.paused ? ' paused' : '');
+    banner.textContent = fitSum.warning_text;
+    nodes.push(banner);
+  }
+
   const batchBar = document.createElement('div');
   batchBar.className = 'vps-batch-bar';
   const countPill = document.createElement('span');
-  countPill.className = 'skill-badge' + (missingIds.length === 0 ? ' ai' : '');
+  countPill.className = 'skill-badge' + (installedCount > 0 ? ' ai' : '');
   countPill.textContent = `ติดตั้งแล้ว ${installedCount}/${models.length} โมเดล`;
   batchBar.append(countPill);
+
+  if (sec.pqc_verified) {
+    const secPill = document.createElement('span');
+    secPill.className = 'skill-badge ai';
+    secPill.textContent = `🔒 PQC Signed · v${sec.catalog_version || '1'}`;
+    secPill.title = `${sec.alg || 'PQC'} | Signer: ${sec.signer_fp || ''} | SHA3-512: ${sec.sha3_512 || ''}`;
+    batchBar.append(secPill);
+  }
+
+  const updateCatBtn = document.createElement('button');
+  updateCatBtn.type = 'button';
+  updateCatBtn.id = 'vps-update-catalog';
+  updateCatBtn.className = 'subtle storage-mini-btn';
+  updateCatBtn.textContent = '🔄 อัปเดต List จาก GitHub';
+  updateCatBtn.onclick = handle(async () => {
+    updateCatBtn.disabled = true;
+    $('vps-model-status').textContent = 'กำลังตรวจสอบและอัปเดตรายชื่อโมเดลที่เข้ารหัส PQC จาก GitHub…';
+    try {
+      const updated = await api('vps-models-update', {});
+      renderCatalog(updated);
+      $('vps-model-status').textContent = `อัปเดตรายชื่อ AI Model (${updated.total_count} รุ่น) และยืนยันลายเซ็น PQC สำเร็จแล้ว`;
+    } finally {
+      updateCatBtn.disabled = false;
+    }
+  });
+  batchBar.append(updateCatBtn);
+
   if (starterIds.length) {
     const starterBtn = document.createElement('button');
     starterBtn.type = 'button';
-    starterBtn.className = 'subtle storage-mini-btn';
-    starterBtn.textContent = `ติดตั้งชุดเริ่มต้น (${starterIds.length})`;
+    starterBtn.className = 'btn-install-ready storage-mini-btn';
+    starterBtn.textContent = `ติดตั้งชุดแนะนำที่รันได้ (${starterIds.length})`;
     starterBtn.onclick = handle(() => start({kind: 'vps-install-batch', models: starterIds}, 'vps-model-status'));
     batchBar.append(starterBtn);
   }
-  if (missingIds.length) {
-    const allBtn = document.createElement('button');
-    allBtn.type = 'button';
-    allBtn.className = 'primary storage-mini-btn';
-    allBtn.textContent = `ติดตั้งที่เหลือทั้งหมด (${missingIds.length})`;
-    allBtn.onclick = handle(() => {
-      if (!window.confirm(`ต้องการดาวน์โหลดและติดตั้ง AI Model ที่เหลือทั้งหมด ${missingIds.length} รุ่นหรือไม่? (ใช้พื้นที่รวมหลายสิบ GB)`)) return;
-      return start({kind: 'vps-install-batch', models: missingIds}, 'vps-model-status');
+  if (missingRunnableIds.length) {
+    const runnableBtn = document.createElement('button');
+    runnableBtn.type = 'button';
+    runnableBtn.className = 'btn-activate-ready storage-mini-btn';
+    runnableBtn.textContent = `ติดตั้งรุ่นที่เครื่องนี้รันไหว (${missingRunnableIds.length})`;
+    runnableBtn.onclick = handle(() => {
+      if (!window.confirm(`ต้องการติดตั้ง AI Model ที่รันได้บนทรัพยากรปัจจุบันทั้งหมด ${missingRunnableIds.length} รุ่นหรือไม่?`)) return;
+      return start({kind: 'vps-install-batch', models: missingRunnableIds}, 'vps-model-status');
     });
-    batchBar.append(allBtn);
+    batchBar.append(runnableBtn);
   }
   nodes.push(batchBar);
 
   for (const model of models) {
+    const runnable = model.can_run !== false;
     const row = document.createElement('div');
-    row.className = 'vps-model';
-    const name = document.createElement('span');
+    row.className = 'vps-model' + (runnable ? '' : ' vps-model-heavy');
+
+    const info = document.createElement('div');
+    info.className = 'vps-model-info';
+    const titleEl = document.createElement('span');
+    titleEl.className = 'vps-model-title';
     const title = model.label ? `${model.label} (${model.id})` : model.id;
-    name.textContent = title + ' · ' + model.size + (model.thai ? ' · ภาษาไทย' : '') + (model.vision ? ' · รองรับภาพ' : '') + (model.installed ? ' · ✓ ติดตั้งแล้ว' : '');
+    titleEl.textContent = title + ' · ' + model.size +
+      (model.provider ? ` · ${model.provider}` : '') +
+      (model.thai ? ' · ภาษาไทย' : '') +
+      (model.vision ? ' · รองรับภาพ' : '') +
+      (model.installed ? ' · ✓ ติดตั้งแล้ว' : '');
+
+    const hwEl = document.createElement('span');
+    hwEl.className = 'vps-model-hw';
+    hwEl.textContent = model.hw_spec_text || '';
+
+    const fitEl = document.createElement('span');
+    fitEl.className = 'vps-model-fit ' + (runnable ? (model.fit_level === 'tight' ? 'tight' : 'ok') : 'heavy');
+    fitEl.textContent = runnable ? `✓ ${model.fit_note || 'รันได้'}` : `⚠ ${model.fit_note || 'ทรัพยากรอาจไม่พอ'}`;
+
+    info.append(titleEl, hwEl, fitEl);
+
+    const actions = document.createElement('div');
+    actions.className = 'vps-model-actions';
+
     const install = document.createElement('button');
     install.type = 'button';
-    install.className = 'subtle storage-mini-btn';
+    install.className = (runnable ? 'btn-install-ready' : 'btn-model-heavy') + ' storage-mini-btn';
     install.textContent = model.installed ? 'Install ใหม่' : 'Install';
-    install.onclick = handle(() => start({kind: 'vps-install', model: model.id}, 'vps-model-status'));
-    row.append(name, install);
+    install.title = runnable ? 'ทรัพยากรพร้อมสำหรับรุ่นนี้ — กดเพื่อติดตั้ง' : (model.fit_note || 'ทรัพยากรปัจจุบันอาจไม่พอ');
+    install.onclick = handle(() => {
+      if (!runnable && !window.confirm(`คำเตือน: ${model.fit_note}\nต้องการดาวน์โหลดและติดตั้ง ${model.id} ต่อไปหรือไม่?`)) return;
+      return start({kind: 'vps-install', model: model.id}, 'vps-model-status');
+    });
+    actions.append(install);
+
     if (model.installed) {
       const activate = document.createElement('button');
       activate.type = 'button';
-      activate.className = 'subtle storage-mini-btn';
+      activate.className = (runnable ? 'btn-activate-ready' : 'btn-model-heavy') + ' storage-mini-btn';
       activate.disabled = data.active === model.id;
       activate.textContent = activate.disabled ? 'Active' : 'Activate';
       activate.onclick = handle(() => start({kind: 'vps-activate', model: model.id}, 'vps-model-status'));
-      row.append(activate);
+      actions.append(activate);
     }
+    row.append(info, actions);
     nodes.push(row);
   }
   $('vps-models').replaceChildren(...nodes);
@@ -1215,6 +1281,7 @@ function setShare(data) {
     'CPU ' + share.cpu_pct + '% · RAM ' + share.ram_pct + '% · GPU ' + share.gpu_pct + '% · HDD ' + share.disk_pct + '%';
   button.closest('.share-card').classList.toggle('off', share.paused);
   void loadStorage();
+  if (token) void api('vps-models').then(d => renderCatalog(d)).catch(() => {});
 }
 
 let lastStorage = null;

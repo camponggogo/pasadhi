@@ -25,7 +25,7 @@ import webbrowser
 import xml.etree.ElementTree as ET
 import zipfile
 
-from pasadhi.app import DESKTOP_VERSION, budget, core_runtime, identity, probe, shared_ai, work_agent, work_agents_org, work_audit, work_browser, work_domains, work_fleet, work_groups, work_media, work_memory, work_ocr, work_pqc_payment, work_presets, work_rag, work_skills, work_storage, work_terminal, work_update, work_vps
+from pasadhi.app import DESKTOP_VERSION, budget, core_runtime, identity, probe, shared_ai, work_agent, work_agents_org, work_audit, work_browser, work_domains, work_fleet, work_groups, work_media, work_memory, work_model_catalog, work_ocr, work_pqc_payment, work_presets, work_rag, work_skills, work_storage, work_terminal, work_update, work_vps
 
 
 ASSETS = Path(__file__).with_name('work_ui')
@@ -1347,18 +1347,86 @@ class Workspace:
             temporary.unlink(missing_ok=True)
 
     def vps_models(self):
-        config, _ = self.read_settings()
+        config, share = self.read_settings()
+        catalog, catalog_meta = work_vps.catalog_for_directory(self.config.parent)
         state = config.get('work_vps_models', {})
-        configured = [name for name in state.get('installed', []) if name in work_vps.CATALOG]
-        disk_found = work_vps.installed_catalog_models(self.config.parent)
+        configured = [name for name in state.get('installed', []) if name in catalog]
+        disk_found = work_vps.installed_catalog_models(self.config.parent, catalog=catalog)
         installed = list(dict.fromkeys([*configured, *disk_found]))
         active = state.get('active') if state.get('active') in installed else None
-        return {'models': [{'id': name, **details, 'installed': name in installed}
-                           for name, details in work_vps.CATALOG.items()],
-                'active': active,
-                'installed_count': len(installed),
-                'total_count': len(work_vps.CATALOG),
-                'runtime': work_vps.runtime_status(self.config.parent)}
+
+        hw = probe.hardware_summary()
+        host_cores = int(hw.get('threads') or 2)
+        host_ram_gib = float(hw.get('ram_gib') or 4.0)
+        host_vram_gib = float(hw.get('gpu_memory_gib') or 0.0)
+        try:
+            free_disk_gib = float(self.storage_info(share).get('free_bytes', 0) or 0) / 1024**3
+        except Exception:
+            free_disk_gib = float(hw.get('disk_free_gib') or 0.0)
+        if free_disk_gib <= 0:
+            free_disk_gib = float(hw.get('disk_free_gib') or 0.0)
+
+        rows = []
+        runnable_count = 0
+        for name, details in catalog.items():
+            fit = work_model_catalog.assess_hardware_fit(
+                details,
+                host_cores=host_cores,
+                host_ram_gib=host_ram_gib,
+                host_vram_gib=host_vram_gib,
+                share_cpu_pct=share.cpu_pct,
+                share_ram_pct=share.ram_pct,
+                share_gpu_pct=share.gpu_pct,
+                free_disk_gib=free_disk_gib,
+                paused=share.paused,
+            )
+            if fit['can_run']:
+                runnable_count += 1
+            rows.append({'id': name, **details, **fit, 'installed': name in installed})
+
+        alloc_cpu = max(1, int(host_cores * share.cpu_pct / 100)) if (not share.paused and share.cpu_pct > 0) else 0
+        alloc_ram = round(host_ram_gib * share.ram_pct / 100.0, 1) if (not share.paused and share.ram_pct > 0) else 0.0
+        alloc_vram = round(host_vram_gib * share.gpu_pct / 100.0, 1) if (not share.paused and share.gpu_pct > 0) else 0.0
+        if share.paused or share.cpu_pct <= 0 or share.ram_pct <= 0:
+            warn_text = 'Share Resource ถูกพักอยู่หรือ CPU/RAM = 0% — ยังไม่สามารถรันโมเดลได้'
+        elif runnable_count == 0:
+            warn_text = f'Resource ที่แชร์ ({alloc_ram:.1f} GiB RAM) น้อยเกินไปสำหรับทุกโมเดล — ลองเพิ่มสัดส่วน RAM%'
+        else:
+            warn_text = (
+                f'Resource ปัจจุบัน (CPU {alloc_cpu}/{host_cores} คอร์ · RAM {alloc_ram:.1f}/{host_ram_gib:.1f} GiB · '
+                f'GPU {alloc_vram:.1f} GiB · ดิสก์ว่าง {free_disk_gib:.1f} GB) '
+                f'รันได้ {runnable_count}/{len(rows)} รุ่น (ปุ่มเขียว/ฟ้า = รันไหว, สีเทา = เกินสเปค)'
+            )
+
+        return {
+            'models': rows,
+            'active': active,
+            'installed_count': len(installed),
+            'total_count': len(rows),
+            'catalog_security': catalog_meta,
+            'resource_fit_summary': {
+                'runnable_count': runnable_count,
+                'total_count': len(rows),
+                'alloc_cpu_cores': alloc_cpu,
+                'alloc_ram_gib': alloc_ram,
+                'alloc_vram_gib': alloc_vram,
+                'free_disk_gib': round(free_disk_gib, 1),
+                'paused': share.paused,
+                'warning_text': warn_text,
+            },
+            'runtime': work_vps.runtime_status(self.config.parent),
+        }
+
+    def update_vps_models_catalog(self):
+        opened = work_model_catalog.update_catalog_from_github(self.config.parent)
+        self.audit(
+            'security',
+            'model_catalog_update',
+            detail=f'seq={opened["meta"]["catalog_seq"]} count={opened["meta"]["count"]} fp={opened["meta"]["signer_fp"]}',
+        )
+        snap = self.vps_models()
+        self.emit('vps-models', snap)
+        return snap
 
     def storage_config(self):
         config, _ = self.read_settings()
@@ -2256,7 +2324,7 @@ class Workspace:
                 work_memory.Memory(self.config.parent, Path(data['workspace']).expanduser()).clear()
                 self.emit('status', 'ล้างหน่วยความจำส่วนตัวของ Workspace แล้ว')
             elif kind in ('vps-install', 'vps-activate'):
-                tag = work_vps.published_model(data['model'])
+                tag = work_vps.published_model(data['model'], self.config.parent)
                 if kind == 'vps-install':
                     work_vps.install_model(self.config.parent, tag, status)
                     self.save_vps_model(tag)
@@ -2269,11 +2337,12 @@ class Workspace:
                 self.emit('vps-models', self.vps_models())
             elif kind == 'vps-install-batch':
                 raw_tags = data.get('models')
+                current_catalog, _ = work_vps.catalog_for_directory(self.config.parent)
                 current_installed = {row['id'] for row in self.vps_models()['models'] if row['installed']}
                 if isinstance(raw_tags, list) and raw_tags:
-                    targets = [work_vps.published_model(str(t)) for t in raw_tags]
+                    targets = [work_vps.published_model(str(t), self.config.parent) for t in raw_tags]
                 else:
-                    targets = [t for t in work_vps.CATALOG if t not in current_installed]
+                    targets = [t for t in current_catalog if t not in current_installed]
                 targets = [t for t in targets if t not in current_installed]
                 if not targets:
                     status('ติดตั้ง AI Model ในแค็ตตาล็อกครบทุกรุ่นแล้ว')
@@ -2644,6 +2713,8 @@ class WorkRequest(BaseHTTPRequestHandler):
                 res = state.save_ui_preferences(payload)
                 state.audit('ui', 'save_theme', detail=f'theme={res.get("theme")} tts={res.get("tts_enabled")}')
                 self.respond(200, res)
+            elif self.path == '/api/vps-models-update':
+                self.respond(200, state.update_vps_models_catalog())
             elif self.path == '/api/terminal-permissions':
                 self.respond(200, state.save_terminal_permissions(payload))
             elif self.path == '/api/terminal-run':

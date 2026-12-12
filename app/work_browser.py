@@ -14,6 +14,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
+from . import DESKTOP_VERSION
+
 MAX_PAGE_BYTES = 2 * 1024 * 1024
 MAX_REDIRECTS = 5
 FETCH_TIMEOUT = 15
@@ -212,7 +214,7 @@ def fetch_page(raw_url: str, *, internet_enabled: bool = False, allowed_domains=
                 host_header = parsed.netloc
 
         headers = {
-            'User-Agent': 'PASADHI-Internal-Browser/1.1.4',
+            'User-Agent': f'PASADHI-Internal-Browser/{DESKTOP_VERSION}',
             'Accept': 'text/html,application/xhtml+xml,text/plain,application/json;q=0.9,*/*;q=0.5',
         }
         if host_header:

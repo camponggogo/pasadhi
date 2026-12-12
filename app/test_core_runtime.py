@@ -3,8 +3,8 @@ from pasadhi.app import DESKTOP_VERSION, core_runtime
 from pasadhi.core import matrix
 
 
-def test_patch_version_is_1_1_4():
-    assert DESKTOP_VERSION == '1.1.4'
+def test_patch_version_is_1_1_5():
+    assert DESKTOP_VERSION == '1.1.5'
 
 
 def test_budget_evaluation_matches_solution_paper_and_sexa_ticks():

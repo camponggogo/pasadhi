@@ -512,7 +512,7 @@ def test_dashboard_snapshot_combines_pool_and_local_resources(tmp_path, monkeypa
     })
     try:
         snap = ws.dashboard_snapshot()
-        assert snap['version'] == '1.1.4'
+        assert snap['version'] == '1.1.5'
         assert snap['pool']['group'] == 'wapakpetch'
         assert snap['pool']['nodes_online'] == 2
         assert snap['pool']['offered']['cpu_cores'] == 6.0
@@ -1880,6 +1880,89 @@ def test_work_agent_pdf_qa_sets_num_ctx_stop_and_omits_tools(tmp_path):
     assert 'tools' not in seen_payloads[0]
     assert seen_payloads[0]['options']['num_ctx'] == 8192
     assert seen_payloads[0]['options']['stop'] == ['<|im_end|>', '<|endoftext|>']
+
+
+def test_pqc_model_catalog_integrity_tamper_rejection_and_hardware_fit(tmp_path, monkeypatch):
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from pasadhi.app import identity, work_gui, work_model_catalog
+
+    # 1. Bundled catalog verifies with PQC + includes frontier & Thai local models
+    bundled = work_model_catalog.load_verified_catalog(tmp_path)
+    assert bundled['meta']['pqc_verified'] is True
+    assert bundled['meta']['count'] >= 55
+    for must_have in ('gemma4:31b', 'qwen3.5:35b', 'deepseek-r1:70b', 'gpt-oss:120b', 'llama4:scout', 'scb10x/typhoon2.1-gemma3-4b:latest'):
+        assert must_have in bundled['models']
+        assert bundled['models'][must_have]['min_ram_gib'] > 0
+        assert bundled['models'][must_have]['rec_tpu_tops'] > 0
+
+    # 2. Tampering even 1 byte in PQC catalog OR injecting :cloud row MUST fail closed
+    priv = Ed25519PrivateKey.generate()
+    pub_b64 = work_model_catalog._b64u_enc(priv.public_key().public_bytes_raw())
+    csv_header = ','.join(work_model_catalog.CSV_COLUMNS) + '\n'
+    good_csv = csv_header + 'gemma3:270m,Gemma 3,Google,Edge,0.27,0.3,292 MB,1,1.0,1.5,4,32,0,0,0,0,models.dev,https://ollama.com/library/gemma3:270m\n'
+    sealed = work_model_catalog.seal_catalog_bytes(good_csv, priv.private_bytes_raw(), catalog_seq=2)
+    tampered = sealed.replace(b'"catalog_seq": 2', b'"catalog_seq": 9')
+    with pytest.raises(ValueError, match='PQC|แก้ไข|ลายเซ็น|digest'):
+        work_model_catalog.verify_and_open_catalog_bytes(tampered, verify_pub_b64=pub_b64)
+
+    evil_csv = csv_header + 'evil:cloud,Evil,Evil,Edge,1.0,1.0,1GB,1,1.0,1.0,1,32,0,0,0,0,models.dev,https://ollama.com/library/evil\n'
+    with pytest.raises(ValueError, match='cloud'):
+        work_model_catalog.seal_catalog_bytes(evil_csv, priv.private_bytes_raw(), catalog_seq=2)
+
+    # 3. GitHub catalog update rejects non-GitHub hosts & downgrades, accepts higher seq & seals cache
+    with pytest.raises(ValueError, match='GitHub'):
+        work_model_catalog.update_catalog_from_github(tmp_path, url='https://evil.example/ai_model_list.csv')
+
+    class _Resp:
+        def __init__(self, data): self.data = data
+        def read(self, n=-1): return self.data[:n] if n > 0 else self.data
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+
+    monkeypatch.setattr(identity, 'config_dir', lambda: tmp_path)
+    monkeypatch.setattr(work_model_catalog._GITHUB_HTTP, 'open', lambda req, timeout=20: _Resp(sealed))
+    # Monkeypatch bundled verify key temporarily to test roundtrip cache
+    monkeypatch.setattr(work_model_catalog, 'CATALOG_VERIFY_PUB_B64', pub_b64)
+    monkeypatch.setattr(work_model_catalog, 'bundled_catalog_path', lambda: _write_tmp(tmp_path / 'b.csv', work_model_catalog.seal_catalog_bytes(good_csv, priv.private_bytes_raw(), catalog_seq=1)))
+    updated = work_model_catalog.update_catalog_from_github(tmp_path, verify_pub_b64=pub_b64)
+    assert updated['meta']['catalog_seq'] == 2
+    assert (tmp_path / 'ai_model_list.csv.pqc').is_file()
+
+    # Tampering local cache ai_model_list.csv.pqc falls back safely to bundled PQC catalog
+    (tmp_path / 'ai_model_list.csv.pqc').write_text('{"mode":"mlkem768","data":"corrupted"}', encoding='utf-8')
+    reloaded = work_model_catalog.load_verified_catalog(tmp_path, verify_pub_b64=pub_b64)
+    assert reloaded['meta']['catalog_seq'] == 1
+
+    # 4. Hardware fit marks 270m runnable on 3.2 GiB RAM share and 120b heavy (not runnable)
+    small_fit = work_model_catalog.assess_hardware_fit(
+        bundled['models']['gemma3:270m'],
+        host_cores=8, host_ram_gib=16.0, host_vram_gib=2.0,
+        share_cpu_pct=25, share_ram_pct=20, share_gpu_pct=100, free_disk_gib=50.0,
+    )
+    heavy_fit = work_model_catalog.assess_hardware_fit(
+        bundled['models']['gpt-oss:120b'],
+        host_cores=8, host_ram_gib=16.0, host_vram_gib=2.0,
+        share_cpu_pct=25, share_ram_pct=20, share_gpu_pct=100, free_disk_gib=50.0,
+    )
+    assert small_fit['can_run'] is True and 'CPU ≥' in small_fit['hw_spec_text']
+    assert heavy_fit['can_run'] is False and 'RAM' in heavy_fit['fit_note']
+
+
+def _write_tmp(path, data):
+    path.write_bytes(data)
+    return path
+
+
+def test_settings_model_button_color_classes_present():
+    from pathlib import Path
+    ui_dir = Path(__file__).resolve().parent / 'work_ui'
+    css = (ui_dir / 'work.css').read_text(encoding='utf-8')
+    js = (ui_dir / 'work.js').read_text(encoding='utf-8')
+    for token in ('btn-install-ready', 'btn-activate-ready', 'btn-model-heavy', 'vps-update-catalog', 'vps-resource-summary'):
+        assert token in css or token in js
+    assert 'btn-install-ready' in css and 'btn-activate-ready' in css and 'btn-model-heavy' in css
+    assert 'btn-install-ready' in js and 'btn-activate-ready' in js and 'btn-model-heavy' in js
+
 
 
 
