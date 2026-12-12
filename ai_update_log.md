@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-12-12 11:28 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เผยแพร่ GitHub Release `v1.1.5` (17 assets ครบทุก OS) และโปรโมตลิงก์ดาวน์โหลด `v1.1.5` ใน [README.md](README.md), [web/index.html](web/index.html), [web/th/index.html](web/th/index.html) และ [scripts/prepare_website_release.py](scripts/prepare_website_release.py)
+- **วิธีแก้ไข:**
+  - Trigger และติดตาม GitHub Actions workflow `build` บน tag `v1.1.5` (Run `#48929565806`) จนผ่านครบทุก job (`pqc`, `native-engines`, `android`, `desktop`, `portable`, `download-site`, `release`)
+  - ยืนยัน GitHub Release `v1.1.5` (`isDraft: false`, `isPrerelease: false`, 17 assets) และอัปเดตตารางดาวน์โหลด + CTA ใน `README.md`, `web/index.html`, `web/th/index.html` รวมถึงเพิ่ม `'1.1.5'` ใน `PUBLISHED_RELEASES` ของ `scripts/prepare_website_release.py`
+- **วันเวลา:** 2026-12-12 11:28 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `gh release view v1.1.5` แสดง assets ครบทั้ง Windows (`pasadhi-work.exe`, `pasadhi-cli.exe`), Linux (`tar.gz`, `source`), macOS (`arm64.tar.gz`, `source`), Android (`APK`, `Termux ZIP`) และ `pasadhi-pqc-*`
+  - เตรียม commit และ push การอัปเดตลิงก์ล่าสุดขึ้น `origin/main` และตรวจสอบ HTTP status ของ URL หลัก
+
+---
+
 ## 2026-12-12 11:20 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** อัปเดต [README.md](README.md), Web Landing Page EN/TH ([web/index.html](web/index.html), [web/th/index.html](web/th/index.html)), สแนปชอต UI จริงรุ่น `v1.1.5` ([pasadhi-work-v1.1.5-windows.png](web/assets/pasadhi-work-v1.1.5-windows.png)) และแพ็กเกจ PyInstaller ([scripts/build_desktop.py](scripts/build_desktop.py)) ตามเวิร์กโฟลว์ `/full-push-github`
 - **วิธีแก้ไข:**
