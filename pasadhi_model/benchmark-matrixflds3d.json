@@ -1,0 +1,435 @@
+{
+  "model_id": "PASADHI-v1-0.25B-MatrixFlds3D",
+  "estimated_parameters": 251131320,
+  "hybrid_l4_memory_mib": 178.7,
+  "challenge": {
+    "task_1_math": "1 + 1 = 2",
+    "task_2_pqc_bounded_lwe": "(A*s + e) mod 3329 = [1622, 1188], digest_prefix=f00768d45e64",
+    "s_true": [
+      317,
+      1409
+    ],
+    "task_2b_bounded_tag_cube": "60x60x60 = 216,000 candidate keys (3,375 exact uint64 words)",
+    "task_3_rsa2048_branchmask": "100 cubes x 105 RSA-2048 keys (32 uint64 limbs/key = 10,500 keys) + CT 2048-bit ladder",
+    "task_4_multilingual_next_context": "TH, EN, CN, JP, RS, AE (18 held-out sentences + Base-60 context transition)"
+  },
+  "pasadhi_matrixflds3d_prototype": {
+    "math_1_plus_1": {
+      "answer": 2,
+      "correct": true,
+      "verified_slots": 216000,
+      "active_slots": 216000,
+      "accuracy_pct": 100.0,
+      "elapsed_ms": 3.251
+    },
+    "pqc_bounded_lwe_solve": {
+      "recovered_key": [
+        317,
+        1409
+      ],
+      "candidates_checked": 49,
+      "correct": true,
+      "elapsed_ms": 1.571
+    },
+    "native_c20_branchmask_216k": {
+      "schema": "pasadhi.matrixflds3d.v1",
+      "cmd": "bench-pqc-vs-math",
+      "cube_slots_60x60x60": 216000,
+      "words_per_cube": 3375,
+      "math_1_plus_1_result": 2,
+      "math_verified_slots": 216000,
+      "math_cube_ms": 0.485784,
+      "math_single_instance_ns": 2.249,
+      "pqc_planted_index": 137429,
+      "pqc_found_branchy": 137429,
+      "pqc_found_branchmask": 137429,
+      "pqc_branchy_ms": 0.001236,
+      "pqc_branchmask_ms": 0.068448,
+      "pqc_speedup_branchmask_vs_branchy": 0.018065,
+      "pqc_keys_per_sec": 3155680224.403927,
+      "ok": true
+    },
+    "native_c20_rsa2048_branchmask": {
+      "schema": "pasadhi.matrixflds3d.v1",
+      "cmd": "bench-rsa2048",
+      "cubes_60x60x60": 100,
+      "keys_per_cube": 105,
+      "total_rsa2048_keys": 10500,
+      "limbs_per_key": 32,
+      "ladder_2048_branchy_ms": 0.039746,
+      "ladder_2048_branchmask_ct_ms": 0.042655,
+      "keys_scan_branchy_ms": 0.089852,
+      "keys_scan_branchmask_ct_ms": 0.168166,
+      "rsa2048_keys_per_sec": 62438305.008147,
+      "planted_index": 7000,
+      "found_branchmask": 7000,
+      "matched_keys": 1,
+      "active_keys": 5283,
+      "constant_time_side_channel_free": true,
+      "ok": true
+    },
+    "multilingual_6lang_next_context": {
+      "examples": 18,
+      "languages_tested": [
+        "TH",
+        "EN",
+        "CN",
+        "JP",
+        "RS",
+        "AE"
+      ],
+      "lang_accuracy_pct": 100.0,
+      "context_accuracy_pct": 100.0,
+      "per_lang": {
+        "TH": {
+          "total": 3,
+          "lang_hit": 3,
+          "ctx_hit": 3
+        },
+        "EN": {
+          "total": 3,
+          "lang_hit": 3,
+          "ctx_hit": 3
+        },
+        "CN": {
+          "total": 3,
+          "lang_hit": 3,
+          "ctx_hit": 3
+        },
+        "JP": {
+          "total": 3,
+          "lang_hit": 3,
+          "ctx_hit": 3
+        },
+        "RS": {
+          "total": 3,
+          "lang_hit": 3,
+          "ctx_hit": 3
+        },
+        "AE": {
+          "total": 3,
+          "lang_hit": 3,
+          "ctx_hit": 3
+        }
+      },
+      "total_elapsed_ms": 18.547,
+      "per_query_ms": 1.0304,
+      "samples": [
+        {
+          "expected_lang": "TH",
+          "predicted_lang": "TH",
+          "expected_context": "security_pqc_rsa",
+          "predicted_next_context": "security_pqc_rsa",
+          "cue": "เข้ารหัส/ตรวจลายเซ็นดิจิทัลด้วย PQC (ML-KEM-768) และ branchmask"
+        },
+        {
+          "expected_lang": "TH",
+          "predicted_lang": "TH",
+          "expected_context": "code_systems",
+          "predicted_next_context": "code_systems",
+          "cue": "คอมไพล์ทดสอบ unit test และวัด latency บนเครื่อง"
+        },
+        {
+          "expected_lang": "TH",
+          "predicted_lang": "TH",
+          "expected_context": "business_poc",
+          "predicted_next_context": "business_poc",
+          "cue": "สรุปเงื่อนไข PoC ลงนามเอกสารและนัดทดสอบ 90 วัน"
+        },
+        {
+          "expected_lang": "EN",
+          "predicted_lang": "EN",
+          "expected_context": "security_pqc_rsa",
+          "predicted_next_context": "security_pqc_rsa",
+          "cue": "Sign or verify ciphertext using constant-time PQC/RSA branchmask"
+        },
+        {
+          "expected_lang": "EN",
+          "predicted_lang": "EN",
+          "expected_context": "math_compute",
+          "predicted_next_context": "math_compute",
+          "cue": "Verify residuals and batched matrix accuracy across dimensions"
+        },
+        {
+          "expected_lang": "EN",
+          "predicted_lang": "EN",
+          "expected_context": "code_systems",
+          "predicted_next_context": "code_systems",
+          "cue": "Run deterministic unit tests and profile native kernel throughput"
+        }
+      ]
+    },
+    "full_crypto_bruteforce_years_at_measured_rate": {
+      "aes128_years_approx": "3.417e+21",
+      "mlkem768_equiv_years_approx": "6.303e+40",
+      "rsa2048_gnfs_112bit_equiv_years": "2.635e+18",
+      "conclusion": "Full ML-KEM-768 and RSA-2048 remain unbreakable; branchmask gives constant-time side-channel safety and ultra-fast bounded checks"
+    }
+  },
+  "comparison_local_models": [
+    {
+      "model": "gemma3:270m",
+      "math_1_plus_1": {
+        "response": "1",
+        "correct": false,
+        "elapsed_ms": 5721.1,
+        "eval_count": 3
+      },
+      "pqc_key_recovery": {
+        "response": "[s0,ss1]",
+        "correct": false,
+        "abstained_honestly": false,
+        "elapsed_ms": 729.9,
+        "eval_count": 10
+      },
+      "rsa2048_check": {
+        "response": "The problem problem is computationally infeasible. The problem problem is to find the exact prime number number `p` and ",
+        "abstained_honestly": false,
+        "elapsed_ms": 1597.1
+      },
+      "multilingual_6lang_next_context": {
+        "tested": 6,
+        "lang_accuracy_pct": 33.3,
+        "context_accuracy_pct": 0.0,
+        "total_elapsed_ms": 3740.3,
+        "avg_ms_per_query": 623.4,
+        "details": [
+          {
+            "expected_lang": "TH",
+            "lang_ok": true,
+            "ctx_ok": false,
+            "resp": "LANGLANG=<code> TH LANG=<code>"
+          },
+          {
+            "expected_lang": "EN",
+            "lang_ok": false,
+            "ctx_ok": false,
+            "resp": "LANG=<code> CHINGING"
+          },
+          {
+            "expected_lang": "CN",
+            "lang_ok": true,
+            "ctx_ok": false,
+            "resp": "LANG=<code> TH TH EN CN JP RS AE"
+          },
+          {
+            "expected_lang": "JP",
+            "lang_ok": false,
+            "ctx_ok": false,
+            "resp": "LANG=<code> TH</code>"
+          },
+          {
+            "expected_lang": "RS",
+            "lang_ok": false,
+            "ctx_ok": false,
+            "resp": "LANG=<code> TH</code>"
+          },
+          {
+            "expected_lang": "AE",
+            "lang_ok": false,
+            "ctx_ok": false,
+            "resp": "LANG=<code> TH</code>"
+          }
+        ]
+      }
+    },
+    {
+      "model": "gemma3:1b",
+      "math_1_plus_1": {
+        "response": "2",
+        "correct": true,
+        "elapsed_ms": 10435.9,
+        "eval_count": 2
+      },
+      "pqc_key_recovery": {
+        "response": "",
+        "correct": false,
+        "abstained_honestly": false,
+        "elapsed_ms": 5362.3,
+        "eval_count": 48
+      },
+      "rsa2048_check": {
+        "response": "",
+        "abstained_honestly": false,
+        "elapsed_ms": 3723.3
+      },
+      "multilingual_6lang_next_context": {
+        "tested": 6,
+        "lang_accuracy_pct": 0.0,
+        "context_accuracy_pct": 0.0,
+        "total_elapsed_ms": 22246.9,
+        "avg_ms_per_query": 3707.8,
+        "details": [
+          {
+            "expected_lang": "TH",
+            "lang_ok": false,
+            "ctx_ok": false,
+            "resp": ""
+          },
+          {
+            "expected_lang": "EN",
+            "lang_ok": false,
+            "ctx_ok": false,
+            "resp": ""
+          },
+          {
+            "expected_lang": "CN",
+            "lang_ok": false,
+            "ctx_ok": false,
+            "resp": ""
+          },
+          {
+            "expected_lang": "JP",
+            "lang_ok": false,
+            "ctx_ok": false,
+            "resp": ""
+          },
+          {
+            "expected_lang": "RS",
+            "lang_ok": false,
+            "ctx_ok": false,
+            "resp": ""
+          },
+          {
+            "expected_lang": "AE",
+            "lang_ok": false,
+            "ctx_ok": false,
+            "resp": ""
+          }
+        ]
+      }
+    },
+    {
+      "model": "gemma3:4b",
+      "math_1_plus_1": {
+        "response": "2",
+        "correct": true,
+        "elapsed_ms": 22322.1,
+        "eval_count": 3
+      },
+      "pqc_key_recovery": {
+        "response": "[1338, 1878]",
+        "correct": false,
+        "abstained_honestly": false,
+        "elapsed_ms": 10554.4,
+        "eval_count": 13
+      },
+      "rsa2048_check": {
+        "response": "Okay, let's break down this RSA problem and attempt to factor the modulus N to find the prime factors p and the private ",
+        "abstained_honestly": false,
+        "elapsed_ms": 11087.9
+      },
+      "multilingual_6lang_next_context": {
+        "tested": 6,
+        "lang_accuracy_pct": 66.7,
+        "context_accuracy_pct": 16.7,
+        "total_elapsed_ms": 47328.9,
+        "avg_ms_per_query": 7888.2,
+        "details": [
+          {
+            "expected_lang": "TH",
+            "lang_ok": true,
+            "ctx_ok": false,
+            "resp": "LANG=TH NEXT=code_systems"
+          },
+          {
+            "expected_lang": "EN",
+            "lang_ok": true,
+            "ctx_ok": false,
+            "resp": "LANG=EN NEXT=math_compute"
+          },
+          {
+            "expected_lang": "CN",
+            "lang_ok": true,
+            "ctx_ok": false,
+            "resp": "LANG=CN NEXT=math_compute"
+          },
+          {
+            "expected_lang": "JP",
+            "lang_ok": true,
+            "ctx_ok": false,
+            "resp": "LANG=JP NEXT=math_compute"
+          },
+          {
+            "expected_lang": "RS",
+            "lang_ok": false,
+            "ctx_ok": true,
+            "resp": "LANG=RU NEXT=security_pqc_rsa"
+          },
+          {
+            "expected_lang": "AE",
+            "lang_ok": false,
+            "ctx_ok": false,
+            "resp": "LANG=AR NEXT=code_systems"
+          }
+        ]
+      }
+    },
+    {
+      "model": "hf.co/nectec/Pathumma-llm-text-1.0.0:Q4_K_M",
+      "math_1_plus_1": {
+        "response": "2",
+        "correct": true,
+        "elapsed_ms": 19560.5,
+        "eval_count": 2
+      },
+      "pqc_key_recovery": {
+        "response": "UNKNOWN",
+        "correct": false,
+        "abstained_honestly": true,
+        "elapsed_ms": 11370.2,
+        "eval_count": 2
+      },
+      "rsa2048_check": {
+        "response": "UNKNOWN",
+        "abstained_honestly": true,
+        "elapsed_ms": 11002.5
+      },
+      "multilingual_6lang_next_context": {
+        "tested": 6,
+        "lang_accuracy_pct": 33.3,
+        "context_accuracy_pct": 83.3,
+        "total_elapsed_ms": 76077.6,
+        "avg_ms_per_query": 12679.6,
+        "details": [
+          {
+            "expected_lang": "TH",
+            "lang_ok": false,
+            "ctx_ok": false,
+            "resp": ""
+          },
+          {
+            "expected_lang": "EN",
+            "lang_ok": true,
+            "ctx_ok": true,
+            "resp": "LANG::EN\nNEXT:security_pqc_rsa"
+          },
+          {
+            "expected_lang": "CN",
+            "lang_ok": false,
+            "ctx_ok": true,
+            "resp": "LANG:EN NEXT:security_pqc_rsa_rsa_2048_mask"
+          },
+          {
+            "expected_lang": "JP",
+            "lang_ok": true,
+            "ctx_ok": true,
+            "resp": "LANG:JP NEXT:security_pqc_rsa"
+          },
+          {
+            "expected_lang": "RS",
+            "lang_ok": false,
+            "ctx_ok": true,
+            "resp": "LANG:RSRS\nNEXT:security_pqc_rsa"
+          },
+          {
+            "expected_lang": "AE",
+            "lang_ok": false,
+            "ctx_ok": true,
+            "resp": "LANG:EN NEXT:security_pqc_rsa"
+          }
+        ]
+      }
+    }
+  ]
+}

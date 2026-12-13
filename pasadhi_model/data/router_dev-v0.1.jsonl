@@ -1,0 +1,40 @@
+{"text":"ช่วยแนะนำวิธีเริ่มฝึกภาษาสเปนวันละสิบห้านาที","label":"chat"}
+{"text":"Could you suggest a name for my community garden?","label":"chat"}
+{"text":"แปลข้อความนี้ให้ฟังเป็นมิตรขึ้นโดยไม่เปลี่ยนความหมาย","label":"chat"}
+{"text":"Tell me a simple way to explain renewable energy to a child","label":"chat"}
+{"text":"ช่วยจัดรายการของที่ต้องเตรียมสำหรับไปปิกนิก","label":"chat"}
+{"text":"แก้เงื่อนไขวันที่ให้รองรับ timezone ที่ข้ามวัน","label":"code"}
+{"text":"Add pagination to this endpoint without changing its response shape","label":"code"}
+{"text":"Why does my React component render twice after a state update?","label":"code"}
+{"text":"เขียน regular expression ตรวจรูปแบบรหัสไปรษณีย์ไทย","label":"code"}
+{"text":"Convert this shell loop into a Python script","label":"code"}
+{"text":"หาเลขบัญชีและชื่อธนาคารในไฟล์ PDF ที่แนบ","label":"pdf_ocr"}
+{"text":"List the section headings on page three of this PDF","label":"pdf_ocr"}
+{"text":"Which paragraph describes termination in the attached contract PDF?","label":"pdf_ocr"}
+{"text":"อ่านตารางราคาในเอกสาร PDF แล้วสรุปเป็น JSON","label":"pdf_ocr"}
+{"text":"ค้นหาวันที่ลงนามในสัญญาที่สแกนเป็น PDF","label":"pdf_ocr"}
+{"text":"What color shirt is the person wearing in this picture?","label":"vision"}
+{"text":"อ่านหมายเลขเที่ยวบินจากภาพหน้าจอที่แนบ","label":"vision"}
+{"text":"What is visible in the foreground of this photograph?","label":"vision"}
+{"text":"อ่านข้อความบนป้ายจราจรที่เห็นในรูป","label":"vision"}
+{"text":"Compare the two snapshots and list visible changes","label":"vision"}
+{"text":"ถอดบทสนทนาจากไฟล์เสียงสัมภาษณ์","label":"speech"}
+{"text":"Identify the words spoken after the thirty-second mark","label":"speech"}
+{"text":"ทำ transcript จากเสียงพูดภาษาไทยในไฟล์นี้","label":"speech"}
+{"text":"Transcribe the uploaded audio recording in Thai","label":"speech"}
+{"text":"แยกไฟล์เสียงพูดออกเป็นย่อหน้าตามช่วงหยุด","label":"speech"}
+{"text":"สร้างฉากแฟนตาซีในสไตล์ภาพพิมพ์ไม้","label":"image_gen"}
+{"text":"Make a stylized icon of a cloud computer","label":"image_gen"}
+{"text":"Illustrate a Thai floating market at sunset","label":"image_gen"}
+{"text":"Generate a cover illustration for a mystery novel","label":"image_gen"}
+{"text":"ออกแบบโลโก้ร้านขนมให้ดูอบอุ่นและร่วมสมัย","label":"image_gen"}
+{"text":"Produce a looping clip of a paper lantern flickering","label":"video_gen"}
+{"text":"สร้างวิดีโอแนวนอนสั้น ๆ ของรถไฟวิ่งผ่านทุ่ง","label":"video_gen"}
+{"text":"Animate the surface of this lake with gentle ripples","label":"video_gen"}
+{"text":"Turn this scene description into a four-second MP4","label":"video_gen"}
+{"text":"ทำให้รถในรูปเคลื่อนที่ไปตามถนนเป็นคลิปสั้น","label":"video_gen"}
+{"text":"ตรวจ configuration ว่าปิดการตรวจสอบ TLS certificate หรือไม่","label":"security_review"}
+{"text":"Audit this auth middleware for missing tenant isolation","label":"security_review"}
+{"text":"Check this lockfile for suspicious typosquatted packages","label":"security_review"}
+{"text":"ประเมินวิธีเก็บ API key ว่ามีความเสี่ยงอะไรบ้าง","label":"security_review"}
+{"text":"ตรวจว่ามี admin route ที่ไม่ตรวจ session token หรือไม่","label":"security_review"}

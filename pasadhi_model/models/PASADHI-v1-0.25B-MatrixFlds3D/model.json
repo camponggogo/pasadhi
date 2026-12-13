@@ -1,0 +1,73 @@
+{
+  "model_id": "PASADHI-v1-0.25B-MatrixFlds3D",
+  "base_model_id": "PASADHI-v1-0.25B",
+  "model_version": "1.1.0-matrixflds3d",
+  "parameter_target": 250000000,
+  "status": "prototype_branchmask_verified_weights_untrained",
+  "installable": false,
+  "weights": null,
+  "provenance": {
+    "weights": "not trained (native C++20/NumPy MatrixFlds3D branchmask & algebraic prototype verified; generative LLM weights pending)",
+    "pretrained_third_party_weights": false,
+    "training_data": "not assembled; must be first-party, licensed, or explicitly opted-in",
+    "tokenizer": "not trained"
+  },
+  "architecture_candidate": {
+    "type": "hybrid-transformer-separable-3d-matrix-field",
+    "layers": 16,
+    "hidden_size": 1080,
+    "intermediate_size": 2880,
+    "attention": "grouped-query attention",
+    "query_heads": 18,
+    "key_value_heads": 6,
+    "head_dim": 60,
+    "vocabulary_target": 46080,
+    "max_sequence_length": 2048,
+    "embedding_weights_tied": true,
+    "biases": false,
+    "estimated_parameters": 251131320,
+    "matrix_field": {
+      "coordinate_base": 60,
+      "patch_2d_shape": [60, 60],
+      "patch_2d_cells": 3600,
+      "field_3d_shape": [60, 60, 60],
+      "field_3d_cells": 216000,
+      "uint64_words_per_3d_cube": 3375,
+      "exact_64bit_alignment_remainder": 0,
+      "compute_layer": "separable_mode123_kn_60x60_with_branchless_mask",
+      "accuracy_layer": "bitpacked_uint64_xor_popcnt",
+      "rsa2048_branchmask": {
+        "limbs_per_key_uint64": 32,
+        "keys_per_3d_cube": 105,
+        "constant_time_ladder_select": true
+      },
+      "multilingual_next_context": {
+        "languages": ["TH", "EN", "CN", "JP", "RS", "AE"],
+        "signature_bits_trits": 512,
+        "context_transition_matrix": "base60_6x6"
+      },
+      "batch_linear_solver": "batched_ax_eq_b_exact_and_ridge_pseudoinverse",
+      "quantum_proxy_metric": "amplitude_fidelity_squared_and_shot_expectation"
+    }
+  },
+  "memory_estimates": {
+    "weights_fp32_gib": 0.936,
+    "weights_bf16_gib": 0.468,
+    "weights_hybrid_l4_mib": 178.7,
+    "kv_cache_bf16_one_sequence_2048_tokens_mib": 45.0,
+    "kv_cache_int8_one_sequence_2048_tokens_mib": 22.5,
+    "field3d_single_cube_fp32_kib": 843.75,
+    "field3d_single_cube_bitpacked_kib": 26.37,
+    "field3d_separable_k60_fp32_kib": 14.06,
+    "omits": ["optimizer state", "gradients", "activations", "quantization metadata"]
+  },
+  "prototype_benchmark_focus": {
+    "single_task": "branchmask comparison of basic arithmetic (1+1=2) vs bounded PQC key recovery across local models",
+    "crypto_honesty_note": "Full-strength ML-KEM-768 / AES-256-GCM / SHA3-512 remains infeasible to brute-force; benchmark tests exact bounded subspaces and algebraic LWE vs unmasked/masked search"
+  },
+  "quality": {
+    "general_model_accuracy_claim": null,
+    "kernel_self_test": "c++20 popcnt + separable 3d + batched solver verified",
+    "release_gate": "requires licensed corpus, full pretraining, held-out Thai/Tai/English/Code evals, and security sign-off"
+  }
+}

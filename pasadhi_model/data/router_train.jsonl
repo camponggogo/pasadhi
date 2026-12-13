@@ -1,0 +1,134 @@
+{"text":"ช่วยวางแผนงานประจำสัปดาห์และสรุปเป็นข้อ ๆ","label":"chat"}
+{"text":"อธิบายแนวคิดนี้ให้เข้าใจง่ายเป็นภาษาไทย","label":"chat"}
+{"text":"ช่วยเปรียบเทียบตัวเลือกสองแบบและให้เหตุผล","label":"chat"}
+{"text":"What is the difference between RAM and storage?","label":"chat"}
+{"text":"Summarize this idea in three clear bullet points","label":"chat"}
+{"text":"ช่วยร่างอีเมลสุภาพเพื่อเลื่อนนัดประชุม","label":"chat"}
+{"text":"คิดรายการสิ่งที่ต้องเตรียมก่อนเดินทาง","label":"chat"}
+{"text":"Give me a concise explanation of this concept","label":"chat"}
+{"text":"ช่วย brainstorm ชื่อโปรเจกต์และจัดอันดับตัวเลือก","label":"chat"}
+{"text":"แปลประโยคนี้เป็นอังกฤษโดยรักษาน้ำเสียงเดิม","label":"chat"}
+{"text":"ปรับฟังก์ชัน Python ให้จัดการ input ที่ว่างได้","label":"code"}
+{"text":"Find the bug in this Rust function and suggest a patch","label":"code"}
+{"text":"เขียน unit test สำหรับ API endpoint นี้","label":"code"}
+{"text":"Refactor this JavaScript module without changing behavior","label":"code"}
+{"text":"อธิบาย stack trace และหาต้นเหตุของ exception","label":"code"}
+{"text":"ช่วยเพิ่ม type hints และ error handling ในไฟล์ Python","label":"code"}
+{"text":"Review this SQL query for correctness and performance","label":"code"}
+{"text":"แก้ CSS ให้ layout รองรับหน้าจอมือถือ","label":"code"}
+{"text":"Create a small Go function that validates an email address","label":"code"}
+{"text":"ตรวจ diff นี้ว่ามี syntax error หรือ regression ไหม","label":"code"}
+{"text":"อ่านไฟล์ PDF สัญญาแล้วสรุปวันหมดอายุและค่าปรับ","label":"pdf_ocr"}
+{"text":"Extract the invoice number and total from this scanned PDF","label":"pdf_ocr"}
+{"text":"ดึงหัวข้อและตารางจากเอกสารสแกนหลายหน้า","label":"pdf_ocr"}
+{"text":"Search this PDF for every mention of the delivery deadline","label":"pdf_ocr"}
+{"text":"แปลงเอกสารภาพเป็นข้อความภาษาไทยและรักษาลำดับหน้า","label":"pdf_ocr"}
+{"text":"Summarize the attached research paper with page references","label":"pdf_ocr"}
+{"text":"อ่านข้อความในใบเสร็จและคืนผลเป็น JSON","label":"pdf_ocr"}
+{"text":"Compare the figures in these two PDF reports","label":"pdf_ocr"}
+{"text":"ค้นหาชื่อบริษัทและเลขประจำตัวในไฟล์ PDF ที่แนบ","label":"pdf_ocr"}
+{"text":"OCR this scanned form and list fields that are blank","label":"pdf_ocr"}
+{"text":"ช่วยบอกวัตถุและข้อความที่เห็นในรูปนี้","label":"vision"}
+{"text":"Describe the objects and layout in the attached photo","label":"vision"}
+{"text":"ภาพนี้มีป้ายเตือนอะไรอยู่บ้าง","label":"vision"}
+{"text":"Read the text visible on this screenshot","label":"vision"}
+{"text":"เปรียบเทียบความแตกต่างระหว่างภาพก่อนและหลัง","label":"vision"}
+{"text":"Count the cars in this image and describe their colors","label":"vision"}
+{"text":"ภาพนี้เป็นแผนผังชนิดใด ช่วยอธิบายองค์ประกอบ","label":"vision"}
+{"text":"Identify the visible chart axes and trend in this image","label":"vision"}
+{"text":"มีข้อความภาษาไทยอะไรในภาพหน้าจอนี้","label":"vision"}
+{"text":"Describe the scene without guessing hidden details","label":"vision"}
+{"text":"ถอดเสียงไฟล์ประชุมนี้เป็นข้อความภาษาไทย","label":"speech"}
+{"text":"Transcribe this recording and add timestamps","label":"speech"}
+{"text":"แยกผู้พูดและสรุปใจความจากไฟล์เสียง","label":"speech"}
+{"text":"Convert this WAV recording into written English","label":"speech"}
+{"text":"ช่วยทำ subtitle จากเสียงพูดในคลิป","label":"speech"}
+{"text":"Detect the spoken language and transcribe the audio","label":"speech"}
+{"text":"ถอดเสียงสัมภาษณ์แล้วรักษาชื่อเฉพาะตามที่ได้ยิน","label":"speech"}
+{"text":"สร้างข้อความจากเสียงประชุม พร้อมแบ่งตามผู้พูด","label":"speech"}
+{"text":"Please transcribe the attached voice memo","label":"speech"}
+{"text":"ฟังไฟล์เสียงแล้วเขียนสิ่งที่ผู้พูดพูดออกมา","label":"speech"}
+{"text":"สร้างภาพปกแนวมินิมอล สีม่วงอ่อน สำหรับแอป","label":"image_gen"}
+{"text":"Generate a watercolor illustration of a quiet garden","label":"image_gen"}
+{"text":"วาดไอคอนสมองดิจิทัลพื้นหลังโปร่งใส","label":"image_gen"}
+{"text":"Create a product concept image in a clean studio style","label":"image_gen"}
+{"text":"ออกแบบภาพโปสเตอร์งานสัมมนาเทคโนโลยี","label":"image_gen"}
+{"text":"Generate a square social media graphic with a soft pastel palette","label":"image_gen"}
+{"text":"สร้างภาพประกอบบทความเรื่องพลังงานสะอาด","label":"image_gen"}
+{"text":"Make a photorealistic image of a small wooden cabin","label":"image_gen"}
+{"text":"ช่วยสร้างภาพคอนเซปต์ตัวละครนักสำรวจอวกาศ","label":"image_gen"}
+{"text":"Produce a flat vector illustration of a secure network","label":"image_gen"}
+{"text":"สร้างคลิปสั้นจากภาพนี้ให้กล้องค่อย ๆ ซูมเข้า","label":"video_gen"}
+{"text":"Generate a three second video of rain moving across a window","label":"video_gen"}
+{"text":"ทำวิดีโอแนวตั้ง 9:16 จากข้อความ prompt นี้","label":"video_gen"}
+{"text":"Animate this still image with subtle motion","label":"video_gen"}
+{"text":"สร้าง short clip ที่มีใบไม้ไหวตามลม","label":"video_gen"}
+{"text":"Create a short looping animation of a glowing neural network","label":"video_gen"}
+{"text":"เปลี่ยนภาพนิ่งนี้เป็นคลิป MP4 สั้น ๆ","label":"video_gen"}
+{"text":"Generate a five second cinematic clip of waves at dusk","label":"video_gen"}
+{"text":"ทำให้ภาพนี้เคลื่อนไหวและส่งออกเป็นวิดีโอ","label":"video_gen"}
+{"text":"Create a brief animated product teaser from this description","label":"video_gen"}
+{"text":"ตรวจโค้ดนี้หาช่องโหว่และอธิบายความเสี่ยง","label":"security_review"}
+{"text":"Review this dependency list for known CVEs and risky packages","label":"security_review"}
+{"text":"ตั้งค่า firewall ให้ deny by default แล้วเปิดเฉพาะพอร์ตจำเป็น","label":"security_review"}
+{"text":"Check whether this file path validation can be bypassed","label":"security_review"}
+{"text":"ตรวจ threat model ของระบบ login และ token","label":"security_review"}
+{"text":"Find exposed secrets and unsafe network listeners in this patch","label":"security_review"}
+{"text":"ช่วยประเมินความเสี่ยง SSRF ใน endpoint นี้","label":"security_review"}
+{"text":"Audit the Docker configuration for excessive privileges","label":"security_review"}
+{"text":"วิเคราะห์ช่องโหว่และเสนอวิธีลดสิทธิ์ของ process","label":"security_review"}
+{"text":"Review this cryptographic protocol for replay and key handling risks","label":"security_review"}
+{"text":"ช่วยจัดลำดับงานวันนี้ตามความเร่งด่วน","label":"chat"}
+{"text":"What should I consider before choosing between these options?","label":"chat"}
+{"text":"อธิบายคำว่า zero trust ด้วยตัวอย่างในชีวิตประจำวัน","label":"chat"}
+{"text":"ช่วยสรุปประเด็นที่คุยกันให้สั้นและชัด","label":"chat"}
+{"text":"Suggest a polite reply to this meeting invitation","label":"chat"}
+{"text":"ช่วยคิดหัวข้อสำหรับนำเสนอเรื่องการทำงานเป็นทีม","label":"chat"}
+{"text":"ช่วยแก้ segmentation fault ที่เกิดเมื่อ array ว่าง","label":"code"}
+{"text":"Debug this C++ compiler error and identify the failing line","label":"code"}
+{"text":"เขียน Python script เปลี่ยนชื่อไฟล์ตามวันที่ใน metadata","label":"code"}
+{"text":"Fix the off-by-one error in this loop","label":"code"}
+{"text":"สร้าง REST endpoint พร้อมตรวจสอบ request body","label":"code"}
+{"text":"ค้นหาข้อกำหนดการคืนเงินในเอกสาร PDF ที่แนบ","label":"pdf_ocr"}
+{"text":"Read the totals from each page of this scanned invoice PDF","label":"pdf_ocr"}
+{"text":"จัดข้อมูลจากตารางใน PDF ให้อยู่ในรูป CSV","label":"pdf_ocr"}
+{"text":"ดึงเลขที่หนังสือและวันที่จาก PDF สแกน","label":"pdf_ocr"}
+{"text":"Compare clauses in two attached PDF contracts","label":"pdf_ocr"}
+{"text":"ในภาพถ่ายนี้มีสิ่งของอะไรอยู่บนโต๊ะ","label":"vision"}
+{"text":"Identify the shape and color of the object in the photo","label":"vision"}
+{"text":"ช่วยอ่านป้ายที่อยู่ในภาพถ่ายนี้","label":"vision"}
+{"text":"Describe the layout shown in this attached screenshot","label":"vision"}
+{"text":"ถอดเสียงภาษาไทยจากไฟล์ประชุมยาว 10 นาที","label":"speech"}
+{"text":"Convert the attached MP3 into a transcript with punctuation","label":"speech"}
+{"text":"ฟังเสียงแล้วแยกประโยคตามช่วงเวลา","label":"speech"}
+{"text":"สร้างภาพอินโฟกราฟิกเรื่องการประหยัดพลังงาน","label":"image_gen"}
+{"text":"Generate a soft pastel logo concept for a local AI tool","label":"image_gen"}
+{"text":"วาดภาพวิวภูเขาในสไตล์สีน้ำ","label":"image_gen"}
+{"text":"Create a short video showing a paper airplane gliding","label":"video_gen"}
+{"text":"ทำภาพเคลื่อนไหวสั้น ๆ ของเมฆเคลื่อนผ่านท้องฟ้า","label":"video_gen"}
+{"text":"สร้างคลิป MP4 จาก prompt ให้ตัวละครเดินเข้าหากล้อง","label":"video_gen"}
+{"text":"Review this API for accidental exposure of personal information","label":"security_review"}
+{"text":"ตรวจสิทธิ์การเข้าถึงไฟล์ว่าผู้ใช้ข้าม workspace ได้หรือไม่","label":"security_review"}
+{"text":"วิเคราะห์ความเสี่ยงการใช้ shell command จาก input ของผู้ใช้","label":"security_review"}
+{"text":"Check this authentication flow for token replay weaknesses","label":"security_review"}
+{"text":"วางแผนอ่านหนังสือและจัดเวลาเตรียมสอบ","label":"chat"}
+{"text":"ช่วยทำตารางกิจกรรมสำหรับวันหยุด","label":"chat"}
+{"text":"ช่วยขยายรายละเอียดบนวัตถุในภาพจากกล้อง","label":"vision"}
+{"text":"Move the clouds and trees in this still photo","label":"video_gen"}
+{"text":"Animate this landscape and export it as a short clip","label":"video_gen"}
+{"text":"ประเมินความเสี่ยงที่ API จะเปิดเผยข้อมูลส่วนบุคคล","label":"security_review"}
+{"text":"ตรวจ endpoint ว่ามีการรั่วไหลข้อมูลผู้ใช้หรือไม่","label":"security_review"}
+{"text":"สร้างภาพคาเฟ่ในป่าและใช้แสงยามเช้า","label":"image_gen"}
+{"text":"Generate an illustration of a quiet cafe among trees","label":"image_gen"}
+{"text":"Translate this sentence into Thai and keep it friendly","label":"chat"}
+{"text":"ช่วยอธิบายพลังงานหมุนเวียนให้เด็กประถมฟัง","label":"chat"}
+{"text":"Why is the React component rendering twice after state changes?","label":"code"}
+{"text":"Debug a React hook that rerenders after every state update","label":"code"}
+{"text":"What color jacket is the woman wearing in this photograph?","label":"vision"}
+{"text":"Describe the clothes and background in the attached photo","label":"vision"}
+{"text":"อ่านข้อความเที่ยวบินจากภาพ screenshot ที่แนบ","label":"vision"}
+{"text":"Read the small text visible in this screenshot","label":"vision"}
+{"text":"Identify the words spoken at thirty seconds in the recording","label":"speech"}
+{"text":"ถอดเสียงช่วงเวลานาทีที่สองจากไฟล์สัมภาษณ์","label":"speech"}
+{"text":"ออกแบบโลโก้ร้านกาแฟโทนสีเขียวและครีม","label":"image_gen"}
+{"text":"Create a warm modern logo for a bakery brand","label":"image_gen"}

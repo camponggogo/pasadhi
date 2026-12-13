@@ -1,0 +1,40 @@
+{"text":"ช่วยจัดตารางอ่านหนังสือสามวันก่อนสอบ","label":"chat"}
+{"text":"Explain this topic using a simple example","label":"chat"}
+{"text":"เพิ่ม validation ให้ฟอร์มสมัครสมาชิกใน TypeScript","label":"code"}
+{"text":"Why does this C program segfault on an empty array?","label":"code"}
+{"text":"สรุปยอดภาษีจากเอกสารใบแจ้งหนี้ PDF","label":"pdf_ocr"}
+{"text":"Extract the signature date from the scanned agreement","label":"pdf_ocr"}
+{"text":"อ่านข้อความบนกล่องสินค้าที่แนบมา","label":"vision"}
+{"text":"What objects are visible behind the person?","label":"vision"}
+{"text":"ถอดเสียงบันทึกเสียงแล้วใส่วรรคตอน","label":"speech"}
+{"text":"Turn this audio clip into a transcript","label":"speech"}
+{"text":"สร้างภาพพื้นหลังสีอ่อนสำหรับหน้า dashboard","label":"image_gen"}
+{"text":"Illustrate a friendly robot in a paper-cut style","label":"image_gen"}
+{"text":"ทำคลิปสั้นให้แสงไฟในเมืองกะพริบเบา ๆ","label":"video_gen"}
+{"text":"Animate the clouds in this landscape photo","label":"video_gen"}
+{"text":"ประเมินว่า API นี้เปิดเผยข้อมูลส่วนตัวโดยไม่ตั้งใจหรือไม่","label":"security_review"}
+{"text":"Check this access-control change for privilege escalation","label":"security_review"}
+{"text":"ช่วยเลือกหัวข้อที่เหมาะกับการประชุมทีมพรุ่งนี้","label":"chat"}
+{"text":"Fix this null pointer exception in the Java service","label":"code"}
+{"text":"ดึงชื่อผู้ซื้อและยอดรวมจาก PDF ใบเสร็จ","label":"pdf_ocr"}
+{"text":"อ่านข้อความบนฉลากในรูปถ่ายสินค้า","label":"vision"}
+{"text":"แปลงเสียงบรรยายภาษาอังกฤษเป็นข้อความ","label":"speech"}
+{"text":"วาดภาพคาเฟ่เล็ก ๆ ในป่าช่วงฤดูฝน","label":"image_gen"}
+{"text":"Animate this still of a boat moving across the lake","label":"video_gen"}
+{"text":"ตรวจว่าการกรอง input ป้องกัน path traversal ได้หรือไม่","label":"security_review"}
+{"text":"คิดเมนูอาหารเย็นจากของที่มีในตู้เย็น","label":"chat"}
+{"text":"Help me organize a simple weekend visit with my family","label":"chat"}
+{"text":"Why does this function return an empty value for a valid list?","label":"code"}
+{"text":"แก้ endpoint ให้คืน 400 เมื่อ request ขาด field จำเป็น","label":"code"}
+{"text":"ค้นหาชื่อผู้รับในเอกสารแนบแบบ PDF","label":"pdf_ocr"}
+{"text":"Extract every due date from this scanned bank statement","label":"pdf_ocr"}
+{"text":"มีคนกี่คนอยู่ในภาพถ่ายครอบครัว","label":"vision"}
+{"text":"What does the road sign say in this picture?","label":"vision"}
+{"text":"ถอดคำพูดจากคลิปเสียงที่บันทึกด้วยมือถือ","label":"speech"}
+{"text":"Transcribe the speaker in this short phone recording","label":"speech"}
+{"text":"ออกแบบแบนเนอร์ร้านกาแฟสำหรับโพสต์ออนไลน์","label":"image_gen"}
+{"text":"Draw a colorful 3D render of a tiny house","label":"image_gen"}
+{"text":"Turn the photo into a motion shot with water flowing","label":"video_gen"}
+{"text":"สร้างวิดีโอสั้นจากภาพให้ผ้าม่านขยับตามลม","label":"video_gen"}
+{"text":"ตรวจ firewall rules ว่ามีพอร์ตใดเปิดเกินความจำเป็น","label":"security_review"}
+{"text":"Review this change for SQL injection and unsafe query construction","label":"security_review"}

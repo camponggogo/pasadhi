@@ -5,7 +5,7 @@
 **A virtual distributed machine for old hardware.** PASADHI turns a room of ageing PCs into one addressable
 compute surface — polyglot, hybrid number-system, post-quantum encrypted, and honest about what each generation of CPU can actually do.
 
-> **Latest:** **v1.1.5 PQC-Signed 59-Model Catalog, Hardware-Fit Color UI & Multi-Agent Core** — [Download Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.5) · [Fix Solutions (EN)](docs/TROUBLESHOOTING.md) · [Fix Solutions (Thai)](docs/TROUBLESHOOTING.th.md) · [Community & Discussions](https://github.com/camponggogo/pasadhi/discussions) · [v1.1 White Paper (PDF)](paper/PASADHI-v1.1-White-Paper.pdf) · [Code Signing Policy](CODE_SIGNING_POLICY.md) · [Privacy Policy](PRIVACY.md)
+> **Latest:** **v1.1.5 PQC-Signed 59-Model Catalog, Hardware-Fit Color UI & Multi-Agent Core** — [Download Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.5) · [v1.1 White Paper (PDF)](paper/PASADHI-v1.1-White-Paper.pdf) · [MatrixFlds3D 5-Page White Paper (PDF)](paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf) · [Fix Solutions (EN)](docs/TROUBLESHOOTING.md) · [Fix Solutions (Thai)](docs/TROUBLESHOOTING.th.md) · [Community](https://github.com/camponggogo/pasadhi/discussions) · [Code Signing Policy](CODE_SIGNING_POLICY.md) · [Privacy Policy](PRIVACY.md)
 
 ### Independent Bot models and workspace defaults
 
@@ -69,10 +69,11 @@ PASADHI's major version upgrade moves from a Python-centric prototype to an **ev
 
 ## White Papers
 
-| Paper | Version | Role in v1.1.0 | Formats |
+| Paper | Version | Role in v1.1.x & Research Track | Formats |
 |---|---|---|---|
 | **PASADHI v1.1: Hybrid Number-System Core** *(Flagship)* | **1.1.0** | Fixed-Point Sexagesimal L3, Bit-Sliced/LUT-5 Trit L4, Binary PQC, Thai LLM VPS | [PDF](paper/PASADHI-v1.1-White-Paper.pdf) · [Markdown](paper/PASADHI-v1.1-White-Paper.md) |
-| PASADHI v1.0: Polyglot Local AI & Compute | 1.0.0 | Retained v1.0 polyglot architecture baseline | [PDF](paper/PASADHI-v1.0-White-Paper.pdf) · [Markdown](paper/PASADHI-v1.0-White-Paper.md) |
+| **PASADHI-v1-0.25B-MatrixFlds3D: Empirical 14-Lang, RSA-2048 Branchmask & 100-Worker Docker Study** *(Research Track, `weights: null`)* | **1.0** | 5-page formal 2-column study: Base-60 `60x60x60 = 3,375 uint64` (`178.7 MiB` L4 target), C++20 `branchmask` RSA-2048/PQC, unbiased 14-lang benchmark (`76.79%` QAT / `83.93%` Float32), 100x3 Docker (`0` drift), & 22-model domain positioning (`5` figures) | [PDF](paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf) · [Markdown](paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.md) · [3D Snapshots Fig 5](paper/figures/matrixflds3d/fig05_model_v1_3d_snapshots.png) |
+| PASADHI v1.0: Polyglot Local AI & Compute | 1.0.0 | Retained v1.0 polyglot baseline | [PDF](paper/PASADHI-v1.0-White-Paper.pdf) · [Markdown](paper/PASADHI-v1.0-White-Paper.md) |
 | Selecting a Language for PASADHI (Programming Language Benchmark) | 1.0 | Rust core/worker, Go PQC (`GOGC=50`), C++20 kernel, Python UI host | [PDF](paper/PASADHI-Programming-Language-Benchmark-v1.0.pdf) · [Markdown](paper/PASADHI-Programming-Language-Benchmark-v1.0.md) · [Reproduction ZIP](paper/PASADHI-Language-Benchmark-Reproduction-v1.0.zip) |
 | PSDI: An Encrypted Directory Snapshot Format | 1.2 | `.psdi` encrypted snapshots & RAM-only private chat memory | [PDF](paper/PSDI-White-Paper-v1.2.pdf) · [Markdown](paper/PSDI-White-Paper-v1.2.md) |
 | PASADHI Solution Paper & Full Architecture Paper | 1.1 | L1–L5 Multi-Layer Process, bounded queues, local inner loop, impact pricing | [Solution MD](paper/SOLUTION.md) · [Full Paper MD](paper/SOLUTION_FULL.md) |
@@ -227,7 +228,8 @@ core/          Python matrix/layer/fleet models wired to native C++20 kernel wit
 bench/         Benchmark harness producing measured reports in docs/
 commercial/    pricing.py, token_model.py
 docs/          Architecture maps, Hybrid Number-System notes, Thai & English reports
-paper/         Curated v1.1 & v1.0 White Papers, Language Benchmark, PSDI v1.2, Solution/Full, Fireworks v1.1
+paper/         Curated v1.1, v1.0, & MatrixFlds3D White Papers, Language Benchmark, PSDI v1.2, Solution/Full, Fireworks v1.1
+pasadhi_model/ First-party Base-60 MatrixFlds3D (C++20 + Python) kernel prototypes, 14-lang & 100-worker Docker benchmarks (`weights: null`)
 web/           Landing pages, downloads, isometric scenes, pitch presentation
 ```
 

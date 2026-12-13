@@ -1,0 +1,49 @@
+{
+  "model_id": "PASADHI-v1-0.25B",
+  "model_version": "1.0.0",
+  "parameter_target": 250000000,
+  "status": "architecture_spec_only",
+  "installable": false,
+  "weights": null,
+  "provenance": {
+    "weights": "not trained",
+    "pretrained_third_party_weights": false,
+    "training_data": "not assembled; must be first-party, licensed, or explicitly opted-in",
+    "tokenizer": "not trained"
+  },
+  "architecture_candidate": {
+    "type": "decoder-only dense transformer",
+    "layers": 18,
+    "hidden_size": 1024,
+    "intermediate_size": 2816,
+    "attention": "grouped-query attention",
+    "query_heads": 16,
+    "key_value_heads": 4,
+    "vocabulary_target": 46000,
+    "max_sequence_length": 2048,
+    "embedding_weights_tied": true,
+    "biases": false,
+    "estimated_parameters": 250041344
+  },
+  "training_plan": {
+    "initial_scaling_target_tokens": 5000000000,
+    "estimated_dense_training_flops": 7501240320000000000,
+    "token_target_basis": "~20 tokens per parameter is an initial compute-optimal planning heuristic, not a quality guarantee",
+    "languages": ["Thai", "English", "Tai-family languages"],
+    "specialist_tracks": ["coding", "document understanding"],
+    "status": "requires data governance, tokenizer, trainer, small-scale runs, and held-out evaluation"
+  },
+  "memory_estimates": {
+    "weights_fp32_gib": 0.931,
+    "weights_bf16_gib": 0.466,
+    "weights_int8_gib": 0.233,
+    "weights_int4_gib": 0.116,
+    "kv_cache_bf16_one_sequence_2048_tokens_mib": 36,
+    "omits": ["optimizer state", "gradients", "activations", "runtime workspace", "quantization metadata"]
+  },
+  "quality": {
+    "general_model_accuracy_claim": null,
+    "benchmarks": "not run",
+    "release_gate": "must publish per-task held-out results, language coverage, safety, memory, and latency"
+  }
+}

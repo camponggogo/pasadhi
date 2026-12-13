@@ -4,6 +4,21 @@
 
 ---
 
+## 2026-12-13 18:35 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** อัปเดต [README.md](README.md), Web Landing Page EN/TH ([web/index.html](web/index.html), [web/th/index.html](web/th/index.html), [web/landing.css](web/landing.css)), เผยแพร่ **MatrixFlds3D White Paper (5 หน้า · 2 คอลัมน์)** พร้อมภาพประกอบ 5 รูป และผลทดสอบ/โค้ด [pasadhi_model/](pasadhi_model/) ขึ้น `origin/main` ผ่านเวิร์กโฟลว์ `/full-push-github`
+- **วิธีแก้ไข:**
+  - เพิ่มงานวิจัย `PASADHI-v1-0.25B-MatrixFlds3D Empirical White Paper` (`paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf`, `.md`, และ `paper/figures/matrixflds3d/fig01..fig05`) และซอร์สโค้ด/เบนช์มาร์ก `pasadhi_model/` ลง `main` โดยระบุสถานะ `weights: null, installable: false` อย่างตรงไปตรงมา และคง `v1.1.5` เป็น Stable GitHub Release ล่าสุด (17 assets ครบทุก OS + สแนปชอต `1024 × 780` รุ่น `v1.1.5`)
+  - ปรับตารางบน [web/landing.css](web/landing.css) เป็นโทนสว่าง (#ffffff / #ede5fa / #f8f5fd) อ่านชัดทั้งตารางราคา ทรัพยากร และดาวน์โหลด พร้อมอัปเดตการ์ด White Paper บน [web/index.html](web/index.html), [web/th/index.html](web/th/index.html) และ [README.md](README.md)
+- **วันเวลา:** 2026-12-13 18:35 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `pytest -q pasadhi_model/test_matrix_flds_3d.py`: `6 passed in 1.74s`
+  - `scan_kev.py` (ตรวจซอร์สและ dependencies ทั้งหมด): `Matches found: 0`; Secret scan: `0` hits
+  - ตรวจหน้าเว็บผ่าน Headless Chrome (`1280x900` และมือถือ `390x844`): ตารางโทนสว่างคมชัด ไร้ horizontal overflow
+- **ค้าง/ต่อไป:**
+  - รุ่น `PASADHI-v1-0.25B-MatrixFlds3D` ยังไม่ train LLM weights (`weights: null`)
+
+---
+
 ## 2026-12-12 11:28 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เผยแพร่ GitHub Release `v1.1.5` (17 assets ครบทุก OS) และโปรโมตลิงก์ดาวน์โหลด `v1.1.5` ใน [README.md](README.md), [web/index.html](web/index.html), [web/th/index.html](web/th/index.html) และ [scripts/prepare_website_release.py](scripts/prepare_website_release.py)
 - **วิธีแก้ไข:**

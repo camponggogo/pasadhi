@@ -1,5 +1,7 @@
 *.sh text eol=lf
 *.command text eol=lf
+*.pdf binary
+*.png binary
 
 # GitHub Linguist classification so the repository Languages bar reflects
 # PASADHI's polyglot runtime (Python, Go, Rust, C++, JS/HTML/CSS, Java)

@@ -249,11 +249,74 @@ html[data-motion="on"] .landing-signal {
 }
 .landing .tag.live { background: #e5f0eb !important; color: #345f51 !important; }
 .landing .note { border-color: var(--line) !important; }
-.landing .release-table { background: #ffffff9c; border-radius: 15px; border: 1px solid var(--line); }
+.landing table {
+  background: #ffffff !important;
+  color: var(--ink) !important;
+  border-color: var(--line) !important;
+}
+.landing table th,
+.landing table td {
+  border-color: var(--line) !important;
+  color: var(--ink) !important;
+  background: transparent !important;
+}
+.landing table thead th {
+  background: #ede5fa !important;
+  color: var(--brand-dark) !important;
+  font-weight: 700;
+}
+.landing table tbody tr {
+  background: #ffffff !important;
+}
+.landing table tbody tr:nth-child(even) {
+  background: #f8f5fd !important;
+}
+.landing table tbody th[scope="row"] {
+  background: inherit !important;
+  color: var(--ink) !important;
+  font-weight: 700;
+}
+.landing table a {
+  color: var(--brand-dark) !important;
+}
+.landing table a:hover {
+  color: var(--brand) !important;
+  text-decoration: underline;
+}
+.landing .pricing table {
+  width: 100%;
+  border-collapse: collapse;
+  border-radius: 15px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+}
+.landing .pricing th,
+.landing .pricing td {
+  padding: .75rem .9rem;
+  border-bottom: 1px solid var(--line) !important;
+}
+.landing .pricing td.num,
+.landing .pricing th.num {
+  text-align: right;
+  white-space: nowrap;
+}
+.landing .release-table {
+  background: #ffffff !important;
+  border-radius: 15px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+}
 .landing .release-table th,
-.landing .release-table td { border-color: var(--line); }
-.landing .release-table thead,
-.landing .release-table tbody tr:first-child { background: #f1eaf9; }
+.landing .release-table td {
+  border-color: var(--line) !important;
+}
+.landing .release-table tbody tr:first-child {
+  background: #f2ebfc !important;
+}
+.landing .release-table tbody tr:first-child th[scope="row"] {
+  color: var(--brand-dark) !important;
+}
 .landing .motion-toggle {
   background: #fbf8fff5;
   border-color: #d9cde9;
@@ -386,9 +449,10 @@ html[data-motion="on"] .landing-signal {
   margin-top: 1.25rem;
   max-width: 100%;
   overflow-x: auto;
-  background: #ffffffbf;
+  background: #ffffff !important;
   border-radius: 15px;
   border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
 }
 .landing .resource-table table {
   width: 100%;
@@ -399,12 +463,12 @@ html[data-motion="on"] .landing-signal {
 .landing .resource-table td {
   padding: .65rem .8rem;
   text-align: left;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--line) !important;
   font-size: .9rem;
 }
-.landing .resource-table thead {
-  background: #efe7fa;
-  color: var(--brand-dark);
+.landing .resource-table thead th {
+  background: #efe7fa !important;
+  color: var(--brand-dark) !important;
 }
 .landing .paper-grid {
   display: grid;

@@ -1,0 +1,23 @@
+{
+  "model_id": "pasadhi-expert-router",
+  "round_count": 10,
+  "examples_per_round": 40,
+  "total_inferences": 400,
+  "mean_accuracy": 0.825,
+  "deterministic_predictions": true,
+  "artifact_sha256": "f97990e6a104ee07dcd639a341b88a559557c81793983100c09e094993517fdb",
+  "evaluation_sha256": "47e13664329298704120020106d1a187c67125eb5e65f6bf3063d37399401fc3",
+  "total_seconds": 0.633,
+  "rounds": [
+    {"round": 1, "accuracy": 0.825, "inferences": 40, "latency_ms_median": 1.366, "latency_ms_p95": 2.398},
+    {"round": 2, "accuracy": 0.825, "inferences": 40, "latency_ms_median": 1.343, "latency_ms_p95": 2.386},
+    {"round": 3, "accuracy": 0.825, "inferences": 40, "latency_ms_median": 1.269, "latency_ms_p95": 2.120},
+    {"round": 4, "accuracy": 0.825, "inferences": 40, "latency_ms_median": 1.369, "latency_ms_p95": 2.336},
+    {"round": 5, "accuracy": 0.825, "inferences": 40, "latency_ms_median": 1.712, "latency_ms_p95": 2.714},
+    {"round": 6, "accuracy": 0.825, "inferences": 40, "latency_ms_median": 1.762, "latency_ms_p95": 3.014},
+    {"round": 7, "accuracy": 0.825, "inferences": 40, "latency_ms_median": 1.300, "latency_ms_p95": 2.376},
+    {"round": 8, "accuracy": 0.825, "inferences": 40, "latency_ms_median": 1.273, "latency_ms_p95": 2.392},
+    {"round": 9, "accuracy": 0.825, "inferences": 40, "latency_ms_median": 1.339, "latency_ms_p95": 1.997},
+    {"round": 10, "accuracy": 0.825, "inferences": 40, "latency_ms_median": 1.301, "latency_ms_p95": 1.642}
+  ]
+}
