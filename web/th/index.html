@@ -17,11 +17,11 @@
 <header><div class="wrap nav">
   <a class="brand" href="../"><img class="brand-logo" src="../assets/pasadhi-logo.png" alt="" width="74" height="60"><b>PASADHI</b><small>ปัสสัทธิ</small></a>
   <nav>
-    <a href="#strengths">จุดแข็ง</a><a href="#upgrade">ฟีเจอร์ v1.1.5</a><a href="#install">ติดตั้งคำสั่งเดียว</a>
+    <a href="#matrixflds3d">MatrixFlds3D</a><a href="#strengths">จุดแข็ง</a><a href="#upgrade">ฟีเจอร์ v1.1.5</a><a href="#install">ติดตั้งคำสั่งเดียว</a>
     <a href="#white-papers">White Papers</a><a href="#pricing">ราคา</a><a href="https://campong.co.th/projects/pasadhi/payment">ซื้อเครดิต</a><a href="#download">ดาวน์โหลด</a>
     <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md">วิธีแก้ปัญหา</a><a href="https://github.com/camponggogo/pasadhi/discussions">ชุมชน</a><a href="../pitch/">Pitch</a></nav>
-  <a class="cta" href="#download">รับรุ่น v1.1.5</a>
-</div></header><aside class="wrap prototype-status" id="prototype-status"><strong>รุ่น v1.1.5 พร้อมใช้งานจริง:</strong> รายการ AI Models ออฟไลน์ 59 รุ่นใน <code>ai_model_list.csv</code> เข้ารหัสและลงนาม PQC (<code>AES-256-GCM</code> + <code>SHA3-512</code> + <code>Ed25519</code> + <code>ML-KEM-768</code> แคชเฉพาะเครื่อง), อัปเดตจาก GitHub ในคลิกเดียวพร้อมป้องกัน rollback, ประเมิน CPU/RAM/GPU/TPU พร้อมแยกสีปุ่ม (Install เขียวอ่อน, Active ฟ้าอ่อน, เกินสเปคสีเทา), แก้ตั้งค่าคอลัมน์ทับซ้อน, Terminal เครื่องจริง, แชร์ทรัพยากรคำนวณจริง, อ่าน PDF ภาษาไทย, Multi-AI Agent Org 6 ระดับ, 7 ธีมและโหมดคนตาบอด, และ RAG VectorDB ออฟไลน์ ส่วนระบบเครดิตและเช่าเชิงพาณิชย์ยังอยู่ในแผนพัฒนา</aside>
+  <span class="nav-actions"><a class="lang-pill" href="../">EN</a><a class="cta" href="#download">รับรุ่น v1.1.5</a></span>
+</div></header><aside class="wrap prototype-status" id="prototype-status"><div class="status-badges"><span class="status-badge">รุ่น v1.1.5 พร้อมใช้จริง</span><span class="status-badge">AI เข้ารหัส PQC 59 รุ่น</span><a class="status-badge doi" href="https://doi.org/10.5281/zenodo.25219440">Zenodo DOI 10.5281/zenodo.25219440 ↗</a><a class="status-badge teal" href="https://github.com/camponggogo/pasadhi/blob/main/docs/registration/governance_compliance/PASADHI-AI-Governance-ETDA-PDPA-TH.pdf">ธรรมาภิบาล AI (ETDA / PDPA)</a></div><span>ใช้งาน AI ออฟไลน์บนเครื่ององค์กร (MIT Open Core) ส่วนระบบเครดิต/เช่าเชิงพาณิชย์ยังอยู่ในแผนพัฒนา</span></aside>
 
 <section class="hero wrap">
   <div>
@@ -33,14 +33,66 @@
       ทีม Multi-AI Agent Bot ภายใต้ธรรมนูญ AI ภายใน, RAG VectorDB ออฟไลน์ และแกน Rust/C++20/Go PQC</p>
     <div class="actions">
       <a class="btn primary" href="#download">ดาวน์โหลด v1.1.5 · ฟรี</a>
-      <a class="btn ghost" href="#install">ติดตั้งครบระบบในคำสั่งเดียว</a>
+      <a class="btn ghost" href="#matrixflds3d">ชมวิดีโอ Keynote 60fps &amp; MatrixFlds3D ▶</a><a class="btn ghost" href="#install">ติดตั้งคำสั่งเดียว</a>
     </div>
-    <div class="trust"><span>AI Models เข้ารหัส PQC 59 รุ่น</span><span>ประเมิน CPU/RAM/GPU/TPU</span><span>Multi-AI Org + ธรรมนูญ AI</span><span>TLS 1.3 X25519MLKEM768</span></div>
+    <div class="trust"><a class="doi-chip" href="https://doi.org/10.5281/zenodo.25219440">DOI 10.5281/zenodo.25219440</a><span>AI เข้ารหัส PQC 59 รุ่น</span><span>ประเมิน CPU/RAM/GPU/TPU</span><span>Multi-AI Org + ธรรมนูญ AI</span><span>TLS 1.3 X25519MLKEM768</span></div>
   </div>
 
   <div class="hero-art release-snapshot">
     <img src="../assets/pasadhi-work-v1.1.5-windows.png" width="1024" height="780" alt="ภาพหน้าต่างจริง PASADHI Work v1.1.5 บน Windows แสดงครบ 10 เมนู ตัวเลือกโมเดลในหน้าแชต Skills การ์ด Share Resource และเลขรุ่น v1.1.5">
     <p>ภาพหน้าต่างจริง PASADHI Work v1.1.5 บน Windows · 1024 × 780<br><a href="../assets/pasadhi-work-v1.1.5-windows.png">ดูภาพขนาดเต็ม</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md">คู่มือแก้ปัญหาพร้อมภาพจริง</a> · <a href="https://github.com/camponggogo/pasadhi/discussions">ชุมชน PASADHI</a></p>
+  </div>
+</section>
+
+
+<section class="wrap mf3d-section" id="matrixflds3d">
+  <div class="mf3d-head">
+    <div>
+      <p class="eyebrow">Keynote 60fps Showcase · งานวิจัยขึ้นทะเบียน DOI &amp; ธรรมาภิบาล AI</p>
+      <h2>ทำไม <code>PASADHI-v1-0.25B-MatrixFlds3D</code> ถึงคิดต่างจาก AI ทั่วไป</h2>
+    </div>
+    <span class="status-badge teal">60×60×60 Base-60 Cube · วิดีโอซับ 14 ภาษา</span>
+  </div>
+  <div class="mf3d-grid">
+    <div class="video-card">
+      <div class="video-frame">
+        <iframe src="https://www.youtube-nocookie.com/embed/IXx-am12oGw" title="PASADHI-v1-0.25B-MatrixFlds3D Keynote 60fps" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+      </div>
+      <p class="video-caption">
+        <span>1080p @ 60fps · อธิบายสถาปัตยกรรม + ซับไตเติล 14 ภาษา</span>
+        <a href="https://youtu.be/IXx-am12oGw">เปิดบน YouTube ↗</a>
+      </p>
+    </div>
+    <div class="mf3d-right">
+      <div class="mf3d-metrics">
+        <div class="mf3d-tile">
+          <span class="k">ลูกบาศก์ 3 มิติ 60³</span>
+          <span class="v">0.486 ms / ลูกบาศก์</span>
+          <p><code>216,000</code> บิต = <code>3,375 × uint64</code> เศษ 0 ประมวลผลเวกเตอร์ C++20 AVX2/POPCNT</p>
+        </div>
+        <div class="mf3d-tile">
+          <span class="k">Constant-Time Branchmask</span>
+          <span class="v">62.44M กุญแจ RSA/วิ</span>
+          <p>คัดเลือก 2048 บิตแบบไร้ branch leaks ใน <code>0.0427 ms</code> (บรรจุ <code>105</code> กุญแจต่อลูกบาศก์)</p>
+        </div>
+        <div class="mf3d-tile">
+          <span class="k">Docker 100 งานพร้อมกัน × 3</span>
+          <span class="v">0 Error · SD = 0</span>
+          <p>ทดสอบ <code>300</code> งานข้าม 10 Docker Workers ค่าคำตอบตรงกัน 100% ไม่คลาดเคลื่อน</p>
+        </div>
+        <div class="mf3d-tile">
+          <span class="k">Ternary QAT &amp; สเปกโมเดล</span>
+          <span class="v">1.443 ms · 178.7 MiB</span>
+          <p>น้ำหนักตัวคัดแยก <code>12.47 KB</code> (เล็กกว่า Float32 9 เท่า); รุ่น <code>0.25B</code> ยังเป็น Spec (<code>weights: null</code>)</p>
+        </div>
+      </div>
+      <div class="doi-bar">
+        <a class="btn teal" href="https://doi.org/10.5281/zenodo.25219440">อ่านงานวิจัยบน Zenodo (DOI) ↗</a>
+        <a class="btn subtle" href="https://github.com/camponggogo/pasadhi/blob/main/CITATION.cff">อ้างอิง Repo (CITATION.cff)</a>
+        <a class="btn subtle" href="https://github.com/camponggogo/pasadhi/blob/main/docs/registration/governance_compliance/PASADHI-AI-Governance-ETDA-PDPA-TH.pdf">เอกสาร ETDA / PDPA (PDF)</a>
+      </div>
+      <p class="mf3d-note"><strong>ความโปร่งใสทางวิทยาศาสตร์:</strong> Float32 (<code>83.93%</code>) ยังแม่นยำกว่า Ternary QAT (<code>76.79%</code>) ในชุดอักษร CJK/เกาหลี และ LWE ที่มี noise สูง <code>4×4</code> ได้ผล <code>0/300</code> ตามขอบเขตความปลอดภัยจริงที่รายงานครบใน White Paper</p>
+    </div>
   </div>
 </section>
 
@@ -236,12 +288,13 @@
   <h2>ทุกการตัดสินใจเชิงสถาปัตยกรรมมีรายงานและผลวัดจริงรองรับ</h2>
   <div class="paper-grid">
     <article class="card"><span class="tag live">ฉบับหลัก · v1.1.0</span><h3>PASADHI v1.1: Hybrid Number-System Core</h3><p>Sexagesimal L3, Bit-Sliced &amp; LUT-5 Trit L4, Binary PQC และแค็ตตาล็อก Thai LLM VPS</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1.1-White-Paper.pdf">PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1.1-White-Paper.md">Markdown</a></p></article>
-    <article class="card"><span class="tag live">งานวิจัยใหม่ · MatrixFlds3D</span><h3>PASADHI-v1-0.25B-MatrixFlds3D (5 หน้า · 2 คอลัมน์)</h3><p>รายงานผลวัดจริง Base-60 60³ (3,375 uint64, 178.7 MiB, weights: null), C++20 branchmask RSA-2048/PQC, ทดสอบ 14 ภาษาแบบไม่เข้าข้างโมเดล, Docker 100 Workers x 3 รอบ (0 drift) และตำแหน่งในระบบนิเวศ 22 โมเดล</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf">PDF (5 หน้า)</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.md">Markdown</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/figures/matrixflds3d/fig05_model_v1_3d_snapshots.png">ภาพ 3D Fig 5</a></p></article>
+    <article class="card"><span class="tag live">งานวิจัยใหม่ · MatrixFlds3D</span><h3>PASADHI-v1-0.25B-MatrixFlds3D (5 หน้า · 2 คอลัมน์)</h3><p>รายงานผลวัดจริง Base-60 60³ (3,375 uint64, 178.7 MiB, weights: null), C++20 branchmask RSA-2048/PQC, ทดสอบ 14 ภาษาแบบไม่เข้าข้างโมเดล, Docker 100 Workers x 3 รอบ (0 drift) และตำแหน่งในระบบนิเวศ 22 โมเดล</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf">PDF (5 หน้า)</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.md">Markdown</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/figures/matrixflds3d/fig05_model_v1_3d_snapshots.png">ภาพ 3D Fig 5</a> · <a href="https://doi.org/10.5281/zenodo.25219440">Zenodo DOI ↗</a></p></article>
     <article class="card"><span class="tag">ฐานสถาปัตยกรรม · v1.0.0</span><h3>PASADHI v1.0: Polyglot Local AI &amp; Compute</h3><p>รายงานฐานรุ่น v1.0 ครอบคลุมการเปลี่ยนแกนสู่ Rust, Go, C++20 และ Python Work host</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1.0-White-Paper.pdf">PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1.0-White-Paper.md">Markdown</a></p></article>
     <article class="card"><span class="tag">ผลเปรียบเทียบภาษา · v1.0</span><h3>Programming Language Benchmark</h3><p>ผลวัดจริงเบื้องหลังการเลือก Rust core, Go PQC (<code>GOGC=50</code>), C++20 kernel และ Python host</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-Programming-Language-Benchmark-v1.0.pdf">PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-Language-Benchmark-Reproduction-v1.0.zip">Reproduction ZIP</a></p></article>
     <article class="card"><span class="tag">ความปลอดภัย · v1.2</span><h3>PSDI Encrypted Snapshot Format</h3><p>รูปแบบไฟล์เข้ารหัส ML-KEM-768 + HKDF-SHA-256 + AES-256-GCM และความจำแชต RAM-only</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PSDI-White-Paper-v1.2.pdf">PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PSDI-White-Paper-v1.2.md">Markdown</a></p></article>
     <article class="card"><span class="tag">สถาปัตยกรรม · v1.1</span><h3>Solution &amp; Full Architecture Papers</h3><p>กระบวนการ 5 ชั้น L1–L5, bounded queues, local inner loop และการคิดน้ำหนักผลกระทบ</p><p><a href="https://github.com/camponggogo/pasadhi/raw/main/paper/PASADHI-solution-raw.pdf">Solution PDF</a> · <a href="https://github.com/camponggogo/pasadhi/raw/main/paper/PASADHI-full-raw.pdf">Full PDF (46 กราฟ)</a></p></article>
     <article class="card"><span class="tag">ผลวัดจริง · v1.1</span><h3>Docker Fleet &amp; Fireworks Evaluation</h3><p>การทดสอบคลัสเตอร์ Docker หลาย Worker และการวัด useful completion พร้อม p50/p95</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/output/pdf/PASADHI-docker-fleet-benchmark.pdf">Docker Fleet PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md">Fireworks MD</a></p></article>
+    <article class="card"><span class="tag live">ธรรมาภิบาล AI · PoC 90 วัน</span><h3>เอกสาร ETDA / PDPA, EU AI Act &amp; PoC องค์กร</h3><p>คำแถลงธรรมาภิบาล AI (ETDA) &amp; PDPA, แม่แบบ EU AI Act Art. 53 และโครงการทดสอบร่วม PoC 90 วัน (5–10 เครื่อง · แก้ไขภายใน 48 ชม.)</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/docs/registration/governance_compliance/PASADHI-AI-Governance-ETDA-PDPA-TH.pdf">ETDA/PDPA PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/registration/governance_compliance/EU_AI_ACT_GPAI_SUMMARY_EN.md">EU AI Act</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/CITATION.cff">Cite</a></p></article>
   </div>
 </section>
 
@@ -349,6 +402,8 @@
 <footer class="wrap">
   <span>© 2026 PASADHI contributors · แกนหลัก MIT</span>
   <span><a href="https://github.com/camponggogo/pasadhi">GitHub</a> ·
+    <a href="https://doi.org/10.5281/zenodo.25219440">Zenodo DOI</a> ·
+    <a href="https://github.com/camponggogo/pasadhi/blob/main/CITATION.cff">อ้างอิง Cite</a> ·
     <a href="https://github.com/camponggogo/pasadhi/discussions">ชุมชน</a> ·
     <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md">คู่มือแก้ปัญหา</a> ·
     <a href="mailto:hello@pasadhi.tech">hello@pasadhi.tech</a> · <a href="../">English</a></span>
