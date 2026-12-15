@@ -5,3 +5,10 @@ __pycache__/
 /core/cpp/pasadhi-kernel
 /core/cpp/pasadhi-kernel.exe
 
+
+# Excluded from repo (served separately via campong.co.th / GitHub Releases)
+/web/
+/web_ready_upload/
+/output/pitch/
+/output/documents/
+/dist/
