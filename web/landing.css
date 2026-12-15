@@ -1064,3 +1064,94 @@ body.landing .release-table a:hover,
 body.landing .resource-table a:hover {
   color: #0d9488 !important;
 }
+
+/* === Iframe-Free HTML5 Video Showcase & Anatomy Static Previews === */
+.landing .yt-preview-link {
+  display: block;
+  position: relative;
+  text-decoration: none;
+  background: #f3effb;
+}
+.landing .yt-preview-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.landing .yt-play-overlay {
+  position: absolute;
+  left: .75rem;
+  bottom: .75rem;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: .48rem;
+  padding: .42rem .82rem;
+  border-radius: 999px;
+  background: rgba(59, 34, 105, 0.88);
+  color: #ffffff;
+  font-size: .78rem;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 6px 18px rgba(27, 24, 46, 0.28);
+  backdrop-filter: blur(8px);
+  transition: transform .18s ease, background .18s ease;
+}
+.landing .yt-preview-link:hover .yt-play-overlay {
+  transform: scale(1.03);
+  background: #0d9488;
+}
+.landing .yt-play-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border-radius: 50%;
+  background: #0d9488;
+  color: #ffffff;
+  font-size: .68rem;
+}
+.landing .iso-live.iso-static {
+  background: #ffffff !important;
+  border: 1px solid #dfd3f4 !important;
+  position: relative;
+}
+.landing .iso-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform .3s ease;
+}
+.landing .dl > a:hover .iso-img {
+  transform: scale(1.02);
+}
+.landing .iso-open-pill {
+  position: absolute;
+  right: .65rem;
+  bottom: .65rem;
+  z-index: 3;
+  padding: .28rem .68rem;
+  border-radius: 999px;
+  background: rgba(250, 248, 255, 0.92);
+  color: #3b2269 !important;
+  font-size: .75rem;
+  font-weight: 700;
+  border: 1px solid #cbbbe6;
+  backdrop-filter: blur(6px);
+}
+.landing .dl > a b {
+  display: block;
+  margin-top: .75rem;
+  font-size: 1.05rem;
+  color: var(--brand-dark);
+}
+.landing .dl > a span {
+  display: block;
+  margin-top: .2rem;
+  font-size: .88rem;
+  color: var(--muted);
+}

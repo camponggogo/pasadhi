@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../theme.css">
 <link rel="icon" type="image/png" href="../assets/pasadhi-logo.png">
 <style>.release-table{background:#fff!important;border:1px solid #d8ceeb;border-radius:16px}.release-table table{min-width:46rem;width:100%;border-collapse:collapse;background:#fff!important;color:#1b182e!important}.release-table th,.release-table td{padding:.6rem .75rem;text-align:left;border-bottom:1px solid #eae4f5!important;background:#fff!important;color:#1b182e!important;white-space:nowrap}.release-table thead th{background:#ede5fa!important;color:#3b2269!important;font-weight:700}.release-table tbody tr:first-child,.release-table tbody tr:first-child th,.release-table tbody tr:first-child td{background:#f3ecfc!important;color:#3b2269!important;font-weight:700}.release-table tbody tr:nth-child(even),.release-table tbody tr:nth-child(even) th,.release-table tbody tr:nth-child(even) td{background:#faf7ff!important}.release-table a{color:#492d7c!important;font-weight:600}</style>
-<link rel="stylesheet" href="../landing.css?v=20261215b">
+<link rel="stylesheet" href="../landing.css?v=20261215c">
 </head><body class="landing">
 <div class="landing-backdrop" aria-hidden="true"><div class="landing-grid"></div><div class="landing-glow"></div><div class="landing-signal"></div></div>
 
@@ -82,9 +82,12 @@
     </div>
 
     <div class="video-card">
-      <div class="video-frame">
-        <iframe src="https://www.youtube-nocookie.com/embed/IXx-am12oGw" title="PASADHI-v1-0.25B-MatrixFlds3D Keynote 60fps" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-      </div>
+      <a class="video-frame yt-preview-link" href="https://youtu.be/IXx-am12oGw" target="_blank" rel="noopener noreferrer" aria-label="รับชมวิดีโอ PASADHI-v1-0.25B-MatrixFlds3D 60fps บน YouTube">
+        <video class="yt-preview-video" autoplay muted loop playsinline preload="metadata" poster="../assets/pasadhi-keynote-60fps-poster.jpg">
+          <source src="../assets/pasadhi-keynote-preview.mp4" type="video/mp4">
+        </video>
+        <span class="yt-play-overlay"><span class="yt-play-icon" aria-hidden="true">▶</span><span>ชมวิดีโอเต็ม 60fps พร้อมเสียง/ซับ 14 ภาษาบน YouTube ↗</span></span>
+      </a>
       <p class="video-caption">
         <span>วิดีโอ YouTube Keynote 1080p @ 60fps · ซับไตเติล 14 ภาษา</span>
         <a href="https://youtu.be/IXx-am12oGw">เปิดบน YouTube ↗</a>
@@ -268,8 +271,8 @@ ollama run campong/pasadhi-v1:0.25b</code></pre>
   <p class="sub">ภาพ isometric สองภาพที่ขยับได้จริง: ภาพแรกคือมุมออฟฟิศที่ต่อเข้า pool, ภาพที่สองคือ 12 อุปกรณ์
     กับ 7 การ์ดจอที่ต่อกันเป็นตาข่าย — มี packet วิ่งระหว่างดู</p>
   <div class="dl" style="grid-template-columns:1fr 1fr">
-    <a href="../anatomy/pasadhi-pool.html"><div class="iso-live"><iframe data-iso loading="lazy" title="PASADHI pool: illustrative animated isometric flow" src="../anatomy/pasadhi-pool.html?embed=1"></iframe></div><b>Pool</b><span>4 อุปกรณ์ · bus เดียว · เข็ม+ตัวนับ</span></a>
-    <a href="../anatomy/pasadhi-mesh.html"><div class="iso-live"><iframe data-iso loading="lazy" title="PASADHI mesh: illustrative animated isometric flow" src="../anatomy/pasadhi-mesh.html?embed=1"></iframe></div><b>Mesh</b><span>12 อุปกรณ์ · 7 GPU · 30 เส้นเชื่อม</span></a>
+    <a href="../anatomy/pasadhi-pool.html" target="_blank" rel="noopener noreferrer"><div class="iso-live iso-static"><img class="iso-img" src="../anatomy/pasadhi-pool.png" alt="แผนภาพ Isometric PASADHI Compute Pool" loading="lazy"><span class="iso-open-pill">เปิดแผนภาพแบบโต้ตอบ ↗</span></div><b>Pool</b><span>4 อุปกรณ์ · bus เดียว · เข็ม+ตัวนับ</span></a>
+    <a href="../anatomy/pasadhi-mesh.html" target="_blank" rel="noopener noreferrer"><div class="iso-live iso-static"><img class="iso-img" src="../anatomy/pasadhi-mesh.png" alt="แผนภาพ Isometric PASADHI GPU Mesh" loading="lazy"><span class="iso-open-pill">เปิดแผนภาพแบบโต้ตอบ ↗</span></div><b>Mesh</b><span>12 อุปกรณ์ · 7 GPU · 30 เส้นเชื่อม</span></a>
   </div>
 </section>
 
@@ -463,5 +466,5 @@ ollama run campong/pasadhi-v1:0.25b</code></pre>
 </footer>
 <script src="../motion.js" defer></script>
 <script src="../landing-release.js" defer></script>
-<script src="../matrixflds3d-viz.js?v=20261215b" defer></script>
+<script src="../matrixflds3d-viz.js?v=20261215c" defer></script>
 </body></html>

@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="./theme.css">
 <link rel="icon" type="image/png" href="./assets/pasadhi-logo.png">
 <style>.release-table{background:#fff!important;border:1px solid #d8ceeb;border-radius:16px}.release-table table{min-width:46rem;width:100%;border-collapse:collapse;background:#fff!important;color:#1b182e!important}.release-table th,.release-table td{padding:.6rem .75rem;text-align:left;border-bottom:1px solid #eae4f5!important;background:#fff!important;color:#1b182e!important;white-space:nowrap}.release-table thead th{background:#ede5fa!important;color:#3b2269!important;font-weight:700}.release-table tbody tr:first-child,.release-table tbody tr:first-child th,.release-table tbody tr:first-child td{background:#f3ecfc!important;color:#3b2269!important;font-weight:700}.release-table tbody tr:nth-child(even),.release-table tbody tr:nth-child(even) th,.release-table tbody tr:nth-child(even) td{background:#faf7ff!important}.release-table a{color:#492d7c!important;font-weight:600}</style>
-<link rel="stylesheet" href="./landing.css?v=20261215b">
+<link rel="stylesheet" href="./landing.css?v=20261215c">
 </head><body class="landing">
 <div class="landing-backdrop" aria-hidden="true"><div class="landing-grid"></div><div class="landing-glow"></div><div class="landing-signal"></div></div>
 
@@ -86,9 +86,12 @@
     </div>
 
     <div class="video-card">
-      <div class="video-frame">
-        <iframe src="https://www.youtube-nocookie.com/embed/IXx-am12oGw" title="PASADHI-v1-0.25B-MatrixFlds3D 60fps Keynote" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-      </div>
+      <a class="video-frame yt-preview-link" href="https://youtu.be/IXx-am12oGw" target="_blank" rel="noopener noreferrer" aria-label="Watch PASADHI-v1-0.25B-MatrixFlds3D 60fps Keynote on YouTube">
+        <video class="yt-preview-video" autoplay muted loop playsinline preload="metadata" poster="./assets/pasadhi-keynote-60fps-poster.jpg">
+          <source src="./assets/pasadhi-keynote-preview.mp4" type="video/mp4">
+        </video>
+        <span class="yt-play-overlay"><span class="yt-play-icon" aria-hidden="true">▶</span><span>Watch Full 60fps Video on YouTube (14 Languages) ↗</span></span>
+      </a>
       <p class="video-caption">
         <span>YouTube Keynote 1080p @ 60fps · 14-Language Subtitles &amp; Voice Pipeline</span>
         <a href="https://youtu.be/IXx-am12oGw">Open on YouTube ↗</a>
@@ -272,8 +275,8 @@ ollama run campong/pasadhi-v1:0.25b</code></pre>
   <p class="sub">Two isometric drawings, both live: the first shows one office corner wired into a pool, the second
     shows twelve devices and seven GPUs connected as a mesh. Work packets move while you watch.</p>
   <div class="dl" style="grid-template-columns:1fr 1fr">
-    <a href="./anatomy/pasadhi-pool.html"><div class="iso-live"><iframe data-iso loading="lazy" title="PASADHI pool: illustrative animated isometric flow" src="./anatomy/pasadhi-pool.html?embed=1"></iframe></div><b>The pool</b><span>4 devices · one bus · dial and counter</span></a>
-    <a href="./anatomy/pasadhi-mesh.html"><div class="iso-live"><iframe data-iso loading="lazy" title="PASADHI mesh: illustrative animated isometric flow" src="./anatomy/pasadhi-mesh.html?embed=1"></iframe></div><b>The mesh</b><span>12 devices · 7 GPUs · 30 links</span></a>
+    <a href="./anatomy/pasadhi-pool.html" target="_blank" rel="noopener noreferrer"><div class="iso-live iso-static"><img class="iso-img" src="./anatomy/pasadhi-pool.png" alt="PASADHI office compute pool isometric diagram" loading="lazy"><span class="iso-open-pill">Open interactive diagram ↗</span></div><b>The pool</b><span>4 devices · one bus · dial and counter</span></a>
+    <a href="./anatomy/pasadhi-mesh.html" target="_blank" rel="noopener noreferrer"><div class="iso-live iso-static"><img class="iso-img" src="./anatomy/pasadhi-mesh.png" alt="PASADHI distributed GPU mesh isometric diagram" loading="lazy"><span class="iso-open-pill">Open interactive diagram ↗</span></div><b>The mesh</b><span>12 devices · 7 GPUs · 30 links</span></a>
   </div>
 </section>
 
@@ -480,5 +483,5 @@ ollama run campong/pasadhi-v1:0.25b</code></pre>
 </footer>
 <script src="./motion.js" defer></script>
 <script src="./landing-release.js" defer></script>
-<script src="./matrixflds3d-viz.js?v=20261215b" defer></script>
+<script src="./matrixflds3d-viz.js?v=20261215c" defer></script>
 </body></html>
