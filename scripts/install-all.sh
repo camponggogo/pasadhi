@@ -236,7 +236,7 @@ else
         exit 1
     fi
     git clone --depth 1 --filter=blob:none --sparse --branch "$GIT_REF" "$REPO_URL" "$INSTALL_DIR"
-    git -C "$INSTALL_DIR" sparse-checkout set --cone app core transport scripts docs brand paper
+    git -C "$INSTALL_DIR" sparse-checkout set --cone app core transport scripts docs brand paper pasadhi_model
 fi
 
 step "4/8 Creating Python virtual environment & installing dependencies"

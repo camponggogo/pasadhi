@@ -5,7 +5,7 @@
 **A virtual distributed machine for old hardware.** PASADHI turns a room of ageing PCs into one addressable
 compute surface — polyglot, hybrid number-system, post-quantum encrypted, and honest about what each generation of CPU can actually do.
 
-> **Latest:** **v1.1.5 PQC-Signed 59-Model Catalog, Hardware-Fit Color UI & Multi-Agent Core** — [Download Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.5) · [v1.1 White Paper (PDF)](paper/PASADHI-v1.1-White-Paper.pdf) · [MatrixFlds3D 5-Page White Paper (PDF)](paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf) · [Fix Solutions (EN)](docs/TROUBLESHOOTING.md) · [Fix Solutions (Thai)](docs/TROUBLESHOOTING.th.md) · [Community](https://github.com/camponggogo/pasadhi/discussions) · [Code Signing Policy](CODE_SIGNING_POLICY.md) · [Privacy Policy](PRIVACY.md)
+> **Latest:** **v1.1.5 PQC-Signed 59-Model Catalog, Hardware-Fit Color UI & Multi-Agent Core** — [Download Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.5) · [Ollama Registry](https://ollama.com/pasadhi/pasadhi-v1) · [Zenodo DOI](https://zenodo.org/records/25219440) · [60fps Keynote](https://youtu.be/IXx-am12oGw) · [v1.1 White Paper (PDF)](paper/PASADHI-v1.1-White-Paper.pdf) · [MatrixFlds3D 5-Page White Paper (PDF)](paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf) · [Fix Solutions (EN)](docs/TROUBLESHOOTING.md) · [Fix Solutions (Thai)](docs/TROUBLESHOOTING.th.md) · [Community](https://github.com/camponggogo/pasadhi/discussions) · [Code Signing Policy](CODE_SIGNING_POLICY.md) · [Privacy Policy](PRIVACY.md)
 
 ### Independent Bot models and workspace defaults
 
@@ -72,7 +72,7 @@ PASADHI's major version upgrade moves from a Python-centric prototype to an **ev
 | Paper | Version | Role in v1.1.x & Research Track | Formats |
 |---|---|---|---|
 | **PASADHI v1.1: Hybrid Number-System Core** *(Flagship)* | **1.1.0** | Fixed-Point Sexagesimal L3, Bit-Sliced/LUT-5 Trit L4, Binary PQC, Thai LLM VPS | [PDF](paper/PASADHI-v1.1-White-Paper.pdf) · [Markdown](paper/PASADHI-v1.1-White-Paper.md) |
-| **PASADHI-v1-0.25B-MatrixFlds3D: Empirical 14-Lang, RSA-2048 Branchmask & 100-Worker Docker Study** *(Research Track, `weights: null`)* | **1.0** | 5-page formal 2-column study: Base-60 `60x60x60 = 3,375 uint64` (`178.7 MiB` L4 target), C++20 `branchmask` RSA-2048/PQC, unbiased 14-lang benchmark (`76.79%` QAT / `83.93%` Float32), 100x3 Docker (`0` drift), & 22-model domain positioning (`5` figures) | [PDF](paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf) · [Markdown](paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.md) · [3D Snapshots Fig 5](paper/figures/matrixflds3d/fig05_model_v1_3d_snapshots.png) |
+| **PASADHI-v1-0.25B-MatrixFlds3D: Empirical 14-Lang, RSA-2048 Branchmask & 100-Worker Docker Study** *(Research Track, `weights: null`)* | **1.0** | 5-page formal 2-column study: Base-60 `60x60x60 = 3,375 uint64` (`178.7 MiB` L4 target), C++20 `branchmask` RSA-2048/PQC, unbiased 14-lang benchmark (`76.79%` QAT / `83.93%` Float32), 100x3 Docker (`0` drift), & 22-model domain positioning (`5` figures) | [PDF](paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf) · [Markdown](paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.md) · [3D Snapshots Fig 5](paper/figures/matrixflds3d/fig05_model_v1_3d_snapshots.png) · [Zenodo DOI](https://zenodo.org/records/25219440) |
 | PASADHI v1.0: Polyglot Local AI & Compute | 1.0.0 | Retained v1.0 polyglot baseline | [PDF](paper/PASADHI-v1.0-White-Paper.pdf) · [Markdown](paper/PASADHI-v1.0-White-Paper.md) |
 | Selecting a Language for PASADHI (Programming Language Benchmark) | 1.0 | Rust core/worker, Go PQC (`GOGC=50`), C++20 kernel, Python UI host | [PDF](paper/PASADHI-Programming-Language-Benchmark-v1.0.pdf) · [Markdown](paper/PASADHI-Programming-Language-Benchmark-v1.0.md) · [Reproduction ZIP](paper/PASADHI-Language-Benchmark-Reproduction-v1.0.zip) |
 | PSDI: An Encrypted Directory Snapshot Format | 1.2 | `.psdi` encrypted snapshots & RAM-only private chat memory | [PDF](paper/PSDI-White-Paper-v1.2.pdf) · [Markdown](paper/PSDI-White-Paper-v1.2.md) |
@@ -126,6 +126,25 @@ Live `v1.1.5` desktop UI capture (`1024 × 780`) showing all 10 sidebar modules 
 > Prebuilt binaries for all versions are distributed via **[GitHub Releases](https://github.com/camponggogo/pasadhi/releases)** and the **[PASADHI Landing Page](https://campong.co.th/projects/pasadhi/)** (removed from `main` git history tip to keep repository clones slim). · [Desktop setup guide](docs/DESKTOP.th.md)
 <!-- PASADHI QUICK START END -->
 
+### Run PASADHI Model via Ollama CLI & Expert Router
+
+```bash
+# 1-line Ollama Registry run (https://ollama.com/pasadhi/pasadhi-v1 — 292 MB preview on gemma3:270m base while Phase 2 MatrixFlds3D pretraining progresses)
+ollama run pasadhi/pasadhi-v1:0.25b
+
+# Native first-party Expert Router 0.1.0 (1.319 ms median latency, after cloning/installing)
+python -m pasadhi_model.router "ตรวจหา CVE และช่องโหว่ในโค้ดนี้"
+```
+
+Configuration & disclosure: [docs/registration/ollama/Modelfile](docs/registration/ollama/Modelfile) · [docs/registration/ollama/OLLAMA_MODEL_CARD.md](docs/registration/ollama/OLLAMA_MODEL_CARD.md).
+
+### Slim Source Clone (`git clone --depth 1` · ~27.7 MB)
+
+```bash
+git clone --depth 1 https://github.com/camponggogo/pasadhi.git
+cd pasadhi
+```
+
 ### One-Line Full-Stack Install (SDKs, Compilers & Native Build)
 
 Install the entire **PASADHI v1.1.5** polyglot stack — libraries, SDKs, compilers, native engines, self-tests, PQC-signed 59-model catalog, and ready-to-run GUI/CLI launchers — in a single command ([install-all.ps1](scripts/install-all.ps1) · [install-all.sh](scripts/install-all.sh)):
@@ -176,7 +195,7 @@ Install the entire **PASADHI v1.1.5** polyglot stack — libraries, SDKs, compil
 |---|---:|---:|---:|---|
 | **1. Pre-built Desktop ZIP** *(runtime only, no compilers)* | ~25–30 MB | **~150 MB** | 512 MB / 2 GB | x86_64 (SSE2+) or ARM64, 2+ cores |
 | **2. Full-Stack One-Line Install** *(all SDKs + compilers + native build)* | ~0.7–1.1 GB | **4 – 5 GB** | **4 GB** min / **8 GB** rec. *(Rust LTO link peaks ~1–2 GB; runtime uses ~100–300 MB)* | 2+ cores (~1–3 min build on modern CPUs, ~4–8 min on older dual-core PCs) |
-| **3. + Offline AI VPS (Light 270M–1.7B models)** *(`gemma3:270m`, `qwen3:0.6b`, `gemma3:1b`)* | +2.5–3.5 GB *(Docker + Ollama image + model)* | **12 – 15 GB** | **4 – 8 GB** | 2–4+ cores |
+| **3. + Offline AI VPS (Light 270M–1.7B models)** *(`pasadhi/pasadhi-v1:0.25b`, `gemma3:270m`, `qwen3:0.6b`, `gemma3:1b`)* | +2.5–3.5 GB *(Docker + Ollama image + model)* | **12 – 15 GB** | **4 – 8 GB** | 2–4+ cores |
 | **4. + Offline AI VPS (Thai & Global 4B–8B models)** *(OpenThaiGPT 7B, Typhoon 4B/8B, Pathumma 7B–8B, ThaiLLM 8B, THaLLE 7B)* | +5–10 GB *(~2.0–5.2 GB per model)* | **25 – 35 GB** *(room for 2–3 models)* | **8 GB** (3B–4B) / **16 GB** (7B–8B `Q4_K_M`) | 4+ cores (AVX2 recommended) |
 | **5. + Heavy Model (`gpt-oss:20b`)** | +16 GB | **40 – 50 GB** | **16 – 32 GB** | 6–8+ cores (or GPU VRAM >= 16 GB) |
 
@@ -235,7 +254,9 @@ packages. Android Termux and Android APK are listed by their package type.
 |---|---|
 | **Latest All-OS Builds (`v1.1.5`) & Release Archive** | [GitHub Releases](https://github.com/camponggogo/pasadhi/releases) |
 | **PASADHI Landing Page & Interactive 3D Showcase** | [https://campong.co.th/projects/pasadhi/](https://campong.co.th/projects/pasadhi/) |
+| **Ollama Registry (`pasadhi/pasadhi-v1:0.25b`)** | [https://ollama.com/pasadhi/pasadhi-v1](https://ollama.com/pasadhi/pasadhi-v1) (`ollama run pasadhi/pasadhi-v1:0.25b`) |
 | **Zenodo Research Publication (Permanent DOI)** | [https://zenodo.org/records/25219440](https://zenodo.org/records/25219440) (`10.5281/zenodo.25219440`) |
+| **MatrixFlds3D 60fps Keynote Video** | [https://youtu.be/IXx-am12oGw](https://youtu.be/IXx-am12oGw) |
 <!-- PASADHI DOWNLOADS END -->
 
 Use the [desktop build guide](docs/DESKTOP.th.md) to build artifacts from source locally or via GitHub Actions Releases.
@@ -418,6 +439,7 @@ Newest first. Every entry names the number that came out of it; the full evidenc
 
 | Date | Milestone | The number |
 |---|---|---|
+| 2026-12-15 | **Zenodo DOI, Ollama Registry Publication & Slim `main` Repo:** Published MatrixFlds3D White Paper on Zenodo (`10.5281/zenodo.25219440`), pushed `pasadhi/pasadhi-v1:0.25b` & `latest` to Ollama Registry, and slimmed GitHub `main` (`~1,800 MB -> 27.7 MB`) | `DOI 25219440`, `HTTP 200` Ollama, `98.5%` repo reduction |
 | 2026-12-12 | **v1.1.5 PQC-Signed AI Model Catalog, Hardware-Fit Color UI & Stability:** `PASADHI-PQC-CATALOG-V1` (`Ed25519` + `SHA3-512` + `AES-256-GCM` + `ML-KEM-768`), pinned GitHub catalog update, live CPU/RAM/GPU/TPU fit & green/blue/gray readiness buttons | `59` verified local models, `0` KEV hits, `86` tests pass |
 | 2026-12-07 | **v1.1.4 Hybrid Core Fixes, Side Window, Terminal, Default Skills & Multi-Agent Org:** 7 Themes & Blind Mode, 19 Default Skills (4 admin-locked), Encrypted Audit Log, peer-migrated drives | `19` skills, `22` compilers, `7` themes, `21:1` contrast |
 | 2026-12-06 | **v1.1.0 Hybrid Number-System Core:** Fixed-Point Sexagesimal (`60^4`) L3 + Bit-Sliced/LUT-5 Trit L4 + Binary PQC | `0` drift, 3.1–3.6× `f64`, 119.7 GOPS POPCNT, 5× RAM cut |

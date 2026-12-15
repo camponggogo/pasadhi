@@ -473,7 +473,7 @@ if (Test-Path (Join-Path $InstallDir '.git')) {
     }
     Push-Location $InstallDir
     try {
-        if ((Invoke-Native $gitExe @('sparse-checkout', 'set', '--cone', 'app', 'core', 'transport', 'scripts', 'docs', 'brand', 'paper')) -ne 0) {
+        if ((Invoke-Native $gitExe @('sparse-checkout', 'set', '--cone', 'app', 'core', 'transport', 'scripts', 'docs', 'brand', 'paper', 'pasadhi_model')) -ne 0) {
             throw 'git sparse-checkout failed'
         }
     } finally {
