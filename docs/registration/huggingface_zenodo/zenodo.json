@@ -1,0 +1,41 @@
+{
+  "metadata": {
+    "title": "PASADHI-v1-0.25B-MatrixFlds3D: Empirical Evaluation Under Unbiased 14-Language, RSA-2048 Branchmask, and 100-Concurrent Docker Worker Contention",
+    "upload_type": "publication",
+    "publication_type": "report",
+    "publication_date": "2026-12-13",
+    "creators": [
+      {
+        "name": "Waphakphet, Supakrit",
+        "affiliation": "Campong Innovation Co., Ltd."
+      }
+    ],
+    "description": "Measured systems technical white paper evaluating PASADHI-v1-0.25B-MatrixFlds3D (Base-60 60x60x60 bit-packed matrix-field architecture specification and C++20/Python compute kernels) against a Float32 2048-dim logistic baseline and local LLMs across arithmetic, constant-time branchmask RSA-2048, bounded ML-KEM, script-agnostic 14-language classification, and 300 barrier-synchronized Docker worker runs (0 errors, SD=0 output deviation).",
+    "access_right": "open",
+    "license": "MIT",
+    "keywords": [
+      "PASADHI",
+      "MatrixFlds3D",
+      "Base-60",
+      "Post-Quantum Cryptography",
+      "ML-KEM",
+      "Distributed Edge AI",
+      "Ternary Quantization",
+      "Thai LLM"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "https://github.com/camponggogo/pasadhi",
+        "relation": "isSupplementTo",
+        "scheme": "url"
+      },
+      {
+        "identifier": "https://campong.co.th/projects/pasadhi/",
+        "relation": "isDocumentedBy",
+        "scheme": "url"
+      }
+    ],
+    "language": "eng",
+    "version": "1.0.0"
+  }
+}

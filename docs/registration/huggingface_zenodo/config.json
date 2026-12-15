@@ -1,0 +1,50 @@
+{
+  "model_id": "PASADHI-v1-0.25B-MatrixFlds3D",
+  "model_type": "pasadhi_matrixflds3d",
+  "architectures": [
+    "PasadhiMatrixFlds3DForCausalLM"
+  ],
+  "status": "architecture_spec_and_verified_kernels",
+  "weights_available": false,
+  "installable": false,
+  "num_hidden_layers": 16,
+  "hidden_size": 1080,
+  "num_attention_heads": 18,
+  "num_key_value_heads": 6,
+  "head_dim": 60,
+  "intermediate_size": 2880,
+  "vocab_size": 46080,
+  "max_position_embeddings": 2048,
+  "base60_cube_dim": [
+    60,
+    60,
+    60
+  ],
+  "base60_cube_bits": 216000,
+  "uint64_words_per_cube": 3375,
+  "rsa2048_keys_per_cube": 105,
+  "estimated_parameters": 251131320,
+  "hybrid_l4_footprint_mib": 178.7,
+  "tie_word_embeddings": true,
+  "attention_bias": false,
+  "mlp_bias": false,
+  "supported_languages_eval": [
+    "en",
+    "zh",
+    "hi",
+    "es",
+    "fr",
+    "ar",
+    "bn",
+    "ru",
+    "pt",
+    "ur",
+    "th",
+    "ja",
+    "ko",
+    "sr"
+  ],
+  "license": "mit",
+  "homepage": "https://campong.co.th/projects/pasadhi/",
+  "repository": "https://github.com/camponggogo/pasadhi"
+}

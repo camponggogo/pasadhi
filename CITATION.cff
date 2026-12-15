@@ -1,0 +1,43 @@
+cff-version: 1.2.0
+title: "PASADHI & PASADHI-v1-0.25B-MatrixFlds3D: Offline-First Distributed Edge AI Mesh and Base-60 Matrix-Field Architecture"
+message: "If you use PASADHI, its C++20/Python Base-60 MatrixFlds3D compute kernels, or the empirical evaluation benchmarks, please cite this repository and technical white paper."
+type: software
+authors:
+  - family-names: "Waphakphet"
+    given-names: "Supakrit"
+    affiliation: "Campong Innovation Co., Ltd."
+  - name: "Campong Innovation Co., Ltd."
+repository-code: "https://github.com/camponggogo/pasadhi"
+url: "https://campong.co.th/projects/pasadhi/"
+abstract: >-
+  PASADHI turns heterogeneous ageing office PCs into an offline-first,
+  post-quantum encrypted distributed AI workspace using TLS 1.3 (X25519MLKEM768)
+  and mutual TLS, RAM-only chat memory, isolated Ollama runtimes, and the
+  PASADHI-v1-0.25B-MatrixFlds3D Base-60 (60x60x60 = 216,000 bits = 3,375 uint64)
+  architecture specification and compute kernels.
+keywords:
+  - local-ai
+  - distributed-computing
+  - post-quantum-cryptography
+  - ml-kem
+  - matrix-field
+  - base-60
+  - ternary-quantization
+  - offline-llm
+  - privacy-first
+  - thai-llm
+license: MIT
+version: "1.2.1-dev"
+date-released: "2026-12-15"
+preferred-citation:
+  type: report
+  title: "PASADHI-v1-0.25B-MatrixFlds3D: Empirical Evaluation Under Unbiased 14-Language, RSA-2048 Branchmask, and 100-Concurrent Docker Worker Contention"
+  authors:
+    - family-names: "Waphakphet"
+      given-names: "Supakrit"
+    - name: "Campong Innovation Co., Ltd."
+  year: 2026
+  month: 12
+  institution:
+    name: "Campong Innovation Co., Ltd."
+  url: "https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf"
