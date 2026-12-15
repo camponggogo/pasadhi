@@ -32,6 +32,7 @@ tags:
 **Official Repository:** https://github.com/camponggogo/pasadhi  
 **Project Page:** https://campong.co.th/projects/pasadhi/  
 **Organization:** Campong Innovation Co., Ltd. (บริษัท นวัตกรรม คำป๋อง จำกัด)  
+**Zenodo DOI:** https://doi.org/10.5281/zenodo.25219440  
 **White Paper:** [PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf](https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf)
 
 ---
@@ -125,6 +126,7 @@ Released under the **MIT License**.
   author = {Waphakphet, Supakrit and {Campong Innovation Co., Ltd.}},
   year   = {2026},
   month  = {12},
-  url    = {https://github.com/camponggogo/pasadhi}
+  doi    = {10.5281/zenodo.25219440},
+  url    = {https://doi.org/10.5281/zenodo.25219440}
 }
 ```

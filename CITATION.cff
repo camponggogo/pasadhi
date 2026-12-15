@@ -27,6 +27,7 @@ keywords:
   - privacy-first
   - thai-llm
 license: MIT
+doi: "10.5281/zenodo.25219440"
 version: "1.2.1-dev"
 date-released: "2026-12-15"
 preferred-citation:
@@ -38,6 +39,7 @@ preferred-citation:
     - name: "Campong Innovation Co., Ltd."
   year: 2026
   month: 12
+  doi: "10.5281/zenodo.25219440"
   institution:
     name: "Campong Innovation Co., Ltd."
-  url: "https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf"
+  url: "https://zenodo.org/records/25219440"
