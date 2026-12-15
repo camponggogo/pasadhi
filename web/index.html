@@ -11,8 +11,8 @@
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="./theme.css">
 <link rel="icon" type="image/png" href="./assets/pasadhi-logo.png">
-<style>.release-table table{min-width:46rem;width:100%;border-collapse:collapse}.release-table th,.release-table td{padding:.6rem .75rem;text-align:left;border-bottom:1px solid currentColor}.release-table tbody tr:first-child{font-weight:700}</style>
-<link rel="stylesheet" href="./landing.css">
+<style>.release-table{background:#fff!important;border:1px solid #d8ceeb;border-radius:16px}.release-table table{min-width:46rem;width:100%;border-collapse:collapse;background:#fff!important;color:#1b182e!important}.release-table th,.release-table td{padding:.6rem .75rem;text-align:left;border-bottom:1px solid #eae4f5!important;background:#fff!important;color:#1b182e!important;white-space:nowrap}.release-table thead th{background:#ede5fa!important;color:#3b2269!important;font-weight:700}.release-table tbody tr:first-child,.release-table tbody tr:first-child th,.release-table tbody tr:first-child td{background:#f3ecfc!important;color:#3b2269!important;font-weight:700}.release-table tbody tr:nth-child(even),.release-table tbody tr:nth-child(even) th,.release-table tbody tr:nth-child(even) td{background:#faf7ff!important}.release-table a{color:#492d7c!important;font-weight:600}</style>
+<link rel="stylesheet" href="./landing.css?v=20261215b">
 </head><body class="landing">
 <div class="landing-backdrop" aria-hidden="true"><div class="landing-grid"></div><div class="landing-glow"></div><div class="landing-signal"></div></div>
 
@@ -23,7 +23,7 @@
     <a href="#white-papers">Papers</a><a href="#pricing">Pricing</a><a href="https://campong.co.th/projects/pasadhi/payment">Buy Credits</a><a href="#download">Download</a>
     <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.md">Fix Solutions</a><a href="https://github.com/camponggogo/pasadhi/discussions">Community</a><a href="./pitch/">Pitch</a></nav>
   <span class="nav-actions"><a class="lang-pill" href="./th/">ไทย</a><a class="cta" href="#download">Get v1.1.5</a></span>
-</div></header><aside class="wrap prototype-status" id="prototype-status"><div class="status-badges"><span class="status-badge">v1.1.5 Live</span><span class="status-badge">59 PQC-Signed Models</span><a class="status-badge doi" href="https://doi.org/10.5281/zenodo.25219440">Zenodo DOI 10.5281/zenodo.25219440 ↗</a><a class="status-badge teal" href="https://github.com/camponggogo/pasadhi/blob/main/docs/registration/governance_compliance/PASADHI-AI-Governance-ETDA-PDPA-TH.pdf">ETDA / PDPA Governance</a></div><span>Local-first PC compute &amp; AI workspace (MIT open core). Paid cloud rental remains a planned proposal.</span></aside>
+</div></header><aside class="wrap prototype-status" id="prototype-status"><div class="status-badges"><span class="status-badge">v1.1.5 Live</span><span class="status-badge">59 PQC-Signed Models</span><a class="status-badge doi" href="https://zenodo.org/records/25219440">Zenodo DOI 10.5281/zenodo.25219440 ↗</a><a class="status-badge teal" href="https://github.com/camponggogo/pasadhi/blob/main/docs/registration/governance_compliance/PASADHI-AI-Governance-ETDA-PDPA-TH.pdf">ETDA / PDPA Governance</a></div><span>Local-first PC compute &amp; AI workspace (MIT open core). Paid cloud rental remains a planned proposal.</span></aside>
 
 <section class="hero wrap">
   <div>
@@ -37,7 +37,7 @@
       <a class="btn primary" href="#download">Download v1.1.5 · free</a>
       <a class="btn ghost" href="#matrixflds3d">Watch 60fps Keynote &amp; MatrixFlds3D ▶</a><a class="btn ghost" href="#install">One-line install</a>
     </div>
-    <div class="trust"><a class="doi-chip" href="https://doi.org/10.5281/zenodo.25219440">DOI 10.5281/zenodo.25219440</a><span>59 PQC-Verified Models</span><span>CPU/RAM/GPU/TPU Fit UI</span><span>Multi-AI Org + Constitution</span><span>TLS 1.3 X25519MLKEM768</span></div>
+    <div class="trust"><a class="doi-chip" href="https://zenodo.org/records/25219440">DOI 10.5281/zenodo.25219440</a><span>59 PQC-Verified Models</span><span>CPU/RAM/GPU/TPU Fit UI</span><span>Multi-AI Org + Constitution</span><span>TLS 1.3 X25519MLKEM768</span></div>
   </div>
 
   <div class="hero-art release-snapshot">
@@ -52,50 +52,103 @@
 <section class="wrap mf3d-section" id="matrixflds3d">
   <div class="mf3d-head">
     <div>
-      <p class="eyebrow">Keynote 60fps Showcase · Registered Research &amp; Governance</p>
-      <h2>How <code>PASADHI-v1-0.25B-MatrixFlds3D</code> Thinks Differently</h2>
+      <p class="eyebrow">Interactive Three.js 3D Point Cloud + 60fps Keynote + Ollama CLI</p>
+      <h2>How <code>PASADHI-v1-0.25B-MatrixFlds3D</code> Works Step-by-Step</h2>
     </div>
-    <span class="status-badge teal">60×60×60 Base-60 Cube · 14-Language Unlisted Keynote</span>
+    <span class="status-badge teal">60×60×60 Base-60 Cube · Registered Zenodo Record 25219440</span>
   </div>
-  <div class="mf3d-grid">
+
+  <div class="mf3d-visual-grid">
+    <div class="three-card">
+      <div class="three-stage-wrap">
+        <div class="three-hud">
+          <div class="three-hud-left">
+            <span class="three-hud-pill" id="mf3d-hud-step">01 / 06</span>
+            <span class="three-hud-pill teal" id="mf3d-hud-engine">Three.js Point Cloud · 4,096 pts</span>
+          </div>
+          <button type="button" class="three-play-btn" id="mf3d-play-btn">Pause</button>
+        </div>
+        <div class="three-stage" id="mf3d-three-stage" data-lang="en" aria-label="Interactive Three.js 3D Point Cloud showing PASADHI-v1-0.25B-MatrixFlds3D step-by-step workflow"></div>
+      </div>
+      <div class="three-progress" aria-hidden="true"><div class="three-progress-fill" id="mf3d-progress-fill"></div></div>
+      <div class="three-steps" role="group" aria-label="Architecture steps">
+        <button type="button" class="three-step-btn active" data-mf3d-step="0" aria-pressed="true">1. Mesh</button>
+        <button type="button" class="three-step-btn" data-mf3d-step="1" aria-pressed="false">2. PQC</button>
+        <button type="button" class="three-step-btn" data-mf3d-step="2" aria-pressed="false">3. Ternary</button>
+        <button type="button" class="three-step-btn" data-mf3d-step="3" aria-pressed="false">4. 60³ Cube</button>
+        <button type="button" class="three-step-btn" data-mf3d-step="4" aria-pressed="false">5. RSA Mask</button>
+        <button type="button" class="three-step-btn" data-mf3d-step="5" aria-pressed="false">6. 10x Sync</button>
+      </div>
+      <div class="three-caption">
+        <b id="mf3d-step-title">1. Hardware Probe &amp; Opt-In Office Mesh</b>
+        <span id="mf3d-step-desc">Drag to rotate in 3D or click steps 1–6 to inspect each architectural layer.</span>
+      </div>
+    </div>
+
     <div class="video-card">
       <div class="video-frame">
         <iframe src="https://www.youtube-nocookie.com/embed/IXx-am12oGw" title="PASADHI-v1-0.25B-MatrixFlds3D 60fps Keynote" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
       </div>
       <p class="video-caption">
-        <span>1080p @ 60fps · 14-Language Subtitles &amp; Voice Pipeline</span>
+        <span>YouTube Keynote 1080p @ 60fps · 14-Language Subtitles &amp; Voice Pipeline</span>
         <a href="https://youtu.be/IXx-am12oGw">Open on YouTube ↗</a>
       </p>
+      <p class="mf3d-note"><strong>Why MatrixFlds3D is different:</strong> Instead of running heavy 1D autoregressive inference for every routing or arithmetic check, PASADHI folds operations into <code>60³ = 216,000</code> bit-packed cells (<code>3,375 × uint64</code>) over constant-time C++20 SIMD + PQC LAN meshes.</p>
     </div>
-    <div class="mf3d-right">
-      <div class="mf3d-metrics">
-        <div class="mf3d-tile">
-          <span class="k">Volumetric 60³ Cube</span>
-          <span class="v">0.486 ms / cube</span>
-          <p><code>216,000</code> bits = <code>3,375 × uint64</code> (remainder 0) C++20 AVX2/POPCNT kernel verification.</p>
-        </div>
-        <div class="mf3d-tile">
-          <span class="k">Constant-Time Branchmask</span>
-          <span class="v">62.44M RSA keys/s</span>
-          <p><code>0.0427 ms</code> branchless 2048-bit select; <code>105</code> RSA-2048 keys per cube (<code>0.1682 ms</code>/10.5k).</p>
-        </div>
-        <div class="mf3d-tile">
-          <span class="k">Docker 100-Concurrent × 3</span>
-          <span class="v">0 Errors · SD = 0</span>
-          <p><code>300</code> barrier-synchronized runs across 10 workers with zero deterministic output drift.</p>
-        </div>
-        <div class="mf3d-tile">
-          <span class="k">Ternary QAT &amp; Spec</span>
-          <span class="v">1.443 ms · 178.7 MiB</span>
-          <p><code>12.47 KB</code> router weights (9× smaller than Float32); <code>0.25B</code> LLM is architecture spec (<code>weights: null</code>).</p>
-        </div>
+  </div>
+
+  <div class="mf3d-metrics-4">
+    <div class="mf3d-tile">
+      <span class="k">Volumetric 60³ Cube</span>
+      <span class="v">0.486 ms / cube</span>
+      <p><code>216,000</code> bits = <code>3,375 × uint64</code> (remainder 0) C++20 AVX2/POPCNT verification.</p>
+    </div>
+    <div class="mf3d-tile">
+      <span class="k">Constant-Time Branchmask</span>
+      <span class="v">62.44M RSA keys/s</span>
+      <p><code>0.0427 ms</code> branchless 2048-bit select; <code>105</code> RSA-2048 keys/cube (<code>0.1682 ms</code>/10.5k).</p>
+    </div>
+    <div class="mf3d-tile">
+      <span class="k">Docker 100-Concurrent × 3</span>
+      <span class="v">0 Errors · SD = 0</span>
+      <p><code>300</code> barrier-synchronized runs across 10 workers with zero deterministic drift.</p>
+    </div>
+    <div class="mf3d-tile">
+      <span class="k">Ternary QAT &amp; Spec</span>
+      <span class="v">1.443 ms · 178.7 MiB</span>
+      <p><code>12.47 KB</code> router weights (9× smaller); <code>0.25B</code> LLM is spec only (<code>weights: null</code>).</p>
+    </div>
+  </div>
+
+  <div class="mf3d-bottom-grid">
+    <div class="cmd-card">
+      <div class="cmd-head"><h3>Run PASADHI with Ollama CLI</h3><button type="button" class="copy-btn" data-copy-target="cmd-ollama-pasadhi" data-copied-label="Copied">Copy</button></div>
+      <p class="cmd-label">Run PASADHI local Ollama profile today (with isolated local models):</p>
+      <pre class="cmd-code" id="cmd-ollama-pasadhi"><code>ollama pull gemma3:270m
+printf 'FROM gemma3:270m
+SYSTEM "You are PASADHI, an offline local-first Thai &amp; English assistant."
+' &gt; Modelfile
+ollama create pasadhi -f Modelfile
+ollama run pasadhi</code></pre>
+      <div class="cmd-head" style="margin-top:.85rem"><span class="cmd-label" style="margin:0">Native Expert Router 0.1.0 (now) + 0.25B target (Phase 2 post-training)</span><button type="button" class="copy-btn" data-copy-target="cmd-pasadhi-router" data-copied-label="Copied">Copy</button></div>
+      <pre class="cmd-code" id="cmd-pasadhi-router"><code>python -m pasadhi_model.router "ตรวจหา CVE และช่องโหว่ในโค้ดนี้"
+# Phase 2 target once 0.25B GGUF pretraining completes (weights: null today):
+ollama run campong/pasadhi-v1:0.25b</code></pre>
+    </div>
+
+    <div class="zenodo-box">
+      <div>
+        <p class="eyebrow" style="margin-bottom:.25rem">Official Registered Publication · Zenodo Open Access</p>
+        <h3 style="margin:0 0 .45rem">Verified Zenodo Record &amp; AI Governance</h3>
+        <a class="zenodo-url-line" href="https://zenodo.org/records/25219440">https://zenodo.org/records/25219440</a>
+        <p style="margin:.55rem 0 0;font-size:.86rem;color:var(--muted)">Version DOI: <code>10.5281/zenodo.25219440</code> · Concept DOI: <code>10.5281/zenodo.25219439</code> · MIT License</p>
       </div>
       <div class="doi-bar">
-        <a class="btn teal" href="https://doi.org/10.5281/zenodo.25219440">Read Zenodo Paper (DOI) ↗</a>
-        <a class="btn subtle" href="https://github.com/camponggogo/pasadhi/blob/main/CITATION.cff">Cite Repo (CITATION.cff)</a>
+        <a class="btn teal" href="https://zenodo.org/records/25219440">Open Zenodo Record ↗</a>
+        <a class="btn subtle" href="https://github.com/camponggogo/pasadhi/blob/main/CITATION.cff">CITATION.cff</a>
         <a class="btn subtle" href="https://github.com/camponggogo/pasadhi/blob/main/docs/registration/governance_compliance/PASADHI-AI-Governance-ETDA-PDPA-TH.pdf">ETDA / PDPA PDF</a>
       </div>
-      <p class="mf3d-note"><strong>Scientific Integrity:</strong> Float32 Logistic (<code>83.93%</code>) outperforms unweighted <code>60×60</code> Ternary QAT (<code>76.79%</code>) on script-blind CJK/Hangul, and hard <code>4×4</code> noisy LWE scores <code>0/300</code> — all limits published verbatim in our white paper.</p>
+      <p class="mf3d-note"><strong>Scientific Integrity:</strong> Float32 Logistic (<code>83.93%</code>) outperforms <code>60×60</code> Ternary QAT (<code>76.79%</code>) on script-blind CJK/Hangul, and hard <code>4×4</code> noisy LWE scores <code>0/300</code> — all limits published verbatim.</p>
     </div>
   </div>
 </section>
@@ -300,7 +353,7 @@
   <h2>Every architectural decision traced to reproducible benchmarks</h2>
   <div class="paper-grid">
     <article class="card"><span class="tag live">FLAGSHIP · v1.1.0</span><h3>PASADHI v1.1: Hybrid Number-System Core</h3><p>Fixed-Point Sexagesimal L3, Bit-Sliced &amp; LUT-5 Trit L4, Binary PQC, and Thai LLM VPS.</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1.1-White-Paper.pdf">PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1.1-White-Paper.md">Markdown</a></p></article>
-    <article class="card"><span class="tag live">NEW RESEARCH · MatrixFlds3D</span><h3>PASADHI-v1-0.25B-MatrixFlds3D Empirical Study</h3><p>5-page formal 2-column White Paper: Base-60 60³ (3,375 uint64, 178.7 MiB target, weights: null), C++20 branchmask RSA-2048/PQC, unbiased 14-lang benchmark, 300 Docker runs (0 drift), &amp; 22-model domain positioning.</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf">PDF (5 pp.)</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.md">Markdown</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/figures/matrixflds3d/fig05_model_v1_3d_snapshots.png">3D Fig 5</a> · <a href="https://doi.org/10.5281/zenodo.25219440">Zenodo DOI ↗</a></p></article>
+    <article class="card"><span class="tag live">NEW RESEARCH · MatrixFlds3D</span><h3>PASADHI-v1-0.25B-MatrixFlds3D Empirical Study</h3><p>5-page formal 2-column White Paper: Base-60 60³ (3,375 uint64, 178.7 MiB target, weights: null), C++20 branchmask RSA-2048/PQC, unbiased 14-lang benchmark, 300 Docker runs (0 drift), &amp; 22-model domain positioning.</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf">PDF (5 pp.)</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.md">Markdown</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/figures/matrixflds3d/fig05_model_v1_3d_snapshots.png">3D Fig 5</a> · <a href="https://zenodo.org/records/25219440">Zenodo 25219440 (DOI) ↗</a></p></article>
     <article class="card"><span class="tag">BASELINE · v1.0.0</span><h3>PASADHI v1.0: Polyglot Local AI &amp; Compute</h3><p>Retained v1.0 polyglot baseline covering Rust, Go, C++20, and Python Work host.</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1.0-White-Paper.pdf">PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1.0-White-Paper.md">Markdown</a></p></article>
     <article class="card"><span class="tag">BENCHMARK · v1.0</span><h3>Programming Language Benchmark</h3><p>Empirical selection of Rust core, tuned Go PQC (<code>GOGC=50</code>), C++20 kernel, and Python host.</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-Programming-Language-Benchmark-v1.0.pdf">PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-Language-Benchmark-Reproduction-v1.0.zip">Reproduction ZIP</a></p></article>
     <article class="card"><span class="tag">SECURITY · v1.2</span><h3>PSDI Encrypted Snapshot Format</h3><p>ML-KEM-768 + HKDF-SHA-256 + AES-256-GCM vaults and RAM-only private chat memory.</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PSDI-White-Paper-v1.2.pdf">PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PSDI-White-Paper-v1.2.md">Markdown</a></p></article>
@@ -419,7 +472,7 @@
 <footer class="wrap">
   <span>© 2026 PASADHI contributors · MIT for the open core</span>
   <span><a href="https://github.com/camponggogo/pasadhi">GitHub</a> ·
-    <a href="https://doi.org/10.5281/zenodo.25219440">Zenodo DOI</a> ·
+    <a href="https://zenodo.org/records/25219440">Zenodo (DOI)</a> ·
     <a href="https://github.com/camponggogo/pasadhi/blob/main/CITATION.cff">Cite</a> ·
     <a href="https://github.com/camponggogo/pasadhi/discussions">Community</a> ·
     <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.md">Fix Solutions</a> ·
@@ -427,4 +480,5 @@
 </footer>
 <script src="./motion.js" defer></script>
 <script src="./landing-release.js" defer></script>
+<script src="./matrixflds3d-viz.js?v=20261215b" defer></script>
 </body></html>

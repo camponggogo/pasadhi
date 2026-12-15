@@ -9,8 +9,8 @@
 <link rel="stylesheet" href="../fonts/fonts.css">
 <link rel="stylesheet" href="../theme.css">
 <link rel="icon" type="image/png" href="../assets/pasadhi-logo.png">
-<style>.release-table table{min-width:46rem;width:100%;border-collapse:collapse}.release-table th,.release-table td{padding:.6rem .75rem;text-align:left;border-bottom:1px solid currentColor}.release-table tbody tr:first-child{font-weight:700}</style>
-<link rel="stylesheet" href="../landing.css">
+<style>.release-table{background:#fff!important;border:1px solid #d8ceeb;border-radius:16px}.release-table table{min-width:46rem;width:100%;border-collapse:collapse;background:#fff!important;color:#1b182e!important}.release-table th,.release-table td{padding:.6rem .75rem;text-align:left;border-bottom:1px solid #eae4f5!important;background:#fff!important;color:#1b182e!important;white-space:nowrap}.release-table thead th{background:#ede5fa!important;color:#3b2269!important;font-weight:700}.release-table tbody tr:first-child,.release-table tbody tr:first-child th,.release-table tbody tr:first-child td{background:#f3ecfc!important;color:#3b2269!important;font-weight:700}.release-table tbody tr:nth-child(even),.release-table tbody tr:nth-child(even) th,.release-table tbody tr:nth-child(even) td{background:#faf7ff!important}.release-table a{color:#492d7c!important;font-weight:600}</style>
+<link rel="stylesheet" href="../landing.css?v=20261215b">
 </head><body class="landing">
 <div class="landing-backdrop" aria-hidden="true"><div class="landing-grid"></div><div class="landing-glow"></div><div class="landing-signal"></div></div>
 
@@ -21,7 +21,7 @@
     <a href="#white-papers">White Papers</a><a href="#pricing">ราคา</a><a href="https://campong.co.th/projects/pasadhi/payment">ซื้อเครดิต</a><a href="#download">ดาวน์โหลด</a>
     <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md">วิธีแก้ปัญหา</a><a href="https://github.com/camponggogo/pasadhi/discussions">ชุมชน</a><a href="../pitch/">Pitch</a></nav>
   <span class="nav-actions"><a class="lang-pill" href="../">EN</a><a class="cta" href="#download">รับรุ่น v1.1.5</a></span>
-</div></header><aside class="wrap prototype-status" id="prototype-status"><div class="status-badges"><span class="status-badge">รุ่น v1.1.5 พร้อมใช้จริง</span><span class="status-badge">AI เข้ารหัส PQC 59 รุ่น</span><a class="status-badge doi" href="https://doi.org/10.5281/zenodo.25219440">Zenodo DOI 10.5281/zenodo.25219440 ↗</a><a class="status-badge teal" href="https://github.com/camponggogo/pasadhi/blob/main/docs/registration/governance_compliance/PASADHI-AI-Governance-ETDA-PDPA-TH.pdf">ธรรมาภิบาล AI (ETDA / PDPA)</a></div><span>ใช้งาน AI ออฟไลน์บนเครื่ององค์กร (MIT Open Core) ส่วนระบบเครดิต/เช่าเชิงพาณิชย์ยังอยู่ในแผนพัฒนา</span></aside>
+</div></header><aside class="wrap prototype-status" id="prototype-status"><div class="status-badges"><span class="status-badge">รุ่น v1.1.5 พร้อมใช้จริง</span><span class="status-badge">AI เข้ารหัส PQC 59 รุ่น</span><a class="status-badge doi" href="https://zenodo.org/records/25219440">Zenodo DOI 10.5281/zenodo.25219440 ↗</a><a class="status-badge teal" href="https://github.com/camponggogo/pasadhi/blob/main/docs/registration/governance_compliance/PASADHI-AI-Governance-ETDA-PDPA-TH.pdf">ธรรมาภิบาล AI (ETDA / PDPA)</a></div><span>ใช้งาน AI ออฟไลน์บนเครื่ององค์กร (MIT Open Core) ส่วนระบบเครดิต/เช่าเชิงพาณิชย์ยังอยู่ในแผนพัฒนา</span></aside>
 
 <section class="hero wrap">
   <div>
@@ -35,7 +35,7 @@
       <a class="btn primary" href="#download">ดาวน์โหลด v1.1.5 · ฟรี</a>
       <a class="btn ghost" href="#matrixflds3d">ชมวิดีโอ Keynote 60fps &amp; MatrixFlds3D ▶</a><a class="btn ghost" href="#install">ติดตั้งคำสั่งเดียว</a>
     </div>
-    <div class="trust"><a class="doi-chip" href="https://doi.org/10.5281/zenodo.25219440">DOI 10.5281/zenodo.25219440</a><span>AI เข้ารหัส PQC 59 รุ่น</span><span>ประเมิน CPU/RAM/GPU/TPU</span><span>Multi-AI Org + ธรรมนูญ AI</span><span>TLS 1.3 X25519MLKEM768</span></div>
+    <div class="trust"><a class="doi-chip" href="https://zenodo.org/records/25219440">DOI 10.5281/zenodo.25219440</a><span>AI เข้ารหัส PQC 59 รุ่น</span><span>ประเมิน CPU/RAM/GPU/TPU</span><span>Multi-AI Org + ธรรมนูญ AI</span><span>TLS 1.3 X25519MLKEM768</span></div>
   </div>
 
   <div class="hero-art release-snapshot">
@@ -48,50 +48,103 @@
 <section class="wrap mf3d-section" id="matrixflds3d">
   <div class="mf3d-head">
     <div>
-      <p class="eyebrow">Keynote 60fps Showcase · งานวิจัยขึ้นทะเบียน DOI &amp; ธรรมาภิบาล AI</p>
-      <h2>ทำไม <code>PASADHI-v1-0.25B-MatrixFlds3D</code> ถึงคิดต่างจาก AI ทั่วไป</h2>
+      <p class="eyebrow">Three.js 3D Point Cloud แบบโต้ตอบ + วิดีโอ Keynote 60fps + คำสั่ง Ollama</p>
+      <h2>หลักการทำงานแบบ Step-by-Step ของ <code>PASADHI-v1-0.25B-MatrixFlds3D</code></h2>
     </div>
-    <span class="status-badge teal">60×60×60 Base-60 Cube · วิดีโอซับ 14 ภาษา</span>
+    <span class="status-badge teal">ลูกบาศก์ 60×60×60 Base-60 · ขึ้นทะเบียน Zenodo 25219440</span>
   </div>
-  <div class="mf3d-grid">
+
+  <div class="mf3d-visual-grid">
+    <div class="three-card">
+      <div class="three-stage-wrap">
+        <div class="three-hud">
+          <div class="three-hud-left">
+            <span class="three-hud-pill" id="mf3d-hud-step">01 / 06</span>
+            <span class="three-hud-pill teal" id="mf3d-hud-engine">Three.js Point Cloud · 4,096 pts</span>
+          </div>
+          <button type="button" class="three-play-btn" id="mf3d-play-btn">หยุดชั่วคราว</button>
+        </div>
+        <div class="three-stage" id="mf3d-three-stage" data-lang="th" aria-label="ภาพ 3 มิติ Three.js Point Cloud แสดงหลักการทำงานทีละขั้นของ PASADHI-v1-0.25B-MatrixFlds3D"></div>
+      </div>
+      <div class="three-progress" aria-hidden="true"><div class="three-progress-fill" id="mf3d-progress-fill"></div></div>
+      <div class="three-steps" role="group" aria-label="ขั้นตอนการทำงานโมเดล">
+        <button type="button" class="three-step-btn active" data-mf3d-step="0" aria-pressed="true">1. Mesh</button>
+        <button type="button" class="three-step-btn" data-mf3d-step="1" aria-pressed="false">2. PQC</button>
+        <button type="button" class="three-step-btn" data-mf3d-step="2" aria-pressed="false">3. Ternary</button>
+        <button type="button" class="three-step-btn" data-mf3d-step="3" aria-pressed="false">4. 60³ Cube</button>
+        <button type="button" class="three-step-btn" data-mf3d-step="4" aria-pressed="false">5. RSA Mask</button>
+        <button type="button" class="three-step-btn" data-mf3d-step="5" aria-pressed="false">6. 10x Sync</button>
+      </div>
+      <div class="three-caption">
+        <b id="mf3d-step-title">1. ตรวจสเปกและเชื่อมต่อเครือข่ายออฟฟิศ (Opt-In Mesh)</b>
+        <span id="mf3d-step-desc">ลากเมาส์เพื่อหมุนมุมมอง 3 มิติ หรือคลิกเลือกขั้นตอนที่ 1–6 ได้ทันที</span>
+      </div>
+    </div>
+
     <div class="video-card">
       <div class="video-frame">
         <iframe src="https://www.youtube-nocookie.com/embed/IXx-am12oGw" title="PASADHI-v1-0.25B-MatrixFlds3D Keynote 60fps" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
       </div>
       <p class="video-caption">
-        <span>1080p @ 60fps · อธิบายสถาปัตยกรรม + ซับไตเติล 14 ภาษา</span>
+        <span>วิดีโอ YouTube Keynote 1080p @ 60fps · ซับไตเติล 14 ภาษา</span>
         <a href="https://youtu.be/IXx-am12oGw">เปิดบน YouTube ↗</a>
       </p>
+      <p class="mf3d-note"><strong>ทำไมถึงคิดต่างจาก AI ค่ายอื่น:</strong> แทนที่จะคิดคำนวณแบบ Autoregressive 1 มิติทีละคำทุกงาน PASADHI พับข้อมูลเป็นสนามลูกบาศก์ <code>60³ = 216,000</code> บิต (<code>3,375 × uint64</code>) ประมวลผลแบบเวลาคงที่ผ่าน C++20 SIMD + เครือข่าย PQC</p>
     </div>
-    <div class="mf3d-right">
-      <div class="mf3d-metrics">
-        <div class="mf3d-tile">
-          <span class="k">ลูกบาศก์ 3 มิติ 60³</span>
-          <span class="v">0.486 ms / ลูกบาศก์</span>
-          <p><code>216,000</code> บิต = <code>3,375 × uint64</code> เศษ 0 ประมวลผลเวกเตอร์ C++20 AVX2/POPCNT</p>
-        </div>
-        <div class="mf3d-tile">
-          <span class="k">Constant-Time Branchmask</span>
-          <span class="v">62.44M กุญแจ RSA/วิ</span>
-          <p>คัดเลือก 2048 บิตแบบไร้ branch leaks ใน <code>0.0427 ms</code> (บรรจุ <code>105</code> กุญแจต่อลูกบาศก์)</p>
-        </div>
-        <div class="mf3d-tile">
-          <span class="k">Docker 100 งานพร้อมกัน × 3</span>
-          <span class="v">0 Error · SD = 0</span>
-          <p>ทดสอบ <code>300</code> งานข้าม 10 Docker Workers ค่าคำตอบตรงกัน 100% ไม่คลาดเคลื่อน</p>
-        </div>
-        <div class="mf3d-tile">
-          <span class="k">Ternary QAT &amp; สเปกโมเดล</span>
-          <span class="v">1.443 ms · 178.7 MiB</span>
-          <p>น้ำหนักตัวคัดแยก <code>12.47 KB</code> (เล็กกว่า Float32 9 เท่า); รุ่น <code>0.25B</code> ยังเป็น Spec (<code>weights: null</code>)</p>
-        </div>
+  </div>
+
+  <div class="mf3d-metrics-4">
+    <div class="mf3d-tile">
+      <span class="k">ลูกบาศก์ 3 มิติ 60³</span>
+      <span class="v">0.486 ms / ลูกบาศก์</span>
+      <p><code>216,000</code> บิต = <code>3,375 × uint64</code> เศษ 0 ประมวลผลเวกเตอร์ C++20 AVX2/POPCNT</p>
+    </div>
+    <div class="mf3d-tile">
+      <span class="k">Constant-Time Branchmask</span>
+      <span class="v">62.44M กุญแจ RSA/วิ</span>
+      <p>คัดเลือก 2048 บิตไร้ branch leaks ใน <code>0.0427 ms</code> (บรรจุ <code>105</code> กุญแจต่อลูกบาศก์)</p>
+    </div>
+    <div class="mf3d-tile">
+      <span class="k">Docker 100 งานพร้อมกัน × 3</span>
+      <span class="v">0 Error · SD = 0</span>
+      <p>ทดสอบ <code>300</code> งานข้าม 10 Docker Workers คำตอบตรงกัน 100% ไม่คลาดเคลื่อน</p>
+    </div>
+    <div class="mf3d-tile">
+      <span class="k">Ternary QAT &amp; สเปกโมเดล</span>
+      <span class="v">1.443 ms · 178.7 MiB</span>
+      <p>น้ำหนักตัวคัดแยก <code>12.47 KB</code> (เล็กกว่า 9 เท่า); รุ่น <code>0.25B</code> ยังเป็น Spec (<code>weights: null</code>)</p>
+    </div>
+  </div>
+
+  <div class="mf3d-bottom-grid">
+    <div class="cmd-card">
+      <div class="cmd-head"><h3>คำสั่ง Ollama เรียกใช้งาน PASADHI</h3><button type="button" class="copy-btn" data-copy-target="cmd-ollama-pasadhi" data-copied-label="คัดลอกแล้ว">คัดลอก</button></div>
+      <p class="cmd-label">สร้างและรันโปรไฟล์ PASADHI บน Ollama ในเครื่องได้ทันทีวันนี้:</p>
+      <pre class="cmd-code" id="cmd-ollama-pasadhi"><code>ollama pull gemma3:270m
+printf 'FROM gemma3:270m
+SYSTEM "You are PASADHI, an offline local-first Thai &amp; English assistant."
+' &gt; Modelfile
+ollama create pasadhi -f Modelfile
+ollama run pasadhi</code></pre>
+      <div class="cmd-head" style="margin-top:.85rem"><span class="cmd-label" style="margin:0">รัน Expert Router 0.1.0 (วันนี้) และเป้าหมาย 0.25B (หลังเทรนระยะที่ 2)</span><button type="button" class="copy-btn" data-copy-target="cmd-pasadhi-router" data-copied-label="คัดลอกแล้ว">คัดลอก</button></div>
+      <pre class="cmd-code" id="cmd-pasadhi-router"><code>python -m pasadhi_model.router "ตรวจหา CVE และช่องโหว่ในโค้ดนี้"
+# เป้าหมายระยะที่ 2 หลังเทรนน้ำหนัก 0.25B GGUF เสร็จ (ปัจจุบัน weights: null):
+ollama run campong/pasadhi-v1:0.25b</code></pre>
+    </div>
+
+    <div class="zenodo-box">
+      <div>
+        <p class="eyebrow" style="margin-bottom:.25rem">เอกสารวิชาการขึ้นทะเบียนทางการ · Zenodo Open Access</p>
+        <h3 style="margin:0 0 .45rem">หน้าหลัก Zenodo Record &amp; ธรรมาภิบาล AI</h3>
+        <a class="zenodo-url-line" href="https://zenodo.org/records/25219440">https://zenodo.org/records/25219440</a>
+        <p style="margin:.55rem 0 0;font-size:.86rem;color:var(--muted)">Version DOI: <code>10.5281/zenodo.25219440</code> · Concept DOI: <code>10.5281/zenodo.25219439</code> · MIT License</p>
       </div>
       <div class="doi-bar">
-        <a class="btn teal" href="https://doi.org/10.5281/zenodo.25219440">อ่านงานวิจัยบน Zenodo (DOI) ↗</a>
-        <a class="btn subtle" href="https://github.com/camponggogo/pasadhi/blob/main/CITATION.cff">อ้างอิง Repo (CITATION.cff)</a>
+        <a class="btn teal" href="https://zenodo.org/records/25219440">เปิดหน้า Zenodo ↗</a>
+        <a class="btn subtle" href="https://github.com/camponggogo/pasadhi/blob/main/CITATION.cff">อ้างอิง CITATION.cff</a>
         <a class="btn subtle" href="https://github.com/camponggogo/pasadhi/blob/main/docs/registration/governance_compliance/PASADHI-AI-Governance-ETDA-PDPA-TH.pdf">เอกสาร ETDA / PDPA (PDF)</a>
       </div>
-      <p class="mf3d-note"><strong>ความโปร่งใสทางวิทยาศาสตร์:</strong> Float32 (<code>83.93%</code>) ยังแม่นยำกว่า Ternary QAT (<code>76.79%</code>) ในชุดอักษร CJK/เกาหลี และ LWE ที่มี noise สูง <code>4×4</code> ได้ผล <code>0/300</code> ตามขอบเขตความปลอดภัยจริงที่รายงานครบใน White Paper</p>
+      <p class="mf3d-note"><strong>ความโปร่งใสทางวิทยาศาสตร์:</strong> Float32 (<code>83.93%</code>) แม่นยำกว่า Ternary QAT (<code>76.79%</code>) ใน CJK/เกาหลี และ <code>4×4</code> Noisy LWE ได้ <code>0/300</code> ตามขอบเขตความปลอดภัยจริงในรายงาน</p>
     </div>
   </div>
 </section>
@@ -288,7 +341,7 @@
   <h2>ทุกการตัดสินใจเชิงสถาปัตยกรรมมีรายงานและผลวัดจริงรองรับ</h2>
   <div class="paper-grid">
     <article class="card"><span class="tag live">ฉบับหลัก · v1.1.0</span><h3>PASADHI v1.1: Hybrid Number-System Core</h3><p>Sexagesimal L3, Bit-Sliced &amp; LUT-5 Trit L4, Binary PQC และแค็ตตาล็อก Thai LLM VPS</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1.1-White-Paper.pdf">PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1.1-White-Paper.md">Markdown</a></p></article>
-    <article class="card"><span class="tag live">งานวิจัยใหม่ · MatrixFlds3D</span><h3>PASADHI-v1-0.25B-MatrixFlds3D (5 หน้า · 2 คอลัมน์)</h3><p>รายงานผลวัดจริง Base-60 60³ (3,375 uint64, 178.7 MiB, weights: null), C++20 branchmask RSA-2048/PQC, ทดสอบ 14 ภาษาแบบไม่เข้าข้างโมเดล, Docker 100 Workers x 3 รอบ (0 drift) และตำแหน่งในระบบนิเวศ 22 โมเดล</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf">PDF (5 หน้า)</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.md">Markdown</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/figures/matrixflds3d/fig05_model_v1_3d_snapshots.png">ภาพ 3D Fig 5</a> · <a href="https://doi.org/10.5281/zenodo.25219440">Zenodo DOI ↗</a></p></article>
+    <article class="card"><span class="tag live">งานวิจัยใหม่ · MatrixFlds3D</span><h3>PASADHI-v1-0.25B-MatrixFlds3D (5 หน้า · 2 คอลัมน์)</h3><p>รายงานผลวัดจริง Base-60 60³ (3,375 uint64, 178.7 MiB, weights: null), C++20 branchmask RSA-2048/PQC, ทดสอบ 14 ภาษาแบบไม่เข้าข้างโมเดล, Docker 100 Workers x 3 รอบ (0 drift) และตำแหน่งในระบบนิเวศ 22 โมเดล</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf">PDF (5 หน้า)</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.md">Markdown</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/figures/matrixflds3d/fig05_model_v1_3d_snapshots.png">ภาพ 3D Fig 5</a> · <a href="https://zenodo.org/records/25219440">Zenodo 25219440 (DOI) ↗</a></p></article>
     <article class="card"><span class="tag">ฐานสถาปัตยกรรม · v1.0.0</span><h3>PASADHI v1.0: Polyglot Local AI &amp; Compute</h3><p>รายงานฐานรุ่น v1.0 ครอบคลุมการเปลี่ยนแกนสู่ Rust, Go, C++20 และ Python Work host</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1.0-White-Paper.pdf">PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1.0-White-Paper.md">Markdown</a></p></article>
     <article class="card"><span class="tag">ผลเปรียบเทียบภาษา · v1.0</span><h3>Programming Language Benchmark</h3><p>ผลวัดจริงเบื้องหลังการเลือก Rust core, Go PQC (<code>GOGC=50</code>), C++20 kernel และ Python host</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-Programming-Language-Benchmark-v1.0.pdf">PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-Language-Benchmark-Reproduction-v1.0.zip">Reproduction ZIP</a></p></article>
     <article class="card"><span class="tag">ความปลอดภัย · v1.2</span><h3>PSDI Encrypted Snapshot Format</h3><p>รูปแบบไฟล์เข้ารหัส ML-KEM-768 + HKDF-SHA-256 + AES-256-GCM และความจำแชต RAM-only</p><p><a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PSDI-White-Paper-v1.2.pdf">PDF</a> · <a href="https://github.com/camponggogo/pasadhi/blob/main/paper/PSDI-White-Paper-v1.2.md">Markdown</a></p></article>
@@ -402,7 +455,7 @@
 <footer class="wrap">
   <span>© 2026 PASADHI contributors · แกนหลัก MIT</span>
   <span><a href="https://github.com/camponggogo/pasadhi">GitHub</a> ·
-    <a href="https://doi.org/10.5281/zenodo.25219440">Zenodo DOI</a> ·
+    <a href="https://zenodo.org/records/25219440">Zenodo (DOI)</a> ·
     <a href="https://github.com/camponggogo/pasadhi/blob/main/CITATION.cff">อ้างอิง Cite</a> ·
     <a href="https://github.com/camponggogo/pasadhi/discussions">ชุมชน</a> ·
     <a href="https://github.com/camponggogo/pasadhi/blob/main/docs/TROUBLESHOOTING.th.md">คู่มือแก้ปัญหา</a> ·
@@ -410,4 +463,5 @@
 </footer>
 <script src="../motion.js" defer></script>
 <script src="../landing-release.js" defer></script>
+<script src="../matrixflds3d-viz.js?v=20261215b" defer></script>
 </body></html>
