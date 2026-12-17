@@ -5,7 +5,9 @@
 **A virtual distributed machine for old hardware.** PASADHI turns a room of ageing PCs into one addressable
 compute surface — polyglot, hybrid number-system, post-quantum encrypted, and honest about what each generation of CPU can actually do.
 
-> **Latest:** **v1.1.5 PQC-Signed 59-Model Catalog, Hardware-Fit Color UI & Multi-Agent Core** — [Download Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.5) · [Ollama Registry](https://ollama.com/pasadhi/pasadhi-v1) · [Zenodo DOI](https://zenodo.org/records/25219440) · [60fps Keynote](https://youtu.be/IXx-am12oGw) · [v1.1 White Paper (PDF)](paper/PASADHI-v1.1-White-Paper.pdf) · [MatrixFlds3D 5-Page White Paper (PDF)](paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf) · [Fix Solutions (EN)](docs/TROUBLESHOOTING.md) · [Fix Solutions (Thai)](docs/TROUBLESHOOTING.th.md) · [Community](https://github.com/camponggogo/pasadhi/discussions) · [Code Signing Policy](CODE_SIGNING_POLICY.md) · [Privacy Policy](PRIVACY.md)
+PASADHI is an **open-source local AI and distributed computing platform** for running AI on your own computers and coordinating spare CPU, RAM, and GPU capacity across trusted workers. This source tree is development version **v1.2.2**. It includes a safer worker group-share preflight that rejects discovery-only records before network access and reports a clear status instead of crashing. The latest verified all-OS download archives in the project are **v0.2.21** on the [project downloads page](https://campong.co.th/projects/pasadhi/); v1.2.2 is source development and has not been published as a GitHub release. See the [GitHub Releases page](https://github.com/camponggogo/pasadhi/releases) for published release status and the [installation and troubleshooting guide](docs/TROUBLESHOOTING.md).
+
+> **Source v1.2.2 (development) · Latest verified download archives v0.2.21** — [Download page](https://campong.co.th/projects/pasadhi/) · [Published GitHub Releases](https://github.com/camponggogo/pasadhi/releases) · [Ollama Registry](https://ollama.com/pasadhi/pasadhi-v1) · [Zenodo DOI](https://zenodo.org/records/25219440) · [v1.1 White Paper (PDF)](paper/PASADHI-v1.1-White-Paper.pdf) · [MatrixFlds3D White Paper (PDF)](paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf) · [Fix Solutions (EN)](docs/TROUBLESHOOTING.md) · [Fix Solutions (Thai)](docs/TROUBLESHOOTING.th.md) · [Community](https://github.com/camponggogo/pasadhi/discussions) · [Code Signing Policy](CODE_SIGNING_POLICY.md) · [Privacy Policy](PRIVACY.md)
 
 ### Independent Bot models and workspace defaults
 
@@ -52,6 +54,12 @@ PASADHI's major version upgrade moves from a Python-centric prototype to an **ev
 
 ## Version History & Top-Up Highlights (Newest First)
 
+### Development source · v1.2.2 (unreleased)
+
+- Worker group-sharing preflight validates the client mTLS profile separately from discovery metadata. Incompatible profiles now produce a bounded status without traceback and are rejected before any coordinator request or job submission.
+- Docker worker load paper records the measured 100,000 staged local health requests (10 workers, 100 clients, 744.11 requests/s, zero errors) and clearly documents that the `ccc` group compute smoke test could not run because its local record is discovery metadata, not a client profile; sharing consent and coordinator configuration are also absent.
+- Verification: focused worker/load tests and Go PQC client tests pass. This source version is not a downloadable release; see the archive table below for the latest verified packages.
+
 | Version | Branch / Status | Main Changes Added on Top of Previous Release |
 |---|---|---|
 | **v1.1.5** | `main` · [Latest Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.5) | **PQC-Signed 59-Model Local AI Catalog (`ai_model_list.csv`) + Pinned GitHub Catalog Updater + CPU/RAM/GPU/TPU Hardware-Fit Advisor & Color UI + v1.1.4 Hotfixes:** Expanded local open-weight AI catalog to **59 verified models** across Google (Gemma 3/4), Qwen (3/3.5/Coder), OpenAI (`gpt-oss:20b/120b`), DeepSeek (R1/V3.1), Meta (Llama 3.2/3.3/4 Scout & Maverick), Microsoft (Phi-4), Mistral/Devstral/Magistral, NVIDIA Nemotron 3, Z.AI GLM-4.7/5, Cohere Command R/R+, IBM Granite 4, AllenAI OLMo 3, HuggingFace SmolLM2, and **8 Thai LLMs** (cross-referenced against `traictory.com/model-list`, `benchlm.ai`, and `models.dev`); sealed `ai_model_list.csv` inside `PASADHI-PQC-CATALOG-V1` (`AES-256-GCM` + `SHA3-512` + `Ed25519` authority signature + `ML-KEM-768` per-machine cache, blocking external tampering and `:cloud` tag injection); added 1-click pinned GitHub catalog update (`POST /api/vps-models-update`) with redirect blocking and anti-downgrade `catalog_seq`; displays per-model recommended CPU/RAM/GPU VRAM/TPU/Disk against live Share Resource sliders (Light Green **Install**, Light Blue **Activate**, Gray for oversized models); includes fixes for Settings column overlap, real OS/VPS terminal execution, verified Share Resource compute, and Thai PDF extraction. |
@@ -78,6 +86,7 @@ PASADHI's major version upgrade moves from a Python-centric prototype to an **ev
 | PSDI: An Encrypted Directory Snapshot Format | 1.2 | `.psdi` encrypted snapshots & RAM-only private chat memory | [PDF](paper/PSDI-White-Paper-v1.2.pdf) · [Markdown](paper/PSDI-White-Paper-v1.2.md) |
 | PASADHI Solution Paper & Full Architecture Paper | 1.1 | L1–L5 Multi-Layer Process, bounded queues, local inner loop, impact pricing | [Solution MD](paper/SOLUTION.md) · [Full Paper MD](paper/SOLUTION_FULL.md) |
 | PASADHI Docker Fleet Benchmark | 1.0 | Multi-coordinator/worker GEMM verification | [PDF](output/pdf/PASADHI-docker-fleet-benchmark.pdf) |
+| **PASADHI Docker Worker Load Test: 100,000 Staged Requests** | **1.0** | Local authenticated `/health` load: 10 containers, 100 active clients, 744.11 requests/s, zero errors; `ccc` PQC profile mismatch, no group job run | [White Paper](docs/whitepapers/PASADHI-Docker-100K-Worker-Load-White-Paper-v1.0.md) · [Load JSON](docs/whitepapers/data/docker-100k-load-results-2026-12-17.json) · [Group Preflight JSON](docs/whitepapers/data/group-ccc-preflight-2026-12-17.json) |
 | Fireworks Full White Paper | 1.1 | Useful-completion telemetry, explicit p50/p95/error separation | [Markdown](paper/fireworks-v1.1/FULL_WHITE_PAPER_v1.1.md) |
 
 See [docs/HYBRID-NUMBER-SYSTEM-v1.1.md](docs/HYBRID-NUMBER-SYSTEM-v1.1.md) and [docs/ARCHITECTURE-v1.0.md](docs/ARCHITECTURE-v1.0.md) for the full code-to-paper traceability map.
@@ -110,33 +119,31 @@ Live `v1.1.5` desktop UI capture (`1024 × 780`) showing all 10 sidebar modules 
 
 ## Quick start
 
-### Latest GitHub Release · v1.1.5 (All-OS Automated Builds)
+### Latest verified download archives · v0.2.21
 
-| OS | Download (`v1.1.5` GitHub Release) | Requirements |
+The repository source is v1.2.2 development code; the downloadable package set below is v0.2.21. It is not an APK release. GitHub currently has no published Release assets, so do not treat the development source version as a downloadable build.
+
+| OS | Download | Package type |
 |---|---|---|
-| Windows | [Work EXE](https://github.com/camponggogo/pasadhi/releases/download/v1.1.5/pasadhi-work.exe) · [CLI EXE](https://github.com/camponggogo/pasadhi/releases/download/v1.1.5/pasadhi-cli.exe) | Run `pasadhi-work.exe` directly (Windows 10/11/Server x64). |
-| Linux | [x64 tar.gz](https://github.com/camponggogo/pasadhi/releases/download/v1.1.5/PASADHI-Desktop-1.1.5-linux-x64.tar.gz) · [Source](https://github.com/camponggogo/pasadhi/releases/download/v1.1.5/PASADHI-Desktop-1.1.5-linux-source.tar.gz) | Extract and launch, or run the one-line installer below. |
-| macOS | [ARM64 tar.gz](https://github.com/camponggogo/pasadhi/releases/download/v1.1.5/PASADHI-Desktop-1.1.5-macos-arm64.tar.gz) · [Source](https://github.com/camponggogo/pasadhi/releases/download/v1.1.5/PASADHI-Desktop-1.1.5-macos-source.tar.gz) | Extract on Apple Silicon, or run `sh PASADHI.command` for Intel/source. |
-| Android | [APK](https://github.com/camponggogo/pasadhi/releases/download/v1.1.5/PASADHI-Work-Android-debug.apk) · [Termux ZIP](https://github.com/camponggogo/pasadhi/releases/download/v1.1.5/PASADHI-1.1.5-android-termux.zip) | Install the APK or unzip the Termux bundle on Android 8.0–15 (ARM64). |
-| PQC & Native Core | [Win x64](https://github.com/camponggogo/pasadhi/releases/download/v1.1.5/pasadhi-pqc-windows-amd64.exe) · [Linux x64](https://github.com/camponggogo/pasadhi/releases/download/v1.1.5/pasadhi-pqc-linux-amd64) · [Linux ARM64](https://github.com/camponggogo/pasadhi/releases/download/v1.1.5/pasadhi-pqc-linux-arm64) · [macOS ARM64](https://github.com/camponggogo/pasadhi/releases/download/v1.1.5/pasadhi-pqc-darwin-arm64) · [macOS x64](https://github.com/camponggogo/pasadhi/releases/download/v1.1.5/pasadhi-pqc-darwin-amd64) · [Android ARM64](https://github.com/camponggogo/pasadhi/releases/download/v1.1.5/pasadhi-pqc-android-arm64) | Standalone TLS 1.3 `X25519MLKEM768` binaries (`pasadhi-core` & `pasadhi-kernel` also attached on [v1.1.5 Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.5)). |
+| Windows x64 | [v0.2.21 ZIP](https://campong.co.th/projects/pasadhi/download/v0.2.21/PASADHI-0.2.21-windows-x64.zip) | Standalone ZIP |
+| Linux | [v0.2.21 source bundle](https://campong.co.th/projects/pasadhi/download/v0.2.21/PASADHI-Desktop-0.2.21-linux-source.tar.gz) | Source tar.gz |
+| macOS | [v0.2.21 source bundle](https://campong.co.th/projects/pasadhi/download/v0.2.21/PASADHI-Desktop-0.2.21-macos-source.tar.gz) | Source tar.gz |
+| Android | [v0.2.21 Termux bundle](https://campong.co.th/projects/pasadhi/download/v0.2.21/PASADHI-0.2.21-android-termux.zip) | Termux ZIP, not an APK |
+| PQC transport | [ZIP](https://campong.co.th/projects/pasadhi/download/v0.2.21/PASADHI-0.2.21-PQC.zip) · [tar.gz](https://campong.co.th/projects/pasadhi/download/v0.2.21/PASADHI-0.2.21-PQC.tar.gz) | Source/runtime bundle |
 
-[All v1.1.5 Release Assets](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.5) · [Previous v1.1.4 Release](https://github.com/camponggogo/pasadhi/releases/tag/v1.1.4) · [Fix Solutions (EN)](docs/TROUBLESHOOTING.md) · [Fix Solutions (Thai)](docs/TROUBLESHOOTING.th.md) · [Community Discussions](https://github.com/camponggogo/pasadhi/discussions)
+[SHA-256 checksums](https://campong.co.th/projects/pasadhi/download/v0.2.21/SHA256SUMS.txt) · [Latest download aliases](https://campong.co.th/projects/pasadhi/) · [Published GitHub Releases](https://github.com/camponggogo/pasadhi/releases) · [Fix Solutions (EN)](docs/TROUBLESHOOTING.md) · [Fix Solutions (Thai)](docs/TROUBLESHOOTING.th.md) · [Community Discussions](https://github.com/camponggogo/pasadhi/discussions)
 
 <!-- PASADHI QUICK START START -->
 > Prebuilt binaries for all versions are distributed via **[GitHub Releases](https://github.com/camponggogo/pasadhi/releases)** and the **[PASADHI Landing Page](https://campong.co.th/projects/pasadhi/)** (removed from `main` git history tip to keep repository clones slim). · [Desktop setup guide](docs/DESKTOP.th.md)
 <!-- PASADHI QUICK START END -->
 
-### Run PASADHI Model via Ollama CLI & Expert Router
+### Run the PASADHI Model Locally
 
 ```bash
-# 1-line Ollama Registry run (https://ollama.com/pasadhi/pasadhi-v1 — 292 MB preview on gemma3:270m base while Phase 2 MatrixFlds3D pretraining progresses)
-ollama run pasadhi/pasadhi-v1:0.25b
-
-# Native first-party Expert Router 0.1.0 (1.319 ms median latency, after cloning/installing)
-python -m pasadhi_model.router "ตรวจหา CVE และช่องโหว่ในโค้ดนี้"
+ollama run pasadhi/pasadhi-v1
 ```
 
-Configuration & disclosure: [docs/registration/ollama/Modelfile](docs/registration/ollama/Modelfile) · [docs/registration/ollama/OLLAMA_MODEL_CARD.md](docs/registration/ollama/OLLAMA_MODEL_CARD.md).
+Install [Ollama](https://ollama.com/download) first. Model details: [PASADHI on Ollama](https://ollama.com/pasadhi/pasadhi-v1) · [model card](docs/registration/ollama/OLLAMA_MODEL_CARD.md).
 
 ### Slim Source Clone (`git clone --depth 1` · ~27.7 MB)
 
@@ -157,6 +164,7 @@ Install the entire **PASADHI v1.1.5** polyglot stack — libraries, SDKs, compil
   # Full-stack + Docker Desktop (Offline AI VPS) + auto-launch PASADHI Work
   $env:PASADHI_WITH_DOCKER='1'; $env:PASADHI_LAUNCH='1'; irm https://raw.githubusercontent.com/camponggogo/pasadhi/main/scripts/install-all.ps1 | iex
   ```
+  - If the Rust step fails on Windows 10/11, run the repository recovery helper: `.\scripts\install-rust.ps1` (see [Windows Rust installation troubleshooting](docs/INSTALL-RUST-WINDOWS.md)). It enables TLS 1.2 for Windows PowerShell 5.1, retries transient downloads, and verifies rustup-init with the official SHA-256 sidecar before execution.
 - **Linux (Ubuntu/Debian/Fedora/Arch/CachyOS/openSUSE/Alpine) & macOS:**
   ```bash
   # Standard full-stack install (Git, Python 3.11+, GTK/Qt or browser UI, C++20, Rust, Go >= 1.25 + build & test)
@@ -252,9 +260,11 @@ packages. Android Termux and Android APK are listed by their package type.
 <!-- PASADHI DOWNLOADS START -->
 | Resource | Link |
 |---|---|
-| **Latest All-OS Builds (`v1.1.5`) & Release Archive** | [GitHub Releases](https://github.com/camponggogo/pasadhi/releases) |
+| **Development Source** | v1.2.2 (not yet a published release) |
+| **Latest Verified All-OS Download Archives** | v0.2.21 · [Platform downloads](https://campong.co.th/projects/pasadhi/) · [SHA-256](https://campong.co.th/projects/pasadhi/download/v0.2.21/SHA256SUMS.txt) |
+| **GitHub Releases** | [No Release published yet](https://github.com/camponggogo/pasadhi/releases) |
 | **PASADHI Landing Page & Interactive 3D Showcase** | [https://campong.co.th/projects/pasadhi/](https://campong.co.th/projects/pasadhi/) |
-| **Ollama Registry (`pasadhi/pasadhi-v1:0.25b`)** | [https://ollama.com/pasadhi/pasadhi-v1](https://ollama.com/pasadhi/pasadhi-v1) (`ollama run pasadhi/pasadhi-v1:0.25b`) |
+| **Run PASADHI locally with Ollama** | [`ollama run pasadhi/pasadhi-v1`](https://ollama.com/pasadhi/pasadhi-v1) |
 | **Zenodo Research Publication (Permanent DOI)** | [https://zenodo.org/records/25219440](https://zenodo.org/records/25219440) (`10.5281/zenodo.25219440`) |
 | **MatrixFlds3D 60fps Keynote Video** | [https://youtu.be/IXx-am12oGw](https://youtu.be/IXx-am12oGw) |
 <!-- PASADHI DOWNLOADS END -->
@@ -341,6 +351,10 @@ latency and throughput. These results describe a container fleet on one machine,
 separate from the serverless model evaluation above.
 
 [Docker fleet benchmark PDF](output/pdf/PASADHI-docker-fleet-benchmark.pdf).
+
+### 100,000-request Docker load result · 17 December 2026
+
+A separate health-endpoint run completed **100,000 authenticated requests** across ten containers with at most 100 active clients: **744.11 requests/s**, **p95 161.39 ms**, and **0 errors**. It is a single-host staged HTTP test, not 100,000 simultaneous workers or a distributed-compute benchmark. The `ccc` group preflight also exposed a profile-schema mismatch; no remote compute job was submitted. See the [full white paper](docs/whitepapers/PASADHI-Docker-100K-Worker-Load-White-Paper-v1.0.md) and [machine-readable results](docs/whitepapers/data/docker-100k-load-results-2026-12-17.json).
 
 ![The full system: devices feed the pool, the gateway holds policy, storage keeps the blocks](docs/assets/pasadhi-system-fig.png)
 
