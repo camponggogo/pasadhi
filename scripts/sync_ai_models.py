@@ -31,6 +31,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Curated & live-verified open-weight local models across every major lab (no :cloud models!)
 MODELS = [
+    # --- PASADHI Official Flagship (Always #1) ---
+    ('pasadhi/pasadhi-v1', 'PASADHI v1 (Official · 270M)', 'PASADHI / Campong Innovation', 'PASADHI', 0.27, 0.3, '292 MB', 1, 1.0, 1.5, 4, 32, False, True, False, False, 'ollama.com,models.dev', 'https://ollama.com/pasadhi/pasadhi-v1'),
+
     # --- Edge / Laptop (0.3 GB - 3.5 GB) ---
     ('gemma3:270m', 'Gemma 3 (270M)', 'Google', 'Edge', 0.27, 0.3, '292 MB', 1, 1.0, 1.5, 4, 32, False, False, False, False, 'models.dev,traictory.com/model-list', 'https://ollama.com/library/gemma3:270m'),
     ('qwen3:0.6b', 'Qwen 3 (0.6B)', 'Alibaba Qwen', 'Edge', 0.6, 0.5, '523 MB', 2, 1.2, 2.0, 6, 32, False, False, True, True, 'models.dev,traictory.com/model-list,benchlm.ai', 'https://ollama.com/library/qwen3:0.6b'),

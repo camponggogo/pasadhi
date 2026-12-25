@@ -4,6 +4,26 @@
 
 ---
 
+## 2026-12-25 18:06 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เพิ่มโมเดล `pasadhi/pasadhi-v1` (`ollama run pasadhi/pasadhi-v1`) เข้าแค็ตตาล็อก AI Model ที่ลงนาม PQC บน GitHub และปักหมุดให้อยู่ลำดับแรกเสมอทั้งฝั่ง Catalog, Backend, UI และเอกสาร
+- **วิธีแก้ไข:**
+  - เพิ่ม `('pasadhi/pasadhi-v1', ...)` ไว้ลำดับแรกสุดของ `MODELS` ใน [sync_ai_models.py](scripts/sync_ai_models.py) และลงนามเข้ารหัส `PASADHI-PQC-CATALOG-V1` ใหม่เป็น `catalog_seq=2` (`60` รุ่น) ไปยัง [ai_model_list.csv](ai_model_list.csv) และ [app/ai_model_list.csv](app/ai_model_list.csv) โดยคง `CATALOG_VERIFY_PUB_B64` เดิม (`qh1vjdzyX581U4uMwGUKiZcDcr6KQ0Da5HRLKK4Rrq0`) เพื่อความเข้ากันได้ย้อนหลัง
+  - เพิ่ม `PRIMARY_MODEL_ID = 'pasadhi/pasadhi-v1'` และ `_pin_primary_model_first()` ใน [work_model_catalog.py](app/work_model_catalog.py) เพื่อบังคับให้ `pasadhi/pasadhi-v1` อยู่คีย์ลำดับที่ `0` เสมอหลังตรวจลายเซ็น Ed25519+SHA3-512
+  - เพิ่ม `_normalize_catalog_tag()` ใน [work_vps.py](app/work_vps.py) เพื่อให้ทั้ง `pasadhi/pasadhi-v1` และ `pasadhi/pasadhi-v1:latest` จับคู่กับแค็ตตาล็อกและเรียงลำดับแรกใน `installed_catalog_models()` พร้อมปรับ sort key ของ `installed_ollama_models()` ใน [shared_ai.py](app/shared_ai.py) ให้ `pasadhi/pasadhi-v1` / `:latest` อยู่อันดับแรกเสมอ
+  - เพิ่ม `isPrimaryModelId()` และ `prioritizePrimaryModels()` ใน [work.js](app/work_ui/work.js) และนำไปใช้กับรายการ/ดรอปดาวน์โมเดลทั้งหมด (`#vps-models`, `#model`, `#preset`, `#bot-model`, `#direct-bot-model`, `#agent-shared-model`, `#agent-install-model`) และ `starterIds`
+  - อัปเดต [README.md](README.md) และ [DESKTOP.th.md](docs/DESKTOP.th.md) จาก `59` เป็น `60` รุ่น พร้อมระบุ `pasadhi/pasadhi-v1` เป็นลำดับแรก และเพิ่ม `/private/` กลับเข้า [.gitignore](.gitignore)
+  - เพิ่มชุดทดสอบใน [test_work_vps.py](app/test_work_vps.py) และ [test_work.py](app/test_work.py)
+- **วันเวลา:** 2026-12-25 18:06 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `python scripts/sync_ai_models.py --seq 2`: `Sealed & verified 60 models`, `catalog_seq=2`, `pqc_verified=True`, `FIRST 3: ['pasadhi/pasadhi-v1', 'gemma3:270m', 'qwen3:0.6b']`, `ai_model_list.csv == app/ai_model_list.csv`
+  - `node --check app/work_ui/work.js`: exit `0`
+  - `scan_kev.py` (`D:\Projects\#CVE\known_exploited_vulnerabilities 09-02-2026.csv`, 1,810 records): `Matches found: 0` (exit `0`)
+  - `pytest` (`app/test_work_vps.py`, `app/test_bot_models_workspace.py`, `app/test_work.py`, `app/test_core_runtime.py`): **`73 passed in 42.94s`** (exit `0`)
+- **ค้าง/ต่อไป:**
+  - ตรวจสอบผลหลัง push ขึ้น `origin/main` และ (ทางเลือก) ให้เครื่องลูกข่ายที่ใช้งานกดอัปเดตรายการ AI Model จาก GitHub (`POST /api/vps-models-update`) เพื่อรับ `catalog_seq=2`
+
+---
+
 ## 2026-12-15 11:44 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** ซิงก์คำสั่งสคริปต์และคำสั่งรันโมเดลให้ตรงกันทั้งหมดระหว่าง `scripts/install-all.{ps1,sh}`, [README.md](README.md) และ Landing Page (`web_ready_upload/`) พร้อมดำเนินการ `/full-push-github` ขึ้น `main`
 - **วิธีแก้ไข:**

@@ -262,6 +262,21 @@ def provision_native_ollama(directory, status):
     return binary
 
 
+def _normalize_catalog_tag(tag, active_catalog):
+    if not isinstance(tag, str) or not tag:
+        return None
+    if tag in active_catalog:
+        return tag
+    if tag.endswith(':latest') and tag[:-7] in active_catalog:
+        return tag[:-7]
+    low = tag.casefold()
+    for cat_id in active_catalog:
+        cat_low = cat_id.casefold()
+        if cat_low == low or f'{cat_low}:latest' == low:
+            return cat_id
+    return None
+
+
 def installed_catalog_models(directory, catalog=None):
     """Detect CATALOG models whose manifests and GGUF/weight blobs already exist in <directory>/vps-models."""
     active_catalog = catalog if catalog is not None else catalog_for_directory(directory)[0]
@@ -299,15 +314,19 @@ def installed_catalog_models(directory, catalog=None):
             candidate = f'{model}:{tag}' if namespace == 'library' else f'{namespace}/{model}:{tag}'
         else:
             candidate = f'{registry}/{namespace}/{model}:{tag}'
-        if candidate in active_catalog:
-            found.add(candidate)
-        else:
-            low = candidate.casefold()
-            for cat_id in active_catalog:
-                if cat_id.casefold() == low:
-                    found.add(cat_id)
-                    break
-    return sorted(found, key=lambda name: (name.casefold(), name))
+        matched = _normalize_catalog_tag(candidate, active_catalog)
+        if matched:
+            found.add(matched)
+    order_index = {cat_id: idx for idx, cat_id in enumerate(active_catalog)}
+    return sorted(
+        found,
+        key=lambda name: (
+            0 if name == work_model_catalog.PRIMARY_MODEL_ID else 1,
+            order_index.get(name, 10_000),
+            name.casefold(),
+            name,
+        ),
+    )
 
 
 def _stream_native_pull(port, payload, status, timeout):
@@ -484,9 +503,10 @@ def _native_ollama_runtime(directory, status, *, install=False):
 
 def published_model(tag, directory=None):
     active_catalog = CATALOG if directory is None else catalog_for_directory(directory)[0]
-    if not isinstance(tag, str) or (tag not in active_catalog and tag not in CATALOG):
+    matched = _normalize_catalog_tag(tag, active_catalog) or _normalize_catalog_tag(tag, CATALOG)
+    if not matched:
         raise ValueError('เลือกโมเดลจากแค็ตตาล็อก Pasadhi VPS ที่ผ่านการรับรอง PQC')
-    return tag
+    return matched
 
 
 def _memory_command(args, env, data, timeout, limit):

@@ -45,6 +45,7 @@ ALLOWED_PROVENANCE_SOURCES = ('traictory.com/model-list', 'benchlm.ai', 'models.
 
 # Public Ed25519 verifying key (PASADHI-Authority offline signing keypair; private key NEVER in repo)
 CATALOG_VERIFY_PUB_B64 = 'qh1vjdzyX581U4uMwGUKiZcDcr6KQ0Da5HRLKK4Rrq0'  # updated when generated below
+PRIMARY_MODEL_ID = 'pasadhi/pasadhi-v1'
 
 TAG_RE = re.compile(
     r'^(?:hf\.co/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+(?::[A-Za-z0-9._-]+)?|'
@@ -135,6 +136,17 @@ def _parse_int(val, default: int = 0) -> int:
         return default
 
 
+def _pin_primary_model_first(catalog: dict[str, dict]) -> dict[str, dict]:
+    """Always keep PASADHI's official flagship model at index 0 when present in the verified catalog."""
+    if PRIMARY_MODEL_ID not in catalog:
+        return catalog
+    ordered: dict[str, dict] = {PRIMARY_MODEL_ID: catalog[PRIMARY_MODEL_ID]}
+    for tag, meta in catalog.items():
+        if tag != PRIMARY_MODEL_ID:
+            ordered[tag] = meta
+    return ordered
+
+
 def parse_and_validate_csv(csv_text: str) -> dict[str, dict]:
     """Parse verified CSV bytes into ordered model metadata dict, rejecting unsafe/forged entries."""
     if not isinstance(csv_text, str) or '\x00' in csv_text:
@@ -172,7 +184,7 @@ def parse_and_validate_csv(csv_text: str) -> dict[str, dict]:
         }
     if not catalog:
         raise ValueError('ไม่พบรายการโมเดลที่ผ่านการตรวจสอบในแค็ตตาล็อก')
-    return catalog
+    return _pin_primary_model_first(catalog)
 
 
 def seal_catalog_bytes(

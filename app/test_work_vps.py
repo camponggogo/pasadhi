@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 
@@ -160,3 +161,45 @@ def test_docker_socket_permission_denied_falls_back_to_native_ollama_all_os(monk
     assert pulled == ['gemma3:270m']
     # Security check: remote non-local Docker endpoint must NOT fall back silently.
     assert work_vps._is_docker_daemon_unavailable(RuntimeError('Pasadhi VPS ต้องใช้ Docker socket บนเครื่องนี้')) is False
+
+
+def test_pasadhi_v1_is_always_first_in_pqc_catalog():
+    from pasadhi.app import work_model_catalog
+
+    bundle = work_model_catalog.load_verified_catalog()
+    assert bundle['meta']['pqc_verified'] is True
+    assert bundle['meta']['count'] == 60
+    assert list(bundle['models'].keys())[0] == 'pasadhi/pasadhi-v1'
+    assert list(work_vps.CATALOG.keys())[0] == 'pasadhi/pasadhi-v1'
+    assert work_vps.published_model('pasadhi/pasadhi-v1') == 'pasadhi/pasadhi-v1'
+    assert work_vps.published_model('pasadhi/pasadhi-v1:latest') == 'pasadhi/pasadhi-v1'
+
+
+def test_installed_models_pin_pasadhi_v1_first(tmp_path, monkeypatch):
+    import hashlib
+    from pasadhi.app import shared_ai
+
+    digest = 'sha256:' + hashlib.sha256(b'weights').hexdigest()
+
+    def _seed_store(store):
+        blobs = store / 'blobs'
+        blobs.mkdir(parents=True, exist_ok=True)
+        (blobs / digest.replace(':', '-', 1)).write_bytes(b'weights')
+        payload = json.dumps({
+            'layers': [{'mediaType': 'application/vnd.ollama.image.model', 'digest': digest}],
+        })
+        for rel in (
+            ('registry.ollama.ai', 'library', 'gemma3', '270m'),
+            ('registry.ollama.ai', 'pasadhi', 'pasadhi-v1', 'latest'),
+        ):
+            man = store / 'manifests' / Path(*rel)
+            man.parent.mkdir(parents=True, exist_ok=True)
+            man.write_text(payload, encoding='utf-8')
+
+    _seed_store(tmp_path / 'vps-models')
+    assert work_vps.installed_catalog_models(tmp_path)[0] == 'pasadhi/pasadhi-v1'
+
+    ollama_store = tmp_path / 'ollama-models'
+    _seed_store(ollama_store)
+    monkeypatch.setenv('OLLAMA_MODELS', str(ollama_store))
+    assert shared_ai.installed_ollama_models()[0] == 'pasadhi/pasadhi-v1:latest'

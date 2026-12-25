@@ -1890,6 +1890,7 @@ def test_pqc_model_catalog_integrity_tamper_rejection_and_hardware_fit(tmp_path,
     bundled = work_model_catalog.load_verified_catalog(tmp_path)
     assert bundled['meta']['pqc_verified'] is True
     assert bundled['meta']['count'] >= 55
+    assert list(bundled['models'].keys())[0] == 'pasadhi/pasadhi-v1'
     for must_have in ('gemma4:31b', 'qwen3.5:35b', 'deepseek-r1:70b', 'gpt-oss:120b', 'llama4:scout', 'scb10x/typhoon2.1-gemma3-4b:latest'):
         assert must_have in bundled['models']
         assert bundled['models'][must_have]['min_ram_gib'] > 0

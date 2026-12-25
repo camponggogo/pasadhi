@@ -23,6 +23,17 @@ let vpsCatalog = {models: [], active: null};
 let installedOllamaModels = [];
 let savedWorkModel = '';
 let workProfileSaveTimer = null;
+const PRIMARY_MODEL_ID = 'pasadhi/pasadhi-v1';
+
+function isPrimaryModelId(id) {
+  const raw = String(id || '').trim().toLowerCase().replace(/^@vps\//, '');
+  return raw === PRIMARY_MODEL_ID || raw === `${PRIMARY_MODEL_ID}:latest` || raw.startsWith(`${PRIMARY_MODEL_ID}:`);
+}
+
+function prioritizePrimaryModels(list, getId = item => item) {
+  const arr = Array.isArray(list) ? list.slice() : [];
+  return arr.sort((a, b) => (isPrimaryModelId(getId(a)) ? 0 : 1) - (isPrimaryModelId(getId(b)) ? 0 : 1));
+}
 
 function readWorkProfileFromDom() {
   return {
@@ -276,7 +287,7 @@ async function refreshModels() {
   note.textContent = 'กำลังค้นหาโมเดลบนเครื่อง…';
   try {
     const {models} = await api('ollama-models');
-    installedOllamaModels = Array.isArray(models) ? models : [];
+    installedOllamaModels = prioritizePrimaryModels(Array.isArray(models) ? models : []);
     const selected = modelPicker.value || savedWorkModel;
     modelPicker.replaceChildren(new Option('เลือกโมเดล', ''),
       ...installedOllamaModels.map(model => new Option(model, model)));
@@ -322,11 +333,19 @@ function addActiveVps() {
   for (const option of Array.from(modelPicker.options)) {
     if (option.value.startsWith(vpsPrefix)) option.remove();
   }
-  const installedVps = (vpsCatalog.models || []).filter(item => item.installed);
+  const installedVps = prioritizePrimaryModels(
+    (vpsCatalog.models || []).filter(item => item.installed),
+    item => item.id,
+  );
   for (const entry of installedVps) {
     const title = entry.label ? `${entry.label} (${entry.id})` : entry.id;
     const tag = vpsCatalog.active === entry.id ? ' · PASADHI (Active)' : ' · PASADHI';
-    modelPicker.add(new Option(title + tag, vpsPrefix + entry.id));
+    const opt = new Option(title + tag, vpsPrefix + entry.id);
+    if (isPrimaryModelId(entry.id) && modelPicker.options.length > 1) {
+      modelPicker.add(opt, 1);
+    } else {
+      modelPicker.add(opt);
+    }
   }
 }
 
@@ -335,7 +354,11 @@ function syncChatModeOptions(preserveMediaPreset = true) {
   if (!select) return;
   const previous = select.value;
   const wasMediaPreset = preserveMediaPreset && previous.startsWith(chatPresetPrefix);
-  const installedVps = (vpsCatalog.models || []).filter(item => item.installed);
+  const installedVps = prioritizePrimaryModels(
+    (vpsCatalog.models || []).filter(item => item.installed),
+    item => item.id,
+  );
+  const orderedOllama = prioritizePrimaryModels(installedOllamaModels);
   const savedModel = modelPicker.value.trim();
 
   select.replaceChildren();
@@ -343,14 +366,31 @@ function syncChatModeOptions(preserveMediaPreset = true) {
   chatGroup.label = 'แชต · AI Model ที่ติดตั้งแล้ว';
 
   const addedValues = new Set();
-  for (const entry of installedVps) {
+  const primaryVps = installedVps.filter(entry => isPrimaryModelId(entry.id));
+  const otherVps = installedVps.filter(entry => !isPrimaryModelId(entry.id));
+  const primaryOllama = orderedOllama.filter(isPrimaryModelId);
+  const otherOllama = orderedOllama.filter(model => !isPrimaryModelId(model));
+  for (const entry of primaryVps) {
     const val = chatModelPrefix + vpsPrefix + entry.id;
     const title = entry.label || entry.id;
     const badge = vpsCatalog.active === entry.id ? 'PASADHI · Active' : 'PASADHI';
     chatGroup.appendChild(new Option(`แชต · ${title} (${badge})`, val));
     addedValues.add(val);
   }
-  for (const model of installedOllamaModels) {
+  for (const model of primaryOllama) {
+    const val = chatModelPrefix + model;
+    if (addedValues.has(val) || addedValues.has(chatModelPrefix + vpsPrefix + model.replace(/:latest$/i, ''))) continue;
+    chatGroup.appendChild(new Option(`แชต · ${model} (Ollama)`, val));
+    addedValues.add(val);
+  }
+  for (const entry of otherVps) {
+    const val = chatModelPrefix + vpsPrefix + entry.id;
+    const title = entry.label || entry.id;
+    const badge = vpsCatalog.active === entry.id ? 'PASADHI · Active' : 'PASADHI';
+    chatGroup.appendChild(new Option(`แชต · ${title} (${badge})`, val));
+    addedValues.add(val);
+  }
+  for (const model of otherOllama) {
     const val = chatModelPrefix + model;
     if (addedValues.has(val)) continue;
     chatGroup.appendChild(new Option(`แชต · ${model} (Ollama)`, val));
@@ -416,7 +456,8 @@ modelPicker.onchange = () => {
 };
 
 function renderCatalog(data, selectActive = false) {
-  vpsCatalog = data;
+  const orderedModels = prioritizePrimaryModels(data.models || [], item => item.id);
+  vpsCatalog = {...data, models: orderedModels};
   const rt = data.runtime || {};
   if ($('vps-runtime-info')) {
     const modeLabel = rt.mode === 'docker'
@@ -428,7 +469,7 @@ function renderCatalog(data, selectActive = false) {
   }
   const previous = modelPicker.value || savedWorkModel;
   addActiveVps();
-  const firstInstalled = (data.models || []).find(item => item.installed);
+  const firstInstalled = orderedModels.find(item => item.installed);
   if (selectActive && data.active) {
     modelPicker.value = vpsPrefix + data.active;
     void persistWorkProfile({model: modelPicker.value}, {immediate: true});
@@ -441,12 +482,12 @@ function renderCatalog(data, selectActive = false) {
   }
   syncChatModeOptions();
   syncAgentModels();
-  const models = data.models || [];
+  const models = orderedModels;
   const sec = data.catalog_security || {};
   const fitSum = data.resource_fit_summary || {};
   const installedCount = models.filter(m => m.installed).length;
   const missingRunnableIds = models.filter(m => !m.installed && m.can_run).map(m => m.id);
-  const starterIds = ['gemma3:270m', 'gemma3:1b', 'qwen3:0.6b', 'qwen3:1.7b', 'qwen3:4b', 'gemma3:4b', 'deepseek-r1:1.5b', 'llama3.2:3b', 'phi4-mini:3.8b']
+  const starterIds = ['pasadhi/pasadhi-v1', 'gemma3:270m', 'gemma3:1b', 'qwen3:0.6b', 'qwen3:1.7b', 'qwen3:4b', 'gemma3:4b', 'deepseek-r1:1.5b', 'llama3.2:3b', 'phi4-mini:3.8b']
     .filter(id => missingRunnableIds.includes(id));
 
   const nodes = [];
@@ -3664,10 +3705,23 @@ function syncDirectBotPickers(bots = []) {
 function fillAgentModelSelect(select, selected = '', shared = false) {
   if (!select) return;
   select.replaceChildren(new Option(shared ? 'ยังไม่ได้เลือกโมเดลกลาง' : 'ใช้โมเดลกลาง (ตามการตั้งค่าหลัก)', ''));
-  for (const entry of vpsCatalog.models || []) {
-    if (entry.installed) select.add(new Option((entry.label || entry.id) + ' · PASADHI', vpsPrefix + entry.id));
+  const installedVps = prioritizePrimaryModels(
+    (vpsCatalog.models || []).filter(entry => entry.installed),
+    entry => entry.id,
+  );
+  const orderedOllama = prioritizePrimaryModels(installedOllamaModels);
+  for (const entry of installedVps.filter(e => isPrimaryModelId(e.id))) {
+    select.add(new Option((entry.label || entry.id) + ' · PASADHI', vpsPrefix + entry.id));
   }
-  for (const name of installedOllamaModels) select.add(new Option(name + ' · Ollama', name));
+  for (const name of orderedOllama.filter(isPrimaryModelId)) {
+    select.add(new Option(name + ' · Ollama', name));
+  }
+  for (const entry of installedVps.filter(e => !isPrimaryModelId(e.id))) {
+    select.add(new Option((entry.label || entry.id) + ' · PASADHI', vpsPrefix + entry.id));
+  }
+  for (const name of orderedOllama.filter(name => !isPrimaryModelId(name))) {
+    select.add(new Option(name + ' · Ollama', name));
+  }
   if (selected && !Array.from(select.options).some(option => option.value === selected)) {
     select.add(new Option(selected + ' · บันทึกไว้ / ยังไม่พบในรายการติดตั้ง', selected));
   }
@@ -3683,7 +3737,8 @@ function syncAgentModels() {
   const catalog = $('agent-install-model');
   if (catalog) {
     const selected = catalog.value;
-    catalog.replaceChildren(...(vpsCatalog.models || []).map(entry =>
+    const orderedCatalog = prioritizePrimaryModels(vpsCatalog.models || [], entry => entry.id);
+    catalog.replaceChildren(...orderedCatalog.map(entry =>
       new Option(`${entry.label || entry.id} · ${entry.size}${entry.installed ? ' · ติดตั้งแล้ว' : ''}`, entry.id)));
     if (Array.from(catalog.options).some(option => option.value === selected)) catalog.value = selected;
     syncAgentInstallButton();

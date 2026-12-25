@@ -160,7 +160,12 @@ def installed_ollama_models():
         prefix = (f'{registry}/{namespace}/' if registry != 'registry.ollama.ai'
                   else f'{namespace}/' if namespace != 'library' else '')
         names.add(f'{prefix}{model}:{tag}')
-    return sorted(names, key=lambda name: (name.casefold(), name))
+    def _ollama_sort_key(name):
+        low = name.casefold()
+        is_primary = low in ('pasadhi/pasadhi-v1', 'pasadhi/pasadhi-v1:latest') or low.startswith('pasadhi/pasadhi-v1:')
+        is_exact = low in ('pasadhi/pasadhi-v1', 'pasadhi/pasadhi-v1:latest')
+        return (0 if is_primary else 1, 0 if is_exact else 1, low, name)
+    return sorted(names, key=_ollama_sort_key)
 
 
 def local_command(backend, port):
