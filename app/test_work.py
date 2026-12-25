@@ -512,7 +512,7 @@ def test_dashboard_snapshot_combines_pool_and_local_resources(tmp_path, monkeypa
     })
     try:
         snap = ws.dashboard_snapshot()
-        assert snap['version'] == '1.1.5'
+        assert snap['version'] == '1.1.6'
         assert snap['pool']['group'] == 'wapakpetch'
         assert snap['pool']['nodes_online'] == 2
         assert snap['pool']['offered']['cpu_cores'] == 6.0
@@ -1963,6 +1963,233 @@ def test_settings_model_button_color_classes_present():
         assert token in css or token in js
     assert 'btn-install-ready' in css and 'btn-activate-ready' in css and 'btn-model-heavy' in css
     assert 'btn-install-ready' in js and 'btn-activate-ready' in js and 'btn-model-heavy' in js
+
+
+def test_live_performance_returns_all_seven_metrics_in_percent_and_dashboard_integration(tmp_path, monkeypatch):
+    import threading
+    from urllib.error import HTTPError
+    from urllib.request import Request, urlopen
+    from pasadhi.app import identity, probe, work_groups, work_gui
+
+    expected_keys = ['cpu', 'ram', 'hdd', 'gpu', 'tpu', 'npu', 'qpu']
+    perf = probe.live_performance(storage_root=tmp_path)
+    assert [m['key'] for m in perf['metrics']] == expected_keys
+    assert list(perf['summary_pct'].keys()) == expected_keys
+    for item in perf['metrics']:
+        assert 0.0 <= float(item['pct']) <= 100.0
+        assert isinstance(item['available'], bool)
+        assert isinstance(item['measured'], bool)
+        assert isinstance(item['detail'], str)
+
+    monkeypatch.setattr(identity, 'config_dir', lambda: tmp_path)
+    ws = work_gui.Workspace(tmp_path / 'storage')
+    ws.broadcaster = work_groups.GroupBroadcaster(enable_mdns=False, enable_udp=False)
+    srv = work_gui.WorkServer(ws)
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    try:
+        ws_perf = ws.performance_snapshot()
+        assert [m['key'] for m in ws_perf['metrics']] == expected_keys
+
+        dash = ws.dashboard_snapshot()
+        live = dash['local']['live_usage']
+        for key in expected_keys:
+            assert f'{key}_used_pct' in live
+            assert 0.0 <= float(live[f'{key}_used_pct']) <= 100.0
+        assert [m['key'] for m in dash['local']['performance']['metrics']] == expected_keys
+
+        url = f'{srv.origin}/api/performance'
+        with pytest.raises(HTTPError) as exc:
+            urlopen(Request(url), timeout=3)
+        assert exc.value.code == 403
+
+        authed_req = Request(url, headers={'X-Pasadhi-Session': srv.token})
+        with urlopen(authed_req, timeout=3) as resp:
+            assert resp.status == 200
+            payload = json.loads(resp.read().decode('utf-8'))
+        assert [m['key'] for m in payload['metrics']] == expected_keys
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        thread.join(timeout=3)
+        ws.close()
+
+    ui_dir = Path(__file__).resolve().parent / 'work_ui'
+    html = (ui_dir / 'index.html').read_text(encoding='utf-8')
+    js = (ui_dir / 'work.js').read_text(encoding='utf-8')
+    css = (ui_dir / 'work.css').read_text(encoding='utf-8')
+    for token in ('perf-ribbon', 'dash-perf-panel', 'renderLivePerformance', 'refreshPerformance', 'perf-grid'):
+        assert token in html or token in js or token in css
+    for key in expected_keys:
+        assert f'ribbon-perf-{key}' in html
+        assert f'perf-val-{key}' in html
+        assert f'perf-bar-{key}' in html
+        assert f'perf-sub-{key}' in html
+        assert f'perf-fill-{key}' in css
+    assert "api('performance')" in js
+
+
+def test_full_ai_agent_writes_project_and_runs_code_even_without_native_tools(tmp_path):
+    from pasadhi.app import work_agent
+
+    ws_changes = []
+    turns = []
+
+    def fake_request(endpoint, payload=None, **_kw):
+        if endpoint == '/api/show':
+            # Exact capability shape of non-tool-calling models like pasadhi/pasadhi-v1 & gemma3:270m
+            return json.dumps({'capabilities': ['completion']}).encode()
+        turns.append(payload)
+        if len(turns) == 1:
+            assert 'tools' not in payload
+            assert '[UNIVERSAL TOOL CALLING FORMAT]' in payload['messages'][0]['content']
+            return json.dumps({
+                'message': {
+                    'role': 'assistant',
+                    'content': (
+                        'กำลังสร้างโปรเจกต์ให้ครับ\n'
+                        '```pasadhi-tool\n'
+                        '{"tool": "create_directory", "arguments": {"path": "demo_app"}}\n'
+                        '```\n'
+                        '```pasadhi-tool\n'
+                        '{"tool": "write_file", "arguments": {"path": "demo_app/main.py", "content": "print(\\"OK_AGENT\\")\\n"}}\n'
+                        '```\n'
+                        '```pasadhi-tool\n'
+                        '{"tool": "run_compiler", "arguments": {"language": "python", "file_path": "demo_app/main.py"}}\n'
+                        '```'
+                    ),
+                }
+            }).encode()
+        assert '[PASADHI TOOL RESULTS]' in payload['messages'][-1]['content']
+        assert 'OK_AGENT' in payload['messages'][-1]['content']
+        return json.dumps({'message': {'role': 'assistant', 'content': 'สร้างโปรเจกต์ demo_app และรันผ่านแล้ว'}}).encode()
+
+    out = work_agent.chat(
+        'สร้างโปรเจกต์ Python demo_app แล้วรันโค้ดทดสอบให้ดู',
+        'pasadhi/pasadhi-v1',
+        tmp_path,
+        lambda _p, _d: False,  # auto_approve_writes=True bypasses manual dialog safely inside workspace
+        request=fake_request,
+        workspace_read=True,
+        workspace_write=True,
+        auto_approve_writes=True,
+        on_workspace_changed=lambda: ws_changes.append(True),
+        compiler_runner=lambda lang, code='', fpath='': {'ok': True, 'stdout': 'OK_AGENT\n', 'language': lang, 'file': fpath},
+    )
+    assert 'สร้างโปรเจกต์ demo_app' in out
+    assert (tmp_path / 'demo_app' / 'main.py').is_file()
+    assert len(ws_changes) >= 2
+
+    # File-fence fallback for models that output ```python:path/to/file.py instead of tool JSON
+    def fence_request(endpoint, payload=None, **_kw):
+        if endpoint == '/api/show':
+            return json.dumps({'capabilities': ['completion']}).encode()
+        return json.dumps({
+            'message': {
+                'role': 'assistant',
+                'content': 'นี่คือไฟล์ที่สร้างให้:\n```python:demo_app/util.py\ndef add(a, b):\n    return a + b\n```',
+            }
+        }).encode()
+
+    fenced_out = work_agent.chat(
+        'สร้างไฟล์ demo_app/util.py',
+        'pasadhi/pasadhi-v1',
+        tmp_path,
+        lambda _p, _d: True,
+        request=fence_request,
+        workspace_read=True,
+        workspace_write=True,
+        auto_approve_writes=True,
+    )
+    assert (tmp_path / 'demo_app' / 'util.py').is_file()
+    assert 'Saved demo_app/util.py' in fenced_out
+
+
+def test_cross_os_agent_permissions_and_workspace_tree_api(tmp_path, monkeypatch):
+    import threading
+    from urllib.error import HTTPError
+    from urllib.request import Request, urlopen
+    from pasadhi.app import identity, work_groups, work_gui
+
+    ws_dir = tmp_path / 'my_ws'
+    ws_dir.mkdir(parents=True, exist_ok=True)
+    (ws_dir / '.env').write_text('SECRET=1', encoding='utf-8')
+    (ws_dir / 'README.md').write_text('# Demo', encoding='utf-8')
+
+    monkeypatch.setattr(identity, 'config_dir', lambda: tmp_path / 'cfg')
+    (tmp_path / 'cfg').mkdir(parents=True, exist_ok=True)
+    ws = work_gui.Workspace(tmp_path / 'storage')
+    ws.save_work_profile({'workspace': str(ws_dir)})
+    ws.broadcaster = work_groups.GroupBroadcaster(enable_mdns=False, enable_udp=False)
+    srv = work_gui.WorkServer(ws)
+    thread = threading.Thread(target=srv.serve_forever, daemon=True)
+    thread.start()
+    try:
+        perms = ws.save_agent_permissions({
+            'read': True, 'write': True, 'execute': True, 'allow_compilers': True, 'auto_approve_writes': True,
+        })
+        assert perms['read'] is True and perms['write'] is True and perms['execute'] is True
+        assert perms['auto_approve_writes'] is True
+        assert perms['os_access']['readable'] is True and perms['os_access']['writable'] is True
+        assert ws.terminal_permissions()['enabled'] is True
+
+        headers = {'X-Pasadhi-Session': srv.token, 'Content-Type': 'application/json'}
+        req_mk = Request(
+            f'{srv.origin}/api/workspace-fs',
+            data=json.dumps({'action': 'mkdir', 'path': 'src'}).encode(),
+            headers=headers,
+            method='POST',
+        )
+        with urlopen(req_mk, timeout=3) as r:
+            assert r.status == 200
+        req_cf = Request(
+            f'{srv.origin}/api/workspace-fs',
+            data=json.dumps({'action': 'create_file', 'path': 'src/app.py', 'content': 'print(1)\n'}).encode(),
+            headers=headers,
+            method='POST',
+        )
+        with urlopen(req_cf, timeout=3) as r:
+            assert r.status == 200
+        with urlopen(Request(f'{srv.origin}/api/workspace-tree', headers={'X-Pasadhi-Session': srv.token}), timeout=3) as r:
+            tree = json.loads(r.read().decode('utf-8'))
+        assert '.env' not in tree['text']
+        assert 'src/' in tree['text'] and 'app.py' in tree['text']
+
+        req_del = Request(
+            f'{srv.origin}/api/workspace-fs',
+            data=json.dumps({'action': 'delete_file', 'path': 'src/app.py'}).encode(),
+            headers=headers,
+            method='POST',
+        )
+        with urlopen(req_del, timeout=3) as r:
+            assert r.status == 200
+        assert not (ws_dir / 'src' / 'app.py').exists()
+
+        # Disable write permission and verify write action is rejected
+        ws.save_agent_permissions({'read': True, 'write': False, 'execute': False, 'auto_approve_writes': False})
+        req_blocked = Request(
+            f'{srv.origin}/api/workspace-fs',
+            data=json.dumps({'action': 'create_file', 'path': 'blocked.txt', 'content': 'no'}).encode(),
+            headers=headers,
+            method='POST',
+        )
+        with pytest.raises(HTTPError) as exc:
+            urlopen(req_blocked, timeout=3)
+        assert exc.value.code == 403
+    finally:
+        srv.shutdown()
+        srv.server_close()
+        thread.join(timeout=3)
+        ws.close()
+
+    ui_dir = Path(__file__).resolve().parent / 'work_ui'
+    html = (ui_dir / 'index.html').read_text(encoding='utf-8')
+    js = (ui_dir / 'work.js').read_text(encoding='utf-8')
+    css = (ui_dir / 'work.css').read_text(encoding='utf-8')
+    for token in ('agent-ws-bar', 'side-tab-files', 'ws-tree-body', 'ws-perm-dialog', 'ws-perm-grant-all'):
+        assert token in html
+    assert 'loadWorkspaceTree' in js and 'saveAgentPermissionsFromDialog' in js
+    assert '.agent-ws-bar' in css and '.ws-tree-list' in css
 
 
 

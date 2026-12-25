@@ -33,6 +33,7 @@ tags:
 **Project Page:** https://campong.co.th/projects/pasadhi/  
 **Organization:** Campong Innovation Co., Ltd. (บริษัท นวัตกรรม คำป๋อง จำกัด)  
 **Zenodo DOI:** https://doi.org/10.5281/zenodo.25219440  
+**Ollama Registry (Preview Profile):** https://ollama.com/pasadhi/pasadhi-v1 (`ollama run pasadhi/pasadhi-v1`)  
 **White Paper:** [PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf](https://github.com/camponggogo/pasadhi/blob/main/paper/PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf)
 
 ---

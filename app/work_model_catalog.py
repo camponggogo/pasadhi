@@ -405,7 +405,7 @@ def update_catalog_from_github(
             or not parsed.path.startswith('/camponggogo/pasadhi/')):
         raise ValueError('อนุญาตอัปเดตรายชื่อ AI Model จาก GitHub อย่างเป็นทางการ (camponggogo/pasadhi) เท่านั้น')
 
-    req = Request(url, headers={'User-Agent': 'PASADHI-Work/1.1.5', 'Accept': 'text/plain'})
+    req = Request(url, headers={'User-Agent': 'PASADHI-Work/1.1.6', 'Accept': 'text/plain'})
     with _GITHUB_HTTP.open(req, timeout=20) as resp:
         raw = resp.read(4 * 1024 * 1024 + 1)
     if len(raw) > 4 * 1024 * 1024:

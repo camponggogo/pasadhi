@@ -73,6 +73,16 @@
         <button type="button" class="subtle" id="blind-voice-cmd" title="เริ่มพูดสั่งงานด้วยเสียง (Alt+M)">🎙 พูดสั่งงาน (Alt+M)</button>
         <button type="button" class="subtle" id="blind-shortcuts-help" title="ฟังคีย์ลัดทั้งหมด (Alt+H)">❓ คีย์ลัด (Alt+H)</button>
       </div>
+      <div id="perf-ribbon" class="perf-ribbon" role="region" aria-label="ประสิทธิภาพฮาร์ดแวร์แบบเรียลไทม์">
+        <span class="perf-ribbon-title">Performance</span>
+        <button type="button" class="perf-chip perf-cpu" data-perf-key="cpu" title="CPU Performance (%) — คลิกเพื่อเปิด Dashboard"><span class="perf-chip-name">CPU</span><strong id="ribbon-perf-cpu">0%</strong><span class="perf-chip-bar"><i id="ribbon-bar-cpu"></i></span></button>
+        <button type="button" class="perf-chip perf-ram" data-perf-key="ram" title="RAM Usage (%) — คลิกเพื่อเปิด Dashboard"><span class="perf-chip-name">RAM</span><strong id="ribbon-perf-ram">0%</strong><span class="perf-chip-bar"><i id="ribbon-bar-ram"></i></span></button>
+        <button type="button" class="perf-chip perf-hdd" data-perf-key="hdd" title="HDD Usage (%) — คลิกเพื่อเปิด Dashboard"><span class="perf-chip-name">HDD</span><strong id="ribbon-perf-hdd">0%</strong><span class="perf-chip-bar"><i id="ribbon-bar-hdd"></i></span></button>
+        <button type="button" class="perf-chip perf-gpu" data-perf-key="gpu" title="GPU Performance (%) — คลิกเพื่อเปิด Dashboard"><span class="perf-chip-name">GPU</span><strong id="ribbon-perf-gpu">0%</strong><span class="perf-chip-bar"><i id="ribbon-bar-gpu"></i></span></button>
+        <button type="button" class="perf-chip perf-tpu unavailable" data-perf-key="tpu" title="TPU Performance (%) — คลิกเพื่อเปิด Dashboard"><span class="perf-chip-name">TPU</span><strong id="ribbon-perf-tpu">0%</strong><span class="perf-chip-bar"><i id="ribbon-bar-tpu"></i></span></button>
+        <button type="button" class="perf-chip perf-npu unavailable" data-perf-key="npu" title="NPU Performance (%) — คลิกเพื่อเปิด Dashboard"><span class="perf-chip-name">NPU</span><strong id="ribbon-perf-npu">0%</strong><span class="perf-chip-bar"><i id="ribbon-bar-npu"></i></span></button>
+        <button type="button" class="perf-chip perf-qpu unavailable" data-perf-key="qpu" title="QPU Performance (%) — คลิกเพื่อเปิด Dashboard"><span class="perf-chip-name">QPU</span><strong id="ribbon-perf-qpu">0%</strong><span class="perf-chip-bar"><i id="ribbon-bar-qpu"></i></span></button>
+      </div>
       <div class="main-split" id="main-split">
       <div class="workspace" id="workspace-main" tabindex="-1">
         <section class="view stacked" id="dashboard" hidden>
@@ -113,6 +123,60 @@
               <strong class="dash-kpi-val" id="kpi-pool-disk">0.00 GiB</strong>
               <small id="kpi-host-live">เครื่องนี้ CPU 0% · RAM 0%</small>
             </article>
+          </div>
+
+          <div class="plate form-stack" id="dash-perf-panel">
+            <div class="dash-panel-head">
+              <div>
+                <h2>ประสิทธิภาพฮาร์ดแวร์แบบเรียลไทม์ (CPU · RAM · HDD · GPU · TPU · NPU · QPU %)</h2>
+                <p class="device-note">แสดงค่าใช้งานจริงเป็นเปอร์เซ็นต์แยกตามหน่วยประมวลผล (หน่วยที่ไม่มีบนเครื่องหรือไม่มีตัวนับสดจากไดรเวอร์จะระบุสถานะอย่างตรงไปตรงมา)</p>
+              </div>
+              <span class="dash-pill" id="dash-perf-updated">กำลังอ่านค่า…</span>
+            </div>
+            <div class="perf-grid" id="dash-perf-grid">
+              <article class="perf-card" data-perf-key="cpu">
+                <div class="perf-card-top"><span class="perf-label">CPU</span><span class="perf-badge" id="perf-badge-cpu">-</span></div>
+                <strong class="perf-val" id="perf-val-cpu">0.0%</strong>
+                <div class="perf-bar-track"><div class="perf-bar-fill perf-fill-cpu" id="perf-bar-cpu"></div></div>
+                <small class="perf-sub" id="perf-sub-cpu">กำลังตรวจสอบ…</small>
+              </article>
+              <article class="perf-card" data-perf-key="ram">
+                <div class="perf-card-top"><span class="perf-label">RAM</span><span class="perf-badge" id="perf-badge-ram">-</span></div>
+                <strong class="perf-val" id="perf-val-ram">0.0%</strong>
+                <div class="perf-bar-track"><div class="perf-bar-fill perf-fill-ram" id="perf-bar-ram"></div></div>
+                <small class="perf-sub" id="perf-sub-ram">กำลังตรวจสอบ…</small>
+              </article>
+              <article class="perf-card" data-perf-key="hdd">
+                <div class="perf-card-top"><span class="perf-label">HDD</span><span class="perf-badge" id="perf-badge-hdd">-</span></div>
+                <strong class="perf-val" id="perf-val-hdd">0.0%</strong>
+                <div class="perf-bar-track"><div class="perf-bar-fill perf-fill-hdd" id="perf-bar-hdd"></div></div>
+                <small class="perf-sub" id="perf-sub-hdd">กำลังตรวจสอบ…</small>
+              </article>
+              <article class="perf-card" data-perf-key="gpu">
+                <div class="perf-card-top"><span class="perf-label">GPU</span><span class="perf-badge" id="perf-badge-gpu">-</span></div>
+                <strong class="perf-val" id="perf-val-gpu">0.0%</strong>
+                <div class="perf-bar-track"><div class="perf-bar-fill perf-fill-gpu" id="perf-bar-gpu"></div></div>
+                <small class="perf-sub" id="perf-sub-gpu">กำลังตรวจสอบ…</small>
+              </article>
+              <article class="perf-card unavailable" data-perf-key="tpu">
+                <div class="perf-card-top"><span class="perf-label">TPU</span><span class="perf-badge" id="perf-badge-tpu">-</span></div>
+                <strong class="perf-val" id="perf-val-tpu">0.0%</strong>
+                <div class="perf-bar-track"><div class="perf-bar-fill perf-fill-tpu" id="perf-bar-tpu"></div></div>
+                <small class="perf-sub" id="perf-sub-tpu">กำลังตรวจสอบ…</small>
+              </article>
+              <article class="perf-card unavailable" data-perf-key="npu">
+                <div class="perf-card-top"><span class="perf-label">NPU</span><span class="perf-badge" id="perf-badge-npu">-</span></div>
+                <strong class="perf-val" id="perf-val-npu">0.0%</strong>
+                <div class="perf-bar-track"><div class="perf-bar-fill perf-fill-npu" id="perf-bar-npu"></div></div>
+                <small class="perf-sub" id="perf-sub-npu">กำลังตรวจสอบ…</small>
+              </article>
+              <article class="perf-card unavailable" data-perf-key="qpu">
+                <div class="perf-card-top"><span class="perf-label">QPU</span><span class="perf-badge" id="perf-badge-qpu">-</span></div>
+                <strong class="perf-val" id="perf-val-qpu">0.0%</strong>
+                <div class="perf-bar-track"><div class="perf-bar-fill perf-fill-qpu" id="perf-bar-qpu"></div></div>
+                <small class="perf-sub" id="perf-sub-qpu">กำลังตรวจสอบ…</small>
+              </article>
+            </div>
           </div>
 
           <div class="plate form-stack" id="dash-gauges-panel">
@@ -210,11 +274,26 @@
         </section>
 
         <section class="view" id="chat">
+          <div id="agent-ws-bar" class="agent-ws-bar" role="region" aria-label="สถานะ Workspace และสิทธิ์ของ AI Agent">
+            <div class="agent-ws-meta">
+              <span class="agent-ws-label">📁 Workspace:</span>
+              <code id="agent-ws-path" class="agent-ws-path">กำลังอ่านพาธ…</code>
+              <span id="agent-ws-os" class="perm-pill off">OS</span>
+            </div>
+            <div class="agent-ws-perms">
+              <span id="perm-pill-read" class="perm-pill ok" title="สิทธิ์อ่านไฟล์ใน Workspace">อ่าน</span>
+              <span id="perm-pill-write" class="perm-pill ok" title="สิทธิ์เขียน/สร้างไฟล์ใน Workspace">เขียน</span>
+              <span id="perm-pill-exec" class="perm-pill off" title="สิทธิ์รันโค้ด Terminal &amp; Compiler">รันโค้ด</span>
+              <button type="button" class="subtle storage-mini-btn" id="chat-open-files-tree" title="เปิดดูโครงสร้างโฟลเดอร์และไฟล์ใน Workspace">📁 Files Tree</button>
+              <button type="button" class="primary storage-mini-btn" id="open-ws-perm-btn" title="ตั้งค่าและขอสิทธิ์อ่าน/เขียน/รันโค้ดตาม OS">🔐 ขอสิทธิ์</button>
+            </div>
+          </div>
           <div class="intro" id="intro">
             <span class="intro-icon"><img src="/pasadhi-logo.png" alt=""></span>
             <h1>วันนี้ให้ช่วยอะไรดี?</h1>
             <p>คุยกับ AI ทำงานกับไฟล์ หรือเริ่มสร้างภาพและวิดีโอบนเครื่องของคุณ</p>
             <div class="suggestions">
+              <button data-prompt="สร้างโปรเจกต์ Python ตัวอย่างใน workspace แล้วรันทดสอบให้ดู">สร้างและรันโปรเจกต์ Python</button>
               <button data-prompt="ช่วยวางแผนงานและสรุปสิ่งที่ต้องทำ">วางแผนงาน</button>
               <button data-prompt="ช่วยอ่านไฟล์ใน workspace แล้วสรุปภาพรวมของโปรเจกต์">สำรวจโปรเจกต์</button>
               <button id="media-link">สร้างสื่อจากข้อความ ↗</button>
@@ -1012,6 +1091,7 @@
         <div class="side-head">
           <div class="dash-seg" role="tablist" aria-label="แท็บ Side Window">
             <button type="button" class="dash-seg-btn active" data-side-tab="viewer">👁 ตัวแสดงผล</button>
+            <button type="button" class="dash-seg-btn" data-side-tab="files">📁 Files</button>
             <button type="button" class="dash-seg-btn" data-side-tab="terminal">💻 Terminal</button>
             <button type="button" class="dash-seg-btn" data-side-tab="browser">🌐 Browser</button>
           </div>
@@ -1038,6 +1118,23 @@
           </div>
           <div id="side-viewer-body" class="side-viewer-body">
             <p class="device-note">คลิกไฟล์แนบ/ลิงก์เว็บในช่องแชต หรือเลือกไฟล์ด้านบนเพื่อแสดงผลที่นี่ — รองรับ รูปภาพ, เว็บ, วิดีโอ/เสียง, PDF, TXT, MD, Word (.docx), Excel (.xlsx/.csv), PowerPoint (.pptx), โค้ด และโมเดล CAD/3D (.stl, .obj, .ply, .dxf, .step, .gltf)</p>
+          </div>
+        </div>
+
+        <div id="side-tab-files" class="side-pane" hidden>
+          <div class="ws-tree-head">
+            <code id="ws-tree-root" class="agent-ws-path">Workspace</code>
+            <span id="ws-tree-os-status" class="perm-pill off">กำลังตรวจสิทธิ์…</span>
+          </div>
+          <div class="side-viewer-toolbar">
+            <button type="button" class="subtle storage-mini-btn" id="ws-tree-refresh" title="รีเฟรชโครงสร้างโฟลเดอร์และไฟล์">↻ รีเฟรช</button>
+            <button type="button" class="subtle storage-mini-btn" id="ws-tree-mkdir" title="สร้างโฟลเดอร์ใหม่ใน Workspace">+ โฟลเดอร์</button>
+            <button type="button" class="subtle storage-mini-btn" id="ws-tree-newfile" title="สร้างไฟล์ใหม่ใน Workspace">+ ไฟล์ใหม่</button>
+            <button type="button" class="primary storage-mini-btn" id="ws-tree-perm-btn" title="ขอสิทธิ์อ่าน/เขียน/รันโค้ดตาม OS">🔐 สิทธิ์ OS</button>
+          </div>
+          <small id="ws-tree-summary" class="hardware-detail"></small>
+          <div id="ws-tree-body" class="side-viewer-body ws-tree-body">
+            <p class="device-note">กำลังโหลดโครงสร้างไฟล์ใน Workspace…</p>
           </div>
         </div>
 
@@ -1104,6 +1201,28 @@
   </div>
   <dialog id="review"><header><h2>ตรวจการแก้ไฟล์</h2><p id="review-path"></p></header><pre id="diff"></pre>
     <div class="actions"><button id="decline" class="subtle">ปฏิเสธ</button><button id="approve" class="primary">อนุมัติการแก้ไฟล์</button></div></dialog>
+  <dialog id="ws-perm-dialog">
+    <header>
+      <h2>ขอสิทธิ์ Full AI Agent &amp; Workspace</h2>
+      <p id="ws-perm-os-label" class="device-note">กำลังตรวจสอบสิทธิ์ระบบปฏิบัติการ…</p>
+    </header>
+    <div class="form-stack">
+      <div id="ws-perm-os-box" class="ws-perm-os-box">
+        <div><strong>พาธ Workspace:</strong> <code id="ws-perm-path">-</code></div>
+        <div id="ws-perm-os-status" class="device-note">-</div>
+        <div id="ws-perm-os-hint" class="device-note" hidden></div>
+      </div>
+      <label class="check"><input type="checkbox" id="ws-perm-read" checked> <span><strong>สิทธิ์อ่านไฟล์ (Read)</strong> — อ่านไฟล์และโครงสร้างโฟลเดอร์ใน Workspace</span></label>
+      <label class="check"><input type="checkbox" id="ws-perm-write" checked> <span><strong>สิทธิ์เขียน/สร้างโปรเจกต์ (Write)</strong> — สร้าง แก้ไข และลบไฟล์ใน Workspace</span></label>
+      <label class="check"><input type="checkbox" id="ws-perm-exec"> <span><strong>สิทธิ์รันโค้ด (Run Code / Terminal)</strong> — เปิด Terminal, PowerShell, Bash และ Compiler ทุกภาษา</span></label>
+      <label class="check"><input type="checkbox" id="ws-perm-auto-write"> <span><strong>อนุมัติการเขียนไฟล์อัตโนมัติใน Workspace</strong> — สร้างโปรเจกต์หลายไฟล์ต่อเนื่องได้ทันที (จำกัดเฉพาะในโฟลเดอร์ Workspace เท่านั้น)</span></label>
+      <div class="actions">
+        <button type="button" class="subtle" id="ws-perm-cancel">ยกเลิก</button>
+        <button type="button" class="subtle" id="ws-perm-save">บันทึกสิทธิ์ที่เลือก</button>
+        <button type="button" class="primary" id="ws-perm-grant-all">✓ อนุญาต Full AI Agent ทั้งหมด</button>
+      </div>
+    </div>
+  </dialog>
   <dialog id="drive-op-dialog">
     <header>
       <h2 id="drive-op-title">จัดการพื้นที่ดิสก์</h2>

@@ -4,6 +4,110 @@
 
 ---
 
+## 2026-12-25 19:25 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** อัปเดตเวอร์ชันเป็น **`v1.1.6`**, แก้ layout UI จากการตรวจภาพจริง `1024 × 780`, อัปเดต [README.md](README.md) และ Landing Page EN/TH (`web_ready_upload/`), พร้อมดำเนินการ `/full-push-github` (`main` + tag `v1.1.6`)
+- **วิธีแก้ไข:**
+  - ปรับ `DESKTOP_VERSION = '1.1.6'` ใน [app/__init__.py](app/__init__.py), `User-Agent: PASADHI-Work/1.1.6` ใน [work_model_catalog.py](app/work_model_catalog.py), เพิ่ม `'1.1.6'` ใน [prepare_website_release.py](scripts/prepare_website_release.py) และอัปเดต assertion ใน [test_core_runtime.py](app/test_core_runtime.py) / [test_work.py](app/test_work.py)
+  - แก้ CSS layout ที่พบจากการตรวจภาพหน้าต่างจริงใน [work.css](app/work_ui/work.css): จัด `#chat` grid ให้ `.agent-ws-bar` อยู่แถวบนสุด (`grid-row: 1`), บีบแถบ `.perf-ribbon` ให้แสดงครบทั้ง 7 หน่วย (`CPU · RAM · HDD · GPU · TPU · NPU · QPU %`) ใน **1 แถวพอดี** ที่ความกว้าง `1024px`, และปรับ `.intro` ให้ปุ่มแนะนำทั้ง 4 ปุ่มแสดงครบไม่ถูกตัดขอบ
+  - จับภาพหน้าต่างจริง **PASADHI Work `v1.1.6`** ขนาด `1024 × 780` ด้วย workspace ตัวอย่างสะอาด บันทึกไว้ที่ [pasadhi-work-v1.1.6-windows.png](docs/assets/pasadhi-work-v1.1.6-windows.png) และคัดลอกไปยัง `D:\Projects\Pasadhi\web_ready_upload\assets\pasadhi-work-v1.1.6-windows.png`
+  - อัปเดต [README.md](README.md) (เพิ่มแถว `v1.1.6` บนสุดของตารางรุ่น, ลิงก์ Hugging Face, ฟีเจอร์ Full AI Agent / Files Tree / Cross-OS Permissions / Perf 7 หน่วย, สแนปชอต `v1.1.6` และ timeline `2026-12-25`) และซิงก์ Landing Page ทั้งภาษาอังกฤษ (`D:\Projects\Pasadhi\web_ready_upload\index.html`) และภาษาไทย (`th\index.html`) โดยคงลิงก์ดาวน์โหลดไบนารีชี้ไปยัง GitHub Release ที่เผยแพร่จริง (`v1.1.5`) จนกว่า CI `v1.1.6` จะสร้างไฟล์เสร็จ
+- **วันเวลา:** 2026-12-25 19:25 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - สแนปชอต `pasadhi-work-v1.1.6-windows.png`: **`1024 × 780`**, `251,344` bytes, ตรวจด้วยสายตาแล้วแสดง `v1.1.6`, Performance Ribbon แถวเดียวครบ 7 หน่วย, `#agent-ws-bar` ด้านบนแชต และปุ่มแนะนำทั้ง 4 ปุ่มครบถ้วน ไม่มีข้อมูลส่วนตัว/ความลับ
+  - Landing Page EN/TH: `iframes=0`, `v116_img=True`, `old_snap=False`, `hf=True`
+  - `node --check app/work_ui/work.js`: exit `0`
+  - `scan_kev.py` (`D:\Projects\#CVE\known_exploited_vulnerabilities 09-02-2026.csv`, 1,810 records): `Matches found: 0` (exit `0`)
+  - `pytest` (`test_work.py`, `test_work_vps.py`, `test_bot_models_workspace.py`, `test_core_runtime.py`, `test_work_update.py`): **`82 passed in 41.94s`** (exit `0`)
+- **ค้าง/ต่อไป:**
+  - รอ GitHub Actions workflow (`release.yml`) สร้างและเผยแพร่ไฟล์ติดตั้งครบทุก OS จาก tag `v1.1.6` แล้วค่อยโปรโมตลิงก์ดาวน์โหลดไบนารีบน `README.md` / Landing Page จาก `v1.1.5` → `v1.1.6`
+  - อัปโหลดโฟลเดอร์ `D:\Projects\Pasadhi\web_ready_upload\` ล่าสุดขึ้นโฮสต์ `campong.co.th/projects/pasadhi/`
+
+---
+
+## 2026-12-25 19:17 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** ยกระดับ PASADHI Work เป็น **Full AI Agent** ที่สร้างโปรเจกต์/เขียนไฟล์/รันโค้ดได้กับโมเดลท้องถิ่นทุกรุ่น (รวมรุ่นที่ไม่มี native Ollama `tools`) พร้อม **Directory Path & Files Hierarchy Tree**, **ระบบขอรับสิทธิ์อ่าน/เขียน/รันโค้ดข้าม OS (Windows/macOS/Linux)** และ **HDD Active I/O %** ใน Performance Monitor 7 หน่วย
+- **วิธีแก้ไข:**
+  - อัปเกรด [work_agent.py](app/work_agent.py):
+    - เพิ่มเครื่องมือ `get_directory_tree` (`build_workspace_tree()`), `delete_file` (`delete_workspace_file()`) และแยกสิทธิ์ `workspace_read` / `workspace_write` / `auto_approve_writes` / `on_workspace_changed` พร้อมคงข้อความ error เดิม (`Workspace permission is disabled; ...`) เพื่อเข้ากันได้ย้อนหลัง
+    - เพิ่ม **Universal Tool-Call Parser** (`_extract_text_tool_calls()`) รองรับบล็อก ```` ```pasadhi-tool ````, ```` ```tool_call ````, `<tool_call>...</tool_call>` และ fallback บล็อกโค้ดระบุพาธไฟล์ (```` ```python:path/to/file.py ````) เพื่อให้โมเดลที่ไม่มี native `tools` (เช่น `pasadhi/pasadhi-v1`, `gemma3:*`, `deepseek-r1:*`, `openthai:*`, `pathumma:*`) สร้างโฟลเดอร์ เขียนไฟล์ และรันโค้ดจริงใน Workspace ได้
+    - แนบ `[ACTIVE WORKSPACE CONTEXT]` (root path, OS, สิทธิ์ Read/Write/Terminal/Compiler, และโครงสร้างโฟลเดอร์ย่อ) เข้า system prompt และเพิ่มรอบทำงาน Agent loop จาก `8` เป็น `20` รอบ
+  - อัปเกรด [work_gui.py](app/work_gui.py):
+    - เพิ่ม `probe_os_workspace_access()` ตรวจสอบสิทธิ์อ่าน/เขียนจริงจาก OS พร้อมคำแนะนำแก้สิทธิ์เฉพาะ Windows / macOS / Linux
+    - เพิ่ม `agent_permissions()`, `save_agent_permissions()`, `workspace_tree()`, `workspace_fs_action()` (`mkdir`, `create_file`, `delete_file`, `request_access`) โดยยังคงโครงสร้าง return ของ `workspace_permissions()` เดิมไว้
+    - เพิ่ม routes `GET /api/agent-permissions`, `GET /api/workspace-tree`, `POST /api/agent-permissions`, `POST /api/workspace-fs` (บังคับ `X-Pasadhi-Session` และปฏิเสธ `403` เมื่อปิดสิทธิ์เขียน) และต่อสาย `workspace_read`/`workspace_write`/`auto_approve_writes`/`on_workspace_changed` เข้า `execute()` (`chat`) และ `run_independent_bot_command()`
+  - อัปเกรด [probe.py](app/probe.py): ขยาย `_windows_gpu_npu_pct()` ให้อ่าน `Win32_PerfFormattedData_PerfDisk_PhysicalDisk` (`PercentDiskTime`) มาเป็น `active_io_pct` ของ HDD ในการเรียก PowerShell รอบเดียว (ไม่เพิ่มโปรเซส) และแก้ `_initial_accelerators()` คืน `hdd_active_pct: None`
+  - อัปเกรด UI ([index.html](app/work_ui/index.html), [work.css](app/work_ui/work.css), [work.js](app/work_ui/work.js)):
+    - เพิ่มแถบ `#agent-ws-bar` บนหน้าแชตแสดงพาธ Workspace, OS, สถานะสิทธิ์ อ่าน/เขียน/รันโค้ด, ปุ่ม **`📁 Files Tree`** และปุ่ม **`🔐 ขอสิทธิ์`**
+    - เพิ่มแท็บที่ 4 **`📁 Files`** (`#side-tab-files`) ใน Side Window แสดงโครงสร้างโฟลเดอร์/ไฟล์แบบ Hierarchy (ย่อ/ขยายโฟลเดอร์, คลิกเปิดดูใน Viewer, สร้างโฟลเดอร์/ไฟล์ใหม่, ลบไฟล์) อัปเดตสดเมื่อ AI Agent แก้ไข Workspace (ใช้ `createElement` + `textContent` ไม่มี `innerHTML`)
+    - เพิ่มหน้าต่าง `<dialog id="ws-perm-dialog">` ขอรับสิทธิ์อ่าน/เขียน/รันโค้ด/อนุมัติเขียนอัตโนมัติใน Workspace ตาม OS พร้อมปุ่ม **`✓ อนุญาต Full AI Agent ทั้งหมด`**
+  - เพิ่มชุดทดสอบ `test_full_ai_agent_writes_project_and_runs_code_even_without_native_tools` และ `test_cross_os_agent_permissions_and_workspace_tree_api` ใน [test_work.py](app/test_work.py)
+- **วันเวลา:** 2026-12-25 19:17 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `node --check app/work_ui/work.js`: exit `0`
+  - `scan_kev.py` (`D:\Projects\#CVE\known_exploited_vulnerabilities 09-02-2026.csv`, 1,810 records): `Matches found: 0` (exit `0`)
+  - `pytest` (`app/test_work.py`, `app/test_work_vps.py`, `app/test_bot_models_workspace.py`, `app/test_core_runtime.py`): **`76 passed in 47.06s`** (exit `0`)
+  - `probe.live_performance(blocking_accel=True)['by_key']['hdd']`: คืนทั้ง `pct: 89.2`, `io_mb_s: 0.0`, `active_io_pct: 0.0`
+- **ค้าง/ต่อไป:**
+  - การเปลี่ยนแปลงทั้งหมด (`probe.py`, `work_agent.py`, `work_gui.py`, `work_ui/*`, `test_work.py`, `docs/registration/huggingface_zenodo/README.md`) พร้อม commit/push ขึ้น GitHub `main` เมื่อผู้ใช้สั่ง
+
+---
+
+## 2026-12-25 18:22 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เผยแพร่โมเดล **`campong/PASADHI-v1-0.25B-MatrixFlds3D`** ขึ้น **Hugging Face Hub** สำเร็จครบทั้ง 12 ไฟล์ (`HTTP 200`)
+- **วิธีแก้ไข:**
+  - ติดตั้ง `huggingface_hub` และใช้ `HF_TOKEN` จาก `.env` (`[HuggingFace]`, ยืนยันสิทธิ์บัญชี `campong` โดยไม่แสดงหรือบันทึกค่า token)
+  - สร้าง Public Model Repository `campong/PASADHI-v1-0.25B-MatrixFlds3D` และอัปโหลดชุดไฟล์สาธารณะ 12 รายการ (`README.md`, `config.json`, `LICENSE`, `CITATION.cff`, `matrix_flds_3d.py`, `native_field3d.cpp`, `router.py`, `router-v0.1.json`, `benchmark-docker-100concurrent-unbiased.json`, `benchmark-matrixflds3d.json`, `benchmark-v0.1-10rounds.json`, `PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf`) ขึ้นสาขา `main`
+  - ระบุสถานะจริง (`weights: null`, `architecture_spec_and_verified_kernels`) พร้อมเชื่อม Zenodo DOI (`10.5281/zenodo.25219440`) และ Ollama Registry (`https://ollama.com/pasadhi/pasadhi-v1`)
+- **วันเวลา:** 2026-12-25 18:22 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - Live URL: `https://huggingface.co/campong/PASADHI-v1-0.25B-MatrixFlds3D` (**HTTP `200`**)
+  - Commit: `https://huggingface.co/campong/PASADHI-v1-0.25B-MatrixFlds3D/commit/3e2b95137840686f114f287f6462cececf9801a3`
+  - ตรวจไฟล์บน Hub (`list_repo_files`): พบครบทั้ง 12 รายการ + `.gitattributes` (`MISSING_REMOTE: []`)
+  - `scan_kev.py` (`D:\Projects\#CVE\known_exploited_vulnerabilities 09-02-2026.csv`, 1,810 records): `Matches found: 0` (exit `0`)
+- **ค้าง/ต่อไป:**
+  - (ทางเลือก) หากสร้าง Organization `pasadhi` บน Hugging Face ภายหลัง สามารถย้าย (Transfer) repo นี้จาก `campong/PASADHI-v1-0.25B-MatrixFlds3D` เข้า `pasadhi/` ได้ทันทีจากหน้า Settings
+  - เมื่อเทรนน้ำหนัก `PASADHI-v1-0.25B` เสร็จ (Phase 2) ให้อัปโหลด `model.safetensors`, `tokenizer.json` และ GGUF ลง repo เดิม
+  - การเปลี่ยนแปลงภายใน repo ท้องถิ่น (`probe.py`, `work_gui.py`, `work_ui/*`, `docs/registration/huggingface_zenodo/README.md`) ยังไม่ได้ commit/push ขึ้น GitHub `main`
+
+---
+
+## 2026-12-25 18:14 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** อัปเดต Model Card และเตรียมชุดไฟล์ 12 รายการสำหรับขึ้นทะเบียน `pasadhi/PASADHI-v1-0.25B-MatrixFlds3D` บน Hugging Face Hub (รอผู้ใช้เข้าสู่ระบบ)
+- **วิธีแก้ไข:**
+  - เพิ่มลิงก์ **Ollama Registry** (`https://ollama.com/pasadhi/pasadhi-v1` / `ollama run pasadhi/pasadhi-v1`) ลงในส่วนหัวของ [README.md](docs/registration/huggingface_zenodo/README.md) โดยคงข้อมูลสถานะจริง (`weights: null`, `architecture_spec_and_verified_kernels`), ตัวเลข Benchmark, MIT License และ Zenodo DOI (`10.5281/zenodo.25219440`) ครบถ้วน
+  - คัดลอกไฟล์สาธารณะ 12 รายการ (`README.md`, `config.json`, `LICENSE`, `CITATION.cff`, `matrix_flds_3d.py`, `native_field3d.cpp`, `router.py`, `router-v0.1.json`, `benchmark-docker-100concurrent-unbiased.json`, `benchmark-matrixflds3d.json`, `benchmark-v0.1-10rounds.json`, `PASADHI-v1-0.25B-MatrixFlds3D-White-Paper.pdf`) ไปยังพื้นที่เตรียมอัปโหลด
+  - เปิดหน้า Hugging Face (`https://huggingface.co/new`) ผ่าน browser subagent เพื่อเตรียมสร้าง Repository `pasadhi/PASADHI-v1-0.25B-MatrixFlds3D` แต่ระบบเปลี่ยนเส้นทางไปยังหน้าเข้าสู่ระบบ จึงหยุดรอให้ผู้ใช้ล็อกอินด้วยตนเอง
+- **วันเวลา:** 2026-12-25 18:14 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - เตรียมไฟล์ครบ 12/12 รายการ (`missing_count=0`) และเปิดหน้าเข้าสู่ระบบ Hugging Face พร้อมในหน้าต่างเบราว์เซอร์แล้ว
+- **ค้าง/ต่อไป:**
+  - รอผู้ใช้เข้าสู่ระบบ Hugging Face ในหน้าต่างเบราว์เซอร์ จากนั้นดำเนินการสร้าง Organization `pasadhi` (หากยังไม่มี), สร้าง Public Model Repo `pasadhi/PASADHI-v1-0.25B-MatrixFlds3D`, และอัปโหลดทั้ง 12 ไฟล์ขึ้น `main`
+
+---
+
+## 2026-12-25 18:11 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เพิ่มการแสดงค่า Performance แบบเรียลไทม์เป็น `%` ครบทั้ง **CPU, RAM, HDD, GPU, TPU, NPU, QPU** ใน PASADHI Work (แถบบนแสดงทุกหน้า + แผง 7 การ์ด + กราฟ 7 เส้นใน Dashboard)
+- **วิธีแก้ไข:**
+  - เพิ่ม `live_performance()` และระบบสุ่มค่า Accelerator แบบไม่บล็อกเธรด HTTP (`_get_accelerators_cached()`, `_sample_accelerators_once()`, cache TTL `4.0 s`) ใน [probe.py](app/probe.py) โดยขยาย `_AI_NAME` ให้ตรวจจับ `QPU|Quantum` ด้วย
+    - **CPU / RAM:** วัดสดผ่าน `psutil`
+    - **HDD:** คำนวณพื้นที่ใช้จริง (%) + อัตรา I/O สด (`MB/s`) จาก `disk_io_counters()`
+    - **GPU / NPU:** อ่านค่าสดจาก `nvidia-smi` / Linux `sysfs` (`gpu_busy_percent`, `npu_busy_time_us`) / Windows `Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine` (เรียก PowerShell ครั้งเดียวทั้ง GPU+NPU แบบ `CREATE_NO_WINDOW`, ไม่ใช้ `shell=True`)
+    - **TPU / QPU:** ตรวจจับอุปกรณ์จริง (`Edge TPU`/`Coral`, `/dev/apex_*`, `QPU`/`Quantum`, `PASADHI_QPU_DEVICE`) และระบุสถานะอย่างตรงไปตรงมา (`วัดสด` / `พร้อม` / `ไม่พบ`) โดยไม่สร้างตัวเลขปลอม
+  - เพิ่ม `Workspace.performance_snapshot()` และ endpoint `GET /api/performance` (ป้องกันด้วย `WorkRequest.guard()` ต้องมี `X-Pasadhi-Session`) พร้อมรวมข้อมูลทั้ง 7 หน่วยเข้า `dashboard_snapshot()` (`local.performance`, `local.live_usage.*_used_pct`) ใน [work_gui.py](app/work_gui.py)
+  - เพิ่มแถบ Live Performance Ribbon ด้านบน (`#perf-ribbon`, คลิกเพื่อเปิด Dashboard) และแผงการ์ด 7 หน่วย (`#dash-perf-panel` / `.perf-grid`) ใน [index.html](app/work_ui/index.html) พร้อมสไตล์ครบ 7 ธีมรวม `dark`, `bw`, `blind` ใน [work.css](app/work_ui/work.css)
+  - เพิ่ม `renderLivePerformance()`, `refreshPerformance()` (poll ทุก `2.5 s` เมื่ออยู่นอก Dashboard และใช้ `dashboard_snapshot()` ทุก `2.0 s` เมื่อเปิด Dashboard) และขยายกราฟ `โหลดเครื่องนี้ (%)` เป็น 7 เส้นใน [work.js](app/work_ui/work.js) โดยใช้ `textContent` และ clamp `0..100%` (ไม่ใช้ `innerHTML`)
+  - เพิ่มชุดทดสอบ `test_live_performance_returns_all_seven_metrics_in_percent_and_dashboard_integration` ใน [test_work.py](app/test_work.py)
+- **วันเวลา:** 2026-12-25 18:11 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - `probe.live_performance()` (warm `hardware_summary()`): **`1.3 ms`** ไม่บล็อก HTTP (`{'cpu': 25.1, 'ram': 82.0, 'hdd': 89.2, 'gpu': 0.0, 'tpu': 0.0, 'npu': 0.0, 'qpu': 0.0}`)
+  - `node --check app/work_ui/work.js`: exit `0`
+  - `scan_kev.py` (`D:\Projects\#CVE\known_exploited_vulnerabilities 09-02-2026.csv`, 1,810 records): `Matches found: 0` (exit `0`)
+  - `pytest` (`app/test_work.py`, `app/test_work_vps.py`, `app/test_bot_models_workspace.py`, `app/test_core_runtime.py`): **`74 passed in 38.52s`** (exit `0`) รวมตรวจ `GET /api/performance` คืน `403` เมื่อไม่มี token และ `200` เมื่อมี token
+- **ค้าง/ต่อไป:**
+  - ยังไม่ได้ commit/push ขึ้น GitHub `main` (รอคำสั่งผู้ใช้) และสามารถเพิ่มตัวนับสดสำหรับ TPU/QPU เมื่อเชื่อมต่อฮาร์ดแวร์ที่มี driver counter รองรับ
+
+---
+
 ## 2026-12-25 18:06 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** เพิ่มโมเดล `pasadhi/pasadhi-v1` (`ollama run pasadhi/pasadhi-v1`) เข้าแค็ตตาล็อก AI Model ที่ลงนาม PQC บน GitHub และปักหมุดให้อยู่ลำดับแรกเสมอทั้งฝั่ง Catalog, Backend, UI และเอกสาร
 - **วิธีแก้ไข:**

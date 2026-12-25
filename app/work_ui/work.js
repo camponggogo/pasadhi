@@ -2370,6 +2370,12 @@ async function poll() {
         $('diff').textContent = value.diff;
         if (!$('review').open) $('review').showModal();
       }
+      if (kind === 'agent-permissions' && typeof renderAgentPermissions === 'function') {
+        renderAgentPermissions(value);
+      }
+      if (kind === 'workspace-tree' && typeof renderWorkspaceTree === 'function') {
+        renderWorkspaceTree(value);
+      }
       if (kind === 'done') finish();
     }
   } catch (error) { finish(); status(error.message); }
@@ -2517,11 +2523,80 @@ function setGaugeArc(id, pct) {
   el.setAttribute('stroke-dashoffset', offset.toFixed(2));
 }
 
+const PERF_KEYS = ['cpu', 'ram', 'hdd', 'gpu', 'tpu', 'npu', 'qpu'];
+let perfBusy = false;
+
+function renderLivePerformance(perf) {
+  if (!perf || typeof perf !== 'object') return;
+  const byKey = perf.by_key || {};
+  const list = Array.isArray(perf.metrics) ? perf.metrics : [];
+  for (const key of PERF_KEYS) {
+    const m = byKey[key] || list.find(item => item.key === key) || {
+      key, label: key.toUpperCase(), pct: 0, available: false, measured: false, detail: 'ไม่มีข้อมูล',
+    };
+    const pct = Math.max(0, Math.min(100, Number(m.pct) || 0));
+    const pctShort = `${Math.round(pct)}%`;
+    const pctFull = `${pct.toFixed(1)}%`;
+    const available = m.available !== false;
+    const measured = Boolean(m.measured);
+    const badgeText = measured ? 'วัดสด' : (available ? 'พร้อม' : 'ไม่พบ');
+    const tip = `${m.label || key.toUpperCase()}: ${pctFull} (${badgeText}) · ${m.detail || ''} — คลิกเพื่อเปิด Dashboard`;
+
+    const rVal = $(`ribbon-perf-${key}`);
+    if (rVal) rVal.textContent = pctShort;
+    const rBar = $(`ribbon-bar-${key}`);
+    if (rBar) rBar.style.width = `${pct}%`;
+    const chip = document.querySelector(`.perf-chip[data-perf-key="${key}"]`);
+    if (chip) {
+      chip.classList.toggle('unavailable', !available);
+      chip.title = tip;
+    }
+
+    const pVal = $(`perf-val-${key}`);
+    if (pVal) pVal.textContent = pctFull;
+    const pBar = $(`perf-bar-${key}`);
+    if (pBar) pBar.style.width = `${pct}%`;
+    const pSub = $(`perf-sub-${key}`);
+    if (pSub) pSub.textContent = m.detail || (available ? 'พร้อมใช้งาน' : 'ไม่พบอุปกรณ์');
+    const pBadge = $(`perf-badge-${key}`);
+    if (pBadge) {
+      pBadge.textContent = badgeText;
+      pBadge.className = 'perf-badge ' + (measured ? 'active' : (available ? 'ready' : 'off'));
+    }
+    const card = document.querySelector(`.perf-card[data-perf-key="${key}"]`);
+    if (card) card.classList.toggle('unavailable', !available);
+  }
+  const stamp = $('dash-perf-updated');
+  if (stamp) {
+    const dt = perf.timestamp ? new Date(perf.timestamp * 1000) : new Date();
+    stamp.textContent = `อัปเดต ${dt.toTimeString().slice(0, 8)}`;
+  }
+}
+
+async function refreshPerformance() {
+  if (perfBusy || !token || stopped) return;
+  perfBusy = true;
+  try {
+    renderLivePerformance(await api('performance'));
+  } catch {
+    // Keep last displayed reading without interrupting active tasks
+  } finally {
+    perfBusy = false;
+  }
+}
+
+for (const chip of document.querySelectorAll('.perf-chip')) {
+  chip.addEventListener('click', () => view('dashboard'));
+}
+if (token) void refreshPerformance();
+
 function applyDashScope() {
   const kpis = $('dash-pool-kpis');
+  const perfPanel = $('dash-perf-panel');
   const gauges = $('dash-gauges-panel');
   const nodesPanel = $('dash-nodes-panel');
   if (kpis) kpis.hidden = dashScope === 'local';
+  if (perfPanel) perfPanel.hidden = dashScope === 'pool';
   if (gauges) gauges.hidden = dashScope === 'pool';
   if (nodesPanel) nodesPanel.hidden = dashScope === 'local';
 }
@@ -2545,7 +2620,10 @@ function renderDashLegend() {
   if (!box) return;
   const items = dashTsMode === 'pool'
     ? [['lg-cpu', 'Pool CPU (คอร์)'], ['lg-ram', 'Pool RAM (GiB)'], ['lg-gpu', 'Pool VRAM (GiB)']]
-    : [['lg-cpu', 'Host CPU Load (%)'], ['lg-ram', 'Host RAM Used (%)'], ['lg-gpu', 'CPU Quota แชร์ (%)']];
+    : [
+        ['lg-cpu', 'CPU (%)'], ['lg-ram', 'RAM (%)'], ['lg-hdd', 'HDD (%)'],
+        ['lg-gpu', 'GPU (%)'], ['lg-tpu', 'TPU (%)'], ['lg-npu', 'NPU (%)'], ['lg-qpu', 'QPU (%)'],
+      ];
   box.replaceChildren(...items.map(([cls, text]) => {
     const span = document.createElement('span');
     const dot = document.createElement('i');
@@ -2571,9 +2649,13 @@ function drawTimeSeriesGraph() {
         {key: 'pool_vram', color: '#d47b1c', fill: 'rgba(212,123,28,0.10)', label: 'VRAM'},
       ]
     : [
-        {key: 'cpu_used', color: '#5a389e', fill: 'rgba(90,56,158,0.14)', label: 'CPU%'},
-        {key: 'ram_used', color: '#1e8a7a', fill: 'rgba(30,138,122,0.12)', label: 'RAM%'},
-        {key: 'cpu_share', color: '#d47b1c', fill: 'rgba(212,123,28,0.08)', label: 'Share%'},
+        {key: 'cpu_used', color: '#5a389e', fill: 'rgba(90,56,158,0.10)', label: 'CPU%'},
+        {key: 'ram_used', color: '#1e8a7a', fill: 'rgba(30,138,122,0.08)', label: 'RAM%'},
+        {key: 'hdd_used', color: '#3a6bc7', fill: 'rgba(58,107,199,0.06)', label: 'HDD%'},
+        {key: 'gpu_used', color: '#d47b1c', fill: 'rgba(212,123,28,0.06)', label: 'GPU%'},
+        {key: 'tpu_used', color: '#0891b2', fill: 'rgba(8,145,178,0.05)', label: 'TPU%'},
+        {key: 'npu_used', color: '#db2777', fill: 'rgba(219,39,119,0.05)', label: 'NPU%'},
+        {key: 'qpu_used', color: '#7c3aed', fill: 'rgba(124,58,237,0.05)', label: 'QPU%'},
       ];
 
   let maxVal = dashTsMode === 'usage' ? 100 : 4;
@@ -2651,7 +2733,7 @@ function drawTimeSeriesGraph() {
     if ($('dash-ts-hover')) {
       $('dash-ts-hover').textContent = dashTsMode === 'pool'
         ? `[${pt.time}] Pool CPU ${pt.pool_cpu.toFixed(1)} คอร์ · RAM ${pt.pool_ram.toFixed(2)} GiB · VRAM ${pt.pool_vram.toFixed(2)} GiB`
-        : `[${pt.time}] เครื่องนี้ CPU ${pt.cpu_used.toFixed(1)}% · RAM ${pt.ram_used.toFixed(1)}% · แชร์ CPU ${pt.cpu_share}%`;
+        : `[${pt.time}] CPU ${pt.cpu_used.toFixed(1)}% · RAM ${pt.ram_used.toFixed(1)}% · HDD ${pt.hdd_used.toFixed(1)}% · GPU ${pt.gpu_used.toFixed(1)}% · TPU ${pt.tpu_used.toFixed(1)}% · NPU ${pt.npu_used.toFixed(1)}% · QPU ${pt.qpu_used.toFixed(1)}%`;
     }
   }
 }
@@ -2735,7 +2817,11 @@ function renderDashboard(data) {
   if ($('kpi-pool-vram')) $('kpi-pool-vram').textContent = `${Number(pOff.gpu_vram_gib || 0).toFixed(2)} GiB`;
   if ($('kpi-local-impact')) $('kpi-local-impact').textContent = `Impact (60^4): ${off.impact_sexa || '0;00,00'}`;
   if ($('kpi-pool-disk')) $('kpi-pool-disk').textContent = `${Number(pOff.disk_gib || 0).toFixed(2)} GiB`;
-  if ($('kpi-host-live')) $('kpi-host-live').textContent = `โหลดจริงเครื่องนี้ CPU ${live.cpu_used_pct ?? 0}% · RAM ${live.ram_used_pct ?? 0}%`;
+  if ($('kpi-host-live')) {
+    $('kpi-host-live').textContent =
+      `CPU ${live.cpu_used_pct ?? 0}% · RAM ${live.ram_used_pct ?? 0}% · HDD ${live.hdd_used_pct ?? 0}% · GPU ${live.gpu_used_pct ?? 0}%`;
+  }
+  if (loc.performance) renderLivePerformance(loc.performance);
 
   const pill = $('dash-share-pill');
   if (pill) {
@@ -2778,6 +2864,11 @@ function renderDashboard(data) {
     pool_vram: Number(pOff.gpu_vram_gib || 0),
     cpu_used: Number(live.cpu_used_pct || 0),
     ram_used: Number(live.ram_used_pct || 0),
+    hdd_used: Number(live.hdd_used_pct || 0),
+    gpu_used: Number(live.gpu_used_pct || 0),
+    tpu_used: Number(live.tpu_used_pct || 0),
+    npu_used: Number(live.npu_used_pct || 0),
+    qpu_used: Number(live.qpu_used_pct || 0),
     cpu_share: cpuPct,
   });
   if (dashHistory.length > DASH_MAX_POINTS) dashHistory.shift();
@@ -2882,6 +2973,9 @@ window.addEventListener('resize', () => {
 setInterval(() => {
   if (!stopped && token && !$('dashboard')?.hidden) void refreshDashboard();
 }, 2000);
+setInterval(() => {
+  if (!stopped && token && $('dashboard')?.hidden) void refreshPerformance();
+}, 2500);
 
 
 // === Internal Browser (Permission-Gated) + Local PASADHI Domains ===
@@ -4277,18 +4371,238 @@ function setSideWindow(open, tab = null) {
 }
 
 function switchSideTab(tab) {
-  sideTab = tab === 'terminal' ? 'terminal' : (tab === 'browser' ? 'browser' : 'viewer');
+  sideTab = ['files', 'terminal', 'browser'].includes(tab) ? tab : 'viewer';
   for (const btn of document.querySelectorAll('[data-side-tab]')) {
     btn.classList.toggle('active', btn.dataset.sideTab === sideTab);
   }
   if ($('side-tab-viewer')) $('side-tab-viewer').hidden = sideTab !== 'viewer';
+  if ($('side-tab-files')) $('side-tab-files').hidden = sideTab !== 'files';
   if ($('side-tab-terminal')) $('side-tab-terminal').hidden = sideTab !== 'terminal';
   if ($('side-tab-browser')) $('side-tab-browser').hidden = sideTab !== 'browser';
   if (sideTab !== 'terminal') stopTermPolling();
+  if (sideTab === 'files') void loadWorkspaceTree();
   void loadTerminalStatus().then(() => {
     if (sideOpen && sideTab === 'terminal') void ensureTerminalSession(false);
   });
 }
+
+// === Full AI Agent Workspace Directory Hierarchy & Cross-OS Permission Flow ===
+let lastAgentPerms = null;
+const wsCollapsedDirs = new Set();
+
+function formatTreeSize(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function renderAgentPermissions(perms) {
+  if (!perms || typeof perms !== 'object') return;
+  lastAgentPerms = perms;
+  const osInfo = perms.os_access || {};
+  const wsPath = perms.workspace || osInfo.path || '-';
+  if ($('agent-ws-path')) {
+    $('agent-ws-path').textContent = wsPath;
+    $('agent-ws-path').title = wsPath;
+  }
+  if ($('ws-tree-root')) {
+    $('ws-tree-root').textContent = wsPath;
+    $('ws-tree-root').title = wsPath;
+  }
+  if ($('agent-ws-os')) {
+    $('agent-ws-os').textContent = osInfo.os_name || 'OS';
+    $('agent-ws-os').className = 'perm-pill ' + ((osInfo.readable && osInfo.writable) ? 'ok' : 'off');
+    $('agent-ws-os').title = osInfo.hint || `${osInfo.os_name || 'OS'} · อ่าน=${osInfo.readable ? 'ได้' : 'ไม่ได้'} · เขียน=${osInfo.writable ? 'ได้' : 'ไม่ได้'}`;
+  }
+  const setPill = (id, label, ok) => {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = ok ? `✓ ${label}` : `✕ ${label}`;
+    el.className = 'perm-pill ' + (ok ? 'ok' : 'off');
+  };
+  setPill('perm-pill-read', 'อ่าน', Boolean(perms.read));
+  setPill('perm-pill-write', 'เขียน', Boolean(perms.write));
+  setPill('perm-pill-exec', 'รันโค้ด', Boolean(perms.execute));
+  if ($('ws-tree-os-status')) {
+    const rwOk = Boolean(osInfo.readable && osInfo.writable);
+    $('ws-tree-os-status').textContent = rwOk
+      ? `${osInfo.os_name || 'OS'}: อ่าน/เขียนได้`
+      : `${osInfo.os_name || 'OS'}: สิทธิ์ถูกจำกัด`;
+    $('ws-tree-os-status').className = 'perm-pill ' + (rwOk ? 'ok' : 'off');
+    $('ws-tree-os-status').title = osInfo.hint || osInfo.error || '';
+  }
+  if ($('ws-perm-os-label')) {
+    $('ws-perm-os-label').textContent = `ระบบปฏิบัติการ: ${osInfo.os_name || 'OS'} — เลือกสิทธิ์ที่อนุญาตให้ AI Agent ทำงานภายใน Workspace`;
+  }
+  if ($('ws-perm-path')) $('ws-perm-path').textContent = wsPath;
+  if ($('ws-perm-os-status')) {
+    $('ws-perm-os-status').textContent =
+      `สถานะจาก OS: ${osInfo.exists ? 'พบโฟลเดอร์' : 'ยังไม่มีโฟลเดอร์'} · อ่าน: ${osInfo.readable ? 'ได้' : 'ไม่ได้'} · เขียน: ${osInfo.writable ? 'ได้' : 'ไม่ได้'}`;
+  }
+  if ($('ws-perm-os-hint')) {
+    const hintText = osInfo.hint || osInfo.error || '';
+    $('ws-perm-os-hint').hidden = !hintText;
+    $('ws-perm-os-hint').textContent = hintText;
+  }
+  if ($('ws-perm-read')) $('ws-perm-read').checked = Boolean(perms.read);
+  if ($('ws-perm-write')) $('ws-perm-write').checked = Boolean(perms.write);
+  if ($('ws-perm-exec')) $('ws-perm-exec').checked = Boolean(perms.execute);
+  if ($('ws-perm-auto-write')) $('ws-perm-auto-write').checked = Boolean(perms.auto_approve_writes);
+}
+
+async function loadAgentPermissions() {
+  if (!token) return null;
+  try {
+    const perms = await api('agent-permissions');
+    renderAgentPermissions(perms);
+    return perms;
+  } catch {
+    return null;
+  }
+}
+
+async function openWsPermDialog() {
+  await loadAgentPermissions();
+  const dlg = $('ws-perm-dialog');
+  if (dlg && !dlg.open) dlg.showModal();
+}
+
+async function saveAgentPermissionsFromDialog(grantAll = false) {
+  const payload = grantAll
+    ? {read: true, write: true, execute: true, allow_compilers: true, auto_approve_writes: true, consent_acknowledged: true}
+    : {
+        read: Boolean($('ws-perm-read')?.checked),
+        write: Boolean($('ws-perm-write')?.checked),
+        execute: Boolean($('ws-perm-exec')?.checked),
+        allow_compilers: Boolean($('ws-perm-exec')?.checked),
+        auto_approve_writes: Boolean($('ws-perm-auto-write')?.checked),
+        consent_acknowledged: true,
+      };
+  const saved = await api('agent-permissions', payload);
+  renderAgentPermissions(saved);
+  await api('workspace-fs', {action: 'request_access'}).then(res => {
+    if (res?.permissions) renderAgentPermissions(res.permissions);
+    if (res?.tree) renderWorkspaceTree(res.tree);
+  }).catch(() => {});
+  if ($('ws-perm-dialog')?.open) $('ws-perm-dialog').close();
+  void loadTerminalStatus();
+  status(grantAll ? 'อนุญาต Full AI Agent (อ่าน / เขียน / รันโค้ด) เรียบร้อยแล้ว' : 'บันทึกสิทธิ์ Workspace แล้ว');
+}
+
+function buildTreeNodes(items, wsRoot) {
+  const ul = document.createElement('ul');
+  ul.className = 'ws-tree-list';
+  for (const node of items || []) {
+    const li = document.createElement('li');
+    const row = document.createElement('div');
+    row.className = 'ws-tree-row ' + (node.kind === 'dir' ? 'ws-tree-dir' : 'ws-tree-file');
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ws-tree-btn';
+    btn.title = node.path;
+    if (node.kind === 'dir') {
+      const collapsed = wsCollapsedDirs.has(node.path);
+      btn.textContent = `${collapsed ? '▸' : '▾'} 📁 ${node.name}/`;
+      btn.onclick = () => {
+        if (wsCollapsedDirs.has(node.path)) wsCollapsedDirs.delete(node.path);
+        else wsCollapsedDirs.add(node.path);
+        if (lastWorkspaceTree) renderWorkspaceTree(lastWorkspaceTree);
+      };
+      row.appendChild(btn);
+      li.appendChild(row);
+      if (!collapsed && Array.isArray(node.children) && node.children.length) {
+        const sub = buildTreeNodes(node.children, wsRoot);
+        sub.className = 'ws-tree-children';
+        li.appendChild(sub);
+      }
+    } else {
+      btn.textContent = `📄 ${node.name}`;
+      btn.onclick = handle(() => previewInSideWindow({workspace: wsRoot, path: node.path}));
+      const sz = document.createElement('span');
+      sz.className = 'ws-tree-size';
+      sz.textContent = formatTreeSize(node.size);
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'ws-tree-del';
+      del.title = `ลบไฟล์ ${node.path}`;
+      del.textContent = '×';
+      del.onclick = handle(async () => {
+        if (!window.confirm(`ต้องการลบไฟล์ ${node.path} ใน Workspace หรือไม่?`)) return;
+        const res = await api('workspace-fs', {action: 'delete_file', path: node.path});
+        if (res?.tree) renderWorkspaceTree(res.tree);
+        status(`ลบไฟล์ ${node.path} แล้ว`);
+      });
+      row.append(btn, sz, del);
+      li.appendChild(row);
+    }
+    ul.appendChild(li);
+  }
+  return ul;
+}
+
+let lastWorkspaceTree = null;
+function renderWorkspaceTree(data) {
+  if (!data || typeof data !== 'object') return;
+  lastWorkspaceTree = data;
+  if (data.permissions) renderAgentPermissions(data.permissions);
+  const body = $('ws-tree-body');
+  if (!body) return;
+  if ($('ws-tree-summary')) {
+    const trunc = data.truncated ? ' (แสดงบางส่วน)' : '';
+    $('ws-tree-summary').textContent = `โฟลเดอร์ ${data.total_dirs || 0} · ไฟล์ ${data.total_files || 0}${trunc}`;
+  }
+  body.replaceChildren();
+  if (!Array.isArray(data.tree) || !data.tree.length) {
+    const empty = document.createElement('p');
+    empty.className = 'device-note';
+    empty.textContent = data.permissions?.read === false
+      ? 'ปิดสิทธิ์อ่าน Workspace อยู่ — กด “🔐 สิทธิ์ OS” เพื่ออนุญาต'
+      : 'ยังไม่มีไฟล์ใน Workspace นี้ — สั่ง AI Agent ให้สร้างโปรเจกต์หรือกด “+ ไฟล์ใหม่” ได้เลย';
+    body.appendChild(empty);
+    return;
+  }
+  body.appendChild(buildTreeNodes(data.tree, data.root || $('workspace')?.value?.trim() || ''));
+}
+
+async function loadWorkspaceTree() {
+  if (!token) return;
+  try {
+    renderWorkspaceTree(await api('workspace-tree'));
+  } catch (error) {
+    if ($('ws-tree-body')) {
+      const p = document.createElement('p');
+      p.className = 'device-note';
+      p.textContent = error.message;
+      $('ws-tree-body').replaceChildren(p);
+    }
+  }
+}
+
+if ($('chat-open-files-tree')) $('chat-open-files-tree').onclick = () => setSideWindow(true, 'files');
+if ($('open-ws-perm-btn')) $('open-ws-perm-btn').onclick = handle(openWsPermDialog);
+if ($('ws-tree-perm-btn')) $('ws-tree-perm-btn').onclick = handle(openWsPermDialog);
+if ($('ws-perm-cancel')) $('ws-perm-cancel').onclick = () => $('ws-perm-dialog')?.close();
+if ($('ws-perm-save')) $('ws-perm-save').onclick = handle(() => saveAgentPermissionsFromDialog(false));
+if ($('ws-perm-grant-all')) $('ws-perm-grant-all').onclick = handle(() => saveAgentPermissionsFromDialog(true));
+if ($('ws-tree-refresh')) $('ws-tree-refresh').onclick = handle(loadWorkspaceTree);
+if ($('ws-tree-mkdir')) $('ws-tree-mkdir').onclick = handle(async () => {
+  const rel = window.prompt('ชื่อโฟลเดอร์ใหม่ใน Workspace (เช่น src/app):', '');
+  if (!rel || !rel.trim()) return;
+  const res = await api('workspace-fs', {action: 'mkdir', path: rel.trim()});
+  if (res?.tree) renderWorkspaceTree(res.tree);
+  status(`สร้างโฟลเดอร์ ${rel.trim()} แล้ว`);
+});
+if ($('ws-tree-newfile')) $('ws-tree-newfile').onclick = handle(async () => {
+  const rel = window.prompt('ชื่อไฟล์ใหม่ใน Workspace (เช่น hello.py):', '');
+  if (!rel || !rel.trim()) return;
+  const res = await api('workspace-fs', {action: 'create_file', path: rel.trim(), content: ''});
+  if (res?.tree) renderWorkspaceTree(res.tree);
+  status(`สร้างไฟล์ ${rel.trim()} แล้ว`);
+  await previewInSideWindow({workspace: res?.tree?.root || '', path: rel.trim()});
+});
+if (token) void loadAgentPermissions();
 
 if ($('side-window-toggle')) $('side-window-toggle').onclick = () => setSideWindow(!sideOpen);
 if ($('side-window-close')) $('side-window-close').onclick = () => setSideWindow(false);

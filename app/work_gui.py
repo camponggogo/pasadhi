@@ -529,6 +529,53 @@ THEME_LABELS = {
 }
 
 
+def probe_os_workspace_access(ws_path: Path) -> dict:
+    """Check real OS-level read/write permissions for the workspace folder across Windows, macOS, and Linux."""
+    os_name = {'nt': 'Windows'}.get(os.name) or ('macOS' if sys.platform == 'darwin' else 'Linux')
+    resolved = Path(ws_path).expanduser().resolve()
+    exists = resolved.exists()
+    is_dir = resolved.is_dir()
+    readable = bool(is_dir and os.access(resolved, os.R_OK))
+    writable = False
+    error_detail = ''
+    if is_dir:
+        probe_file = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=resolved, prefix='.pasadhi-rw-', delete=False) as tf:
+                probe_file = Path(tf.name)
+                tf.write(b'ok')
+            writable = True
+        except OSError as exc:
+            error_detail = str(exc)[:180]
+        finally:
+            if probe_file is not None:
+                probe_file.unlink(missing_ok=True)
+    elif not exists:
+        parent = resolved.parent
+        writable = bool(parent.is_dir() and os.access(parent, os.W_OK))
+        error_detail = 'ยังไม่พบโฟลเดอร์ Workspace (ระบบสามารถสร้างให้เมื่อกดอนุญาต)'
+
+    hint = ''
+    if not readable or not writable:
+        if os_name == 'Windows':
+            hint = 'Windows: ตรวจสอบ Windows Security → Controlled folder access หรือสิทธิ์ Properties → Security ของโฟลเดอร์นี้'
+        elif os_name == 'macOS':
+            hint = 'macOS: เปิด System Settings → Privacy & Security → Files and Folders แล้วอนุญาต PASADHI เข้าถึงโฟลเดอร์นี้'
+        else:
+            hint = f'Linux: ตรวจสอบสิทธิ์โฟลเดอร์ด้วยคำสั่ง chmod u+rwX "{resolved}" หรือ chown ให้ตรงกับผู้ใช้ปัจจุบัน'
+
+    return {
+        'os_name': os_name,
+        'path': str(resolved),
+        'exists': exists,
+        'is_dir': is_dir,
+        'readable': readable,
+        'writable': writable,
+        'hint': hint,
+        'error': error_detail,
+    }
+
+
 class Workspace:
     def __init__(self, storage):
         self.storage = storage
@@ -676,6 +723,143 @@ class Workspace:
             self.write_config(config)
         return {'granted': granted}
 
+    def agent_permissions(self, workspace=None):
+        config, _ = self.read_settings()
+        base_granted = self.workspace_permissions()['granted']
+        raw = config.get('agent_permissions')
+        raw = raw if isinstance(raw, dict) else {}
+        term_perms = self.terminal_permissions()
+        read_ok = raw.get('read', base_granted) is not False
+        write_ok = raw.get('write', base_granted) is not False
+        if not base_granted and 'read' not in raw and 'write' not in raw:
+            read_ok = False
+            write_ok = False
+        auto_approve = raw.get('auto_approve_writes', False) is True
+        consent_ack = raw.get('consent_acknowledged', False) is True
+        ws_path = self.work_workspace(workspace) if workspace else self.work_workspace()
+        os_access = probe_os_workspace_access(ws_path)
+        return {
+            'read': bool(read_ok),
+            'write': bool(write_ok),
+            'execute': bool(term_perms['enabled']),
+            'allow_compilers': bool(term_perms['allow_compilers']),
+            'auto_approve_writes': bool(auto_approve),
+            'consent_acknowledged': bool(consent_ack),
+            'workspace': str(ws_path),
+            'os_access': os_access,
+        }
+
+    def save_agent_permissions(self, payload):
+        current = self.agent_permissions(payload.get('workspace'))
+        read_ok = payload.get('read', current['read']) is True
+        write_ok = payload.get('write', current['write']) is True
+        exec_ok = payload.get('execute', current['execute']) is True
+        allow_compilers = payload.get('allow_compilers', current['allow_compilers']) is True
+        auto_approve = payload.get('auto_approve_writes', current['auto_approve_writes']) is True
+        consent_ack = payload.get('consent_acknowledged', True) is True
+        ws_path = self.work_workspace(payload.get('workspace'))
+        if (read_ok or write_ok) and not ws_path.exists():
+            try:
+                ws_path.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
+        with self.config_lock:
+            config, _ = self.read_settings()
+            config['workspace_permissions'] = {'granted': bool(read_ok or write_ok)}
+            config['agent_permissions'] = {
+                'read': bool(read_ok),
+                'write': bool(write_ok),
+                'auto_approve_writes': bool(auto_approve),
+                'consent_acknowledged': bool(consent_ack),
+            }
+            tp = config.get('terminal_permissions')
+            shell = str(tp.get('default_shell') if isinstance(tp, dict) else 'auto').strip().lower()
+            if shell not in work_terminal.ALLOWED_SHELLS:
+                shell = 'auto'
+            config['terminal_permissions'] = {
+                'enabled': bool(exec_ok),
+                'allow_compilers': bool(allow_compilers),
+                'default_shell': shell,
+            }
+            self.write_config(config)
+        self.audit(
+            'security',
+            'update_agent_permissions',
+            detail=f'read={read_ok}, write={write_ok}, exec={exec_ok}, auto_write={auto_approve}',
+        )
+        res = self.agent_permissions(ws_path)
+        self.emit('agent-permissions', res)
+        return res
+
+    def workspace_tree(self, workspace=None, directory='.', depth=4):
+        ws_path = self.work_workspace(workspace)
+        perms = self.agent_permissions(ws_path)
+        if not ws_path.exists():
+            try:
+                ws_path.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
+        if not perms['read']:
+            return {
+                'root': str(ws_path),
+                'directory': str(directory or '.'),
+                'total_dirs': 0,
+                'total_files': 0,
+                'truncated': False,
+                'tree': [],
+                'text': '(ปิดสิทธิ์อ่านไฟล์ใน Workspace อยู่ — กดขอสิทธิ์เพื่อดูโครงสร้างไฟล์)',
+                'permissions': perms,
+                'os_access': perms['os_access'],
+            }
+        tree = work_agent.build_workspace_tree(ws_path, directory=directory, max_depth=depth)
+        tree['permissions'] = perms
+        tree['os_access'] = perms['os_access']
+        return tree
+
+    def workspace_fs_action(self, payload):
+        action = str(payload.get('action') or '').strip().lower()
+        ws_path = self.work_workspace(payload.get('workspace'))
+        if action == 'request_access':
+            try:
+                ws_path.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass
+            perms = self.agent_permissions(ws_path)
+            tree = self.workspace_tree(ws_path)
+            return {'ok': True, 'permissions': perms, 'tree': tree}
+        perms = self.agent_permissions(ws_path)
+        if not perms['write']:
+            raise PermissionError('ปิดสิทธิ์เขียนไฟล์ใน Workspace อยู่ — กรุณากด “ขอสิทธิ์” เพื่ออนุญาตก่อน')
+        rel = str(payload.get('path') or '').strip().replace('\\', '/').strip('/')
+        if not rel:
+            raise ValueError('กรุณาระบุพาธไฟล์หรือโฟลเดอร์ภายใน Workspace')
+        target = work_agent.workspace_file(ws_path, rel)
+        if action == 'mkdir':
+            target.mkdir(parents=True, exist_ok=True)
+        elif action == 'create_file':
+            content = str(payload.get('content') or '')
+            if '\0' in content or len(content.encode('utf-8')) > work_agent.MAX_FILE:
+                raise ValueError('รองรับไฟล์ข้อความ UTF-8 ไม่เกิน 128 KB')
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target = work_agent.workspace_file(ws_path, rel)
+            with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as tf:
+                tmp = Path(tf.name)
+                tf.write(content.encode('utf-8'))
+            try:
+                os.replace(tmp, target)
+            finally:
+                tmp.unlink(missing_ok=True)
+        elif action == 'delete_file':
+            if not target.is_file():
+                raise ValueError('ไม่พบไฟล์ที่ต้องการลบ')
+            target.unlink()
+        else:
+            raise ValueError(f'ไม่รู้จักคำสั่งจัดการไฟล์: {action}')
+        self.audit('workspace', action, detail=f'path={rel}')
+        tree = self.workspace_tree(ws_path)
+        self.emit('workspace-tree', tree)
+        return {'ok': True, 'path': rel, 'tree': tree}
+
     def skills_view(self, workspace=None):
         return {'skills': work_skills.list_skills(self.config.parent, workspace=workspace)}
 
@@ -718,7 +902,8 @@ class Workspace:
         wp = self.work_profile()
         ws_raw = str(payload.get('workspace') or wp.get('workspace') or '').strip()
         ws_path = self.work_workspace(ws_raw)
-        ws_granted = self.workspace_permissions()['granted'] and bool(ws_raw)
+        agent_perms = self.agent_permissions(ws_path)
+        ws_granted = (agent_perms['read'] or agent_perms['write']) and bool(ws_raw)
         default_model = str(payload.get('model') or wp.get('model') or '').strip()
         vps_state = self.vps_models()
         if not default_model and vps_state.get('active'):
@@ -751,8 +936,12 @@ class Workspace:
                     status=lambda msg: self.emit('status', f'[{bot["name"]}] {msg}'),
                     config_dir=self.config.parent,
                     workspace_granted=ws_granted,
+                    workspace_read=agent_perms['read'] and bool(ws_raw),
+                    workspace_write=agent_perms['write'] and bool(ws_raw),
+                    auto_approve_writes=agent_perms['auto_approve_writes'],
                     on_skills_changed=lambda: self.emit('skills', self.skills_view(ws_path)),
                     on_rag_changed=lambda: self.emit('rag', self.rag_status()),
+                    on_workspace_changed=lambda: self.emit('workspace-tree', self.workspace_tree(ws_path)),
                     media_generator=self._chat_media_generator(lambda _m: None),
                     browser_fetcher=self.browse_url,
                     terminal_runner=_term_tool if term_perms['enabled'] else None,
@@ -1946,20 +2135,28 @@ class Workspace:
         data['broadcasting'] = group in active_broadcasts
         return data
 
+    def performance_snapshot(self, storage=None):
+        root = None
+        if isinstance(storage, dict):
+            selected = storage.get('selected') or []
+            if selected and isinstance(selected[0], str):
+                root = selected[0]
+            elif isinstance(storage.get('root'), str):
+                root = storage['root']
+        if not root:
+            root = str(self.storage)
+        return probe.live_performance(storage_root=root)
+
     def dashboard_snapshot(self):
         _, share = self.read_settings()
         info = probe.hardware_summary()
         storage = self.storage_info(share)
         local_res = self.worker_resources()
         local_offered = local_res.get('offered', {})
-        cpu_used = 0.0
-        ram_used = 0.0
-        try:
-            import psutil
-            cpu_used = round(float(psutil.cpu_percent(interval=None)), 1)
-            ram_used = round(float(psutil.virtual_memory().percent), 1)
-        except Exception:
-            pass
+        perf = self.performance_snapshot(storage=storage)
+        summary_pct = perf.get('summary_pct', {})
+        cpu_used = summary_pct.get('cpu', 0.0)
+        ram_used = summary_pct.get('ram', 0.0)
         disk_total_gib = round(float(storage.get('free_bytes', 0) or 0) / 1024**3, 2)
         if disk_total_gib <= 0:
             disk_total_gib = round(float(info.get('disk_free_gib', 0) or 0), 2)
@@ -2019,7 +2216,16 @@ class Workspace:
                     'disk_gib': disk_total_gib,
                 },
                 'offered': local_offered,
-                'live_usage': {'cpu_used_pct': cpu_used, 'ram_used_pct': ram_used},
+                'live_usage': {
+                    'cpu_used_pct': cpu_used,
+                    'ram_used_pct': ram_used,
+                    'hdd_used_pct': summary_pct.get('hdd', 0.0),
+                    'gpu_used_pct': summary_pct.get('gpu', 0.0),
+                    'tpu_used_pct': summary_pct.get('tpu', 0.0),
+                    'npu_used_pct': summary_pct.get('npu', 0.0),
+                    'qpu_used_pct': summary_pct.get('qpu', 0.0),
+                },
+                'performance': perf,
                 'runtime': local_res.get('runtime', {}),
             },
             'pool': {
@@ -2268,8 +2474,9 @@ class Workspace:
                 recalled = memory.recall(data['prompt']) if memory else None
 
                 enriched_prompt, images_arg, _fetched_urls, _summaries = self.prepare_chat_inputs(data, status=status)
-                ws_granted = self.workspace_permissions()['granted']
                 ws_path = Path(data['workspace']).expanduser()
+                agent_perms = self.agent_permissions(ws_path)
+                ws_granted = agent_perms['read'] or agent_perms['write']
                 term_perms = self.terminal_permissions()
                 self.audit('chat', 'run_chat', detail=f'model={data.get("model")} files={len(_summaries)} prompt={str(data.get("prompt", ""))[:180]}')
 
@@ -2291,9 +2498,13 @@ class Workspace:
                         private_context=recalled,
                         config_dir=self.config.parent,
                         workspace_granted=ws_granted,
+                        workspace_read=agent_perms['read'],
+                        workspace_write=agent_perms['write'],
+                        auto_approve_writes=agent_perms['auto_approve_writes'],
                         documents=(),
                         on_skills_changed=lambda: self.emit('skills', self.skills_view(ws_path)),
                         on_rag_changed=lambda: self.emit('rag', self.rag_status()),
+                        on_workspace_changed=lambda: self.emit('workspace-tree', self.workspace_tree(ws_path)),
                         media_generator=self._chat_media_generator(status),
                         browser_fetcher=self.browse_url,
                         terminal_runner=_term_tool if term_perms['enabled'] else None,
@@ -2641,6 +2852,16 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.respond(200, state.vps_models())
             elif path == '/api/dashboard':
                 self.respond(200, state.dashboard_snapshot())
+            elif path == '/api/performance':
+                self.respond(200, state.performance_snapshot())
+            elif path == '/api/agent-permissions':
+                self.respond(200, state.agent_permissions())
+            elif path == '/api/workspace-tree':
+                qs = parse_qs(urlsplit(self.path).query)
+                directory = (qs.get('directory') or ['.'])[0]
+                raw_depth = (qs.get('depth') or ['4'])[0]
+                depth = int(raw_depth) if str(raw_depth).isdigit() else 4
+                self.respond(200, state.workspace_tree(directory=directory, depth=depth))
             elif path == '/api/fleet':
                 self.respond(200, state.fleet_view())
             elif path == '/api/fleet-groups':
@@ -2717,6 +2938,10 @@ class WorkRequest(BaseHTTPRequestHandler):
                 self.respond(200, state.update_vps_models_catalog())
             elif self.path == '/api/terminal-permissions':
                 self.respond(200, state.save_terminal_permissions(payload))
+            elif self.path == '/api/agent-permissions':
+                self.respond(200, state.save_agent_permissions(payload))
+            elif self.path == '/api/workspace-fs':
+                self.respond(200, state.workspace_fs_action(payload))
             elif self.path == '/api/terminal-run':
                 self.respond(200, state.run_terminal(payload))
             elif self.path == '/api/terminal-session/start':
