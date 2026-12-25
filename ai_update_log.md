@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-12-25 19:54 (Asia/Bangkok)
+- **หัวข้อการแก้ไข:** เผยแพร่ GitHub Release **`v1.1.6`** (`Latest`, ครบ 17 ไฟล์ทุก OS) หลัง rerun `macos-latest` สำเร็จ และโปรโมตลิงก์ดาวน์โหลด `v1.1.6` บน [README.md](README.md) และ Landing Page EN/TH (`web_ready_upload/`)
+- **วิธีแก้ไข:**
+  - สั่ง `gh run rerun 51784774714 --failed` หลัง `macos-latest` รอบแรกติดปัญหาคิว runner เต็ม รอบใหม่ผ่านครบ **8/8 jobs** (`macos-latest`, `windows-latest`, `ubuntu-latest`, `android`, `portable`, `pqc`, `native-engines`, `release`) และเผยแพร่ `v1.1.6` เป็น `Latest` พร้อมไฟล์ติดตั้งครบ 17 รายการ
+  - โปรโมต [README.md](README.md) (ส่วนหัวและแถว `v1.1.6` เป็น `Latest Release`) และซิงก์ตารางดาวน์โหลดใน `D:\Projects\Pasadhi\web_ready_upload\index.html` และ `th\index.html` เพิ่มแถว `Latest · v1.1.6` เหนือ `v1.1.5` โดยทุก URL ตรงกับไฟล์จริงที่เผยแพร่บน GitHub Releases
+- **วันเวลา:** 2026-12-25 19:54 (Asia/Bangkok)
+- **ผลของการแก้ไข:**
+  - GitHub Release **`v1.1.6` (`Latest`)**: https://github.com/camponggogo/pasadhi/releases/tag/v1.1.6 (`isDraft=false`, `isPrerelease=false`, **17 assets** รวม `PASADHI-Desktop-1.1.6-macos-arm64.tar.gz`, `pasadhi-work.exe`, `pasadhi-cli.exe`, `PASADHI-Desktop-1.1.6-linux-x64.tar.gz`, `PASADHI-Work-Android-debug.apk`, `PASADHI-1.1.6-android-termux.zip` และ PQC 6 แพลตฟอร์ม)
+  - GitHub Actions run `51784774714`: **8/8 jobs success**
+- **ค้าง/ต่อไป:**
+  - อัปโหลดโฟลเดอร์ `D:\Projects\Pasadhi\web_ready_upload\` ล่าสุดขึ้นโฮสต์ `campong.co.th/projects/pasadhi/`
+
+---
+
 ## 2026-12-25 19:25 (Asia/Bangkok)
 - **หัวข้อการแก้ไข:** อัปเดตเวอร์ชันเป็น **`v1.1.6`**, แก้ layout UI จากการตรวจภาพจริง `1024 × 780`, อัปเดต [README.md](README.md) และ Landing Page EN/TH (`web_ready_upload/`), พร้อมดำเนินการ `/full-push-github` (`main` + tag `v1.1.6`)
 - **วิธีแก้ไข:**
